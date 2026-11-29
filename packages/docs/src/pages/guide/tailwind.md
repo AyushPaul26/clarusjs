@@ -62,6 +62,12 @@ Write classes in templates as usual. Tailwind scans every file in your project, 
 
 Keep each class name whole in the source. Tailwind reads the text of your files, so a name built at runtime (`'bg-' + color + '-500'`) is never generated.
 
+## VS Code completion
+
+Install the [Tailwind CSS IntelliSense](https://marketplace.visualstudio.com/items?itemName=bradlc.vscode-tailwindcss) and [clarusjs](./editor.md#vs-code) extensions. The clarusjs extension makes Tailwind recognize `.tscl` files and enables suggestions inside quoted class attributes. Tailwind must also be installed in the project with a stylesheet that imports it, as above.
+
+If suggestions don't appear, run **Tailwind CSS: Show Output** to check whether the extension found the project.
+
 ## @apply in component styles
 
 A component's `<style scoped>` can use `@apply` and theme functions. Start it with `@reference` to your stylesheet, so Tailwind knows your theme without copying its CSS into the component:
