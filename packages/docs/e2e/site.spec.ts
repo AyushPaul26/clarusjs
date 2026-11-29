@@ -1629,6 +1629,7 @@ test('editor setup: the language server, and setup for each editor', async ({ pa
   await expect(page.locator('main')).toContainText('typescript@7.1.0-beta')
   await expect(page.locator('main')).toContainText('js/ts.experimental.useTsgo')
   await expect(page.locator('main')).toContainText('contentMappers')
+  await expect(page.locator('main')).toContainText('TS18068')
   await expect(page.locator('main')).toContainText('Language ID')
   await expect(page.locator('main')).toContainText('verified in JetBrains')
 })

@@ -70,6 +70,8 @@ Types come from elsewhere:
 
 The command exits with 1 when there are errors, so it fails a CI job on its own. [Lint](/guide/lint) warnings don't, unless you add `--strict`. Add `--json` to get the diagnostics (file, line, column, severity, code, message) for other tools. `--fix` applies lint [fixes](/guide/lint#fixes) to your files first. This site checks itself in CI the same way.
 
+With TypeScript 7.1 beta and `contentMappers` configured, `clarusjs check` can miss the TS18068 configuration error and exit successfully. Do not rely on it alone in CI in that setup: see the [editor guide](./editor.md#type-errors-as-you-type) for a separate mapper check and its Markdown limitation.
+
 ```yaml
 - run: pnpm check
 ```
