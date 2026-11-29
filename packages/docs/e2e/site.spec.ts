@@ -1626,6 +1626,9 @@ test('editor setup: the language server, and setup for each editor', async ({ pa
   await expect(page.locator('main')).toContainText('clarusjs-ls --stdio')
   await expect(page.locator('main')).toContainText('npm install -g @clarusjs/language-server')
   await expect(page.locator('main')).toContainText('queries/tscl/highlights.scm')
+  await expect(page.locator('main')).toContainText('typescript@7.1.0-beta')
+  await expect(page.locator('main')).toContainText('js/ts.experimental.useTsgo')
+  await expect(page.locator('main')).toContainText('contentMappers')
 })
 
 test('#258 fetching: cards batch into one request, the feed waits on the user and retries, refresh refetches', async ({ page }) => {

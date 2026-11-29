@@ -79,5 +79,5 @@ The command exits with 1 when there are errors, so it fails a CI job on its own.
 Each `.tscl` file is turned into a TypeScript file that means the same thing (`@if` becomes `if`, a component tag becomes an object typed as its inputs) and is never run. TypeScript checks those files, and each error is mapped back to the template. They are written to `.clarusjs/`: keep that folder out of version control.
 
 ::: info Editor support
-Errors in the editor, as you type, are planned. Until then, run `clarusjs check`; build errors also point at the exact line and column.
+For type errors, hover and completion as you type in `.tscl`, see the optional [TypeScript 7.1 content mapper setup](./editor.md#type-errors-as-you-type). `clarusjs check` also works with TypeScript 7.0 and checks Markdown pages.
 :::
