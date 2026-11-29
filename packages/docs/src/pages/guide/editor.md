@@ -64,26 +64,63 @@ So hovering `stamp` in a script, or `notes.value` in a hole, shows nothing until
 
 ## Type errors as you type
 
-clarusjs ships a content mapper for TypeScript 7.1: TypeScript hands it each `.tscl` file and gets back TypeScript it can check, with a map back to the template. Errors, hover and completion then work inside templates, in VS Code's own TypeScript support and in any editor that uses TypeScript's language server.
+clarusjs ships a content mapper for TypeScript 7.1: TypeScript hands it each `.tscl` file and gets back TypeScript it can check, with a map back to the template. Errors, hover and completion then work inside templates, in VS Code with the TypeScript 7 extension and in other editors using TypeScript 7.1's language server.
 
-Add it to `tsconfig.json`, next to `compilerOptions`:
+This is optional and uses a beta release. To try it in VS Code:
 
-```json
-{
-  "compilerOptions": { "strict": true },
-  "contentMappers": [{ "package": "clarusjs", "extensions": [".tscl"] }],
-  "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts"]
-}
-```
+1. Install TypeScript 7.1 beta in the project (use your package manager):
 
-- **TypeScript 7.1 or later.** On 7.0 the entry is ignored; `clarusjs check` (below) works on both. While 7.1 is in beta, install it with `npm install -D typescript@beta`.
-- **VS Code must use the project's TypeScript.** Open a `.tscl` or `.ts` file, run **TypeScript: Select TypeScript Version** from the Command Palette and pick **Use Workspace Version**. The TypeScript VS Code bundles may be older than 7.1, and then the mapper doesn't run.
+   ```sh
+   pnpm add -D typescript@7.1.0-beta
+   pnpm exec tsc --version
+   ```
+
+2. Add the mapper at the **top level** of `tsconfig.json`, alongside `compilerOptions`, not inside it. Include the folders containing your `.tscl` files:
+
+   ```json
+   {
+     "compilerOptions": { "strict": true },
+     "contentMappers": [{ "package": "clarusjs", "extensions": [".tscl"] }],
+     "include": ["src", ".clarusjs/views.d.ts", ".clarusjs/routes.d.ts"]
+   }
+   ```
+
+3. Install Microsoft's **TypeScript 7** extension (`TypeScriptTeam.native-preview`) and the **clarusjs** extension. Trust the workspace, open a `.ts` file, and run **TypeScript: Enable TypeScript 7** from the Command Palette. Point it at the project's TypeScript package in `.vscode/settings.json`:
+
+   ```json
+   {
+     "js/ts.experimental.useTsgo": true,
+     "js/ts.tsdk.path": "./node_modules/typescript"
+   }
+   ```
+
+   Open the project folder containing `node_modules` in VS Code. If the editor was already open, reload the window.
+
+4. To check the setup, use a shared type in a component:
+
+   ```ts
+   // src/cart.ts
+   export type CartItem = { productId: string; quantity: number }
+   ```
+
+   ```tscl
+   {{-- src/cart-item.tscl --}}
+   @import type { CartItem } from './cart'
+   @input item: CartItem
+
+   <p>{{ item.productId }}</p>
+   ```
+
+   In the `.tscl` file, hover `item` or invoke completion after `item.`: TypeScript should offer `productId` and `quantity`. A misspelled property should show a type error. The mapper gives expression types; the clarusjs extension separately supplies template and component support.
+
+On TypeScript 7.0 the mapper entry is ignored. For a command-line check with the mapper, run `pnpm exec tsc --noEmit --runExternalCode`. The beta and its editor extension may change; `clarusjs check` (below) also works on TypeScript 7.0.
+
 - **`paths` start with `./`.** TypeScript 7 has no `baseUrl`, so a `paths` target is relative to the `tsconfig.json` and must say so: `"~/*": ["./src/*"]`. Without the `./`, TypeScript stops with `TS5090: Non-relative paths are not allowed`, and nothing is checked.
 - **Trust.** A mapper is code that runs while TypeScript checks: VS Code runs it in a trusted workspace, and `tsc` only with `--runExternalCode` (`tsc --noEmit --runExternalCode`).
 - **Template syntax errors** (an unclosed `@if` or `<div>`, while you type) are reported as `clarus` errors, and the rest of the file keeps its hover, completion and errors in the editor. `tsc` on the command line, as for any syntax error, reports type errors again once it's fixed.
 - **Scripts are JavaScript.** Parameters of a script's own functions are typed `any`, so a strict project doesn't flag them; callbacks keep the type their context gives them.
 
-`clarusjs check` type-checks the same way in one command, also on TypeScript 7.0, and covers Markdown pages, which the mapper doesn't. Use it in CI (see [Type checking](./type-checking.md)).
+`clarusjs check` also works on TypeScript 7.0 and covers Markdown pages, which the mapper doesn't. With TypeScript 7.1 beta and `contentMappers` configured, however, it starts `tsc` without `--runExternalCode`. TypeScript reports TS18068, but `clarusjs check` can omit that diagnostic and even exit successfully. **Don't rely on it as the sole CI type check in this setup.** Run `tsc --noEmit --runExternalCode` in a trusted project to check the mapper's `.tscl` files; it doesn't cover Markdown pages. See [Type checking](./type-checking.md).
 
 ## Formatting
 
@@ -91,7 +128,7 @@ Add it to `tsconfig.json`, next to `compilerOptions`:
 
 ## Other editors
 
-Each editor starts `clarusjs-ls --stdio` for files ending in `.tscl`. For TypeScript inside templates, add the content mapper line above to `tsconfig.json`: editors that use TypeScript 7.1's language server pick it up.
+Each editor starts `clarusjs-ls --stdio` for files ending in `.tscl`. For TypeScript inside templates, add the content mapper line above to `tsconfig.json`. The editor also needs to run TypeScript 7.1's language server with content mapper support; configuring the clarusjs language server alone doesn't provide expression types.
 
 ### Neovim
 
@@ -136,7 +173,19 @@ Helix finds highlight queries by language name, so give `tscl` the HTML ones: cr
 
 ### JetBrains IDEs
 
-Install the **LSP4IJ** plugin, then add a language server (**Languages & Frameworks → Language Servers → +**): command `clarusjs-ls --stdio`, and under **Mappings → File name patterns** add `*.tscl`. Its initialization options: `{ "trusted": true }`.
+Install the **LSP4IJ** plugin and the language server in your project:
+
+```sh
+pnpm add -D @clarusjs/language-server
+```
+
+In **Settings → Languages & Frameworks → Language Servers (LSP4IJ)**, click **+** and configure:
+
+- **Server → Command:** `$PROJECT_DIR$/node_modules/.bin/clarusjs-ls --stdio` (on Windows, use `clarusjs-ls.cmd`). If installed globally and on the IDE's `PATH`, use `clarusjs-ls --stdio` instead.
+- **Mappings → File name pattern:** `*.tscl`, with **Language ID** set to `tscl`.
+- **Configuration → Server → Initialization Options:** `{ "trusted": true }` only for a project you trust. Omit it otherwise.
+
+Open a `.tscl` file to start the server. If it doesn't start, check LSP4IJ's **LSP console** for errors, the command path, and whether Node.js is on the IDE's `PATH`. The server provides template and component support; TypeScript hover and completion inside expressions require a separate TypeScript 7.1 integration, which hasn't been verified in JetBrains. Use `clarusjs check` for template type checking in the meantime.
 
 ### Zed
 
