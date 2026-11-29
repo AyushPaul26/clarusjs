@@ -83,6 +83,14 @@
     "configurationDefaults": {
       "emmet.includeLanguages": {
         "tscl": "html"
+      },
+      "tailwindCSS.includeLanguages": {
+        "tscl": "html"
+      },
+      "[tscl]": {
+        "editor.quickSuggestions": {
+          "strings": "on"
+        }
       }
     }
   },
