@@ -1,6 +1,6 @@
 # clarusjs for VS Code
 
-## Unreleased
+## 0.4.0
 
 - Tailwind CSS IntelliSense recognizes `.tscl` files and suggests classes in quoted attributes.
 - `@event name: type` and `@layout none` highlighted as directives; a component's `@event`s completed and hovered as `(name)` bindings.
