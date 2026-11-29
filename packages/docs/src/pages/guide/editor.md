@@ -128,7 +128,7 @@ On TypeScript 7.0 the mapper entry is ignored. For a command-line check with the
 
 ## Other editors
 
-Each editor starts `clarusjs-ls --stdio` for files ending in `.tscl`. For TypeScript inside templates, add the content mapper line above to `tsconfig.json`: editors that use TypeScript 7.1's language server pick it up.
+Each editor starts `clarusjs-ls --stdio` for files ending in `.tscl`. For TypeScript inside templates, add the content mapper line above to `tsconfig.json`. The editor also needs to run TypeScript 7.1's language server with content mapper support; configuring the clarusjs language server alone doesn't provide expression types.
 
 ### Neovim
 
@@ -173,7 +173,19 @@ Helix finds highlight queries by language name, so give `tscl` the HTML ones: cr
 
 ### JetBrains IDEs
 
-Install the **LSP4IJ** plugin, then add a language server (**Languages & Frameworks → Language Servers → +**): command `clarusjs-ls --stdio`, and under **Mappings → File name patterns** add `*.tscl`. Its initialization options: `{ "trusted": true }`.
+Install the **LSP4IJ** plugin and the language server in your project:
+
+```sh
+pnpm add -D @clarusjs/language-server
+```
+
+In **Settings → Languages & Frameworks → Language Servers (LSP4IJ)**, click **+** and configure:
+
+- **Server → Command:** `$PROJECT_DIR$/node_modules/.bin/clarusjs-ls --stdio` (on Windows, use `clarusjs-ls.cmd`). If installed globally and on the IDE's `PATH`, use `clarusjs-ls --stdio` instead.
+- **Mappings → File name pattern:** `*.tscl`, with **Language ID** set to `tscl`.
+- **Configuration → Server → Initialization Options:** `{ "trusted": true }` only for a project you trust. Omit it otherwise.
+
+Open a `.tscl` file to start the server. If it doesn't start, check LSP4IJ's **LSP console** for errors, the command path, and whether Node.js is on the IDE's `PATH`. The server provides template and component support; TypeScript hover and completion inside expressions require a separate TypeScript 7.1 integration, which hasn't been verified in JetBrains. Use `clarusjs check` for template type checking in the meantime.
 
 ### Zed
 
