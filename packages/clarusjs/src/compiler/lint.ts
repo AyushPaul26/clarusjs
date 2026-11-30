@@ -249,8 +249,15 @@ export const lintRules: LintRuleDef[] = [
   },
   {
     name: 'unused-input',
-    check({ parsed, reads, report }) {
-      for (const i of parsed.inputs) if (!reads(i.name)) report(i.start, `@${i.model ? 'model' : 'input'} ${i.name} is never used`)
+    check({ parsed, source, reads, report }) {
+      // A props<T>() prop is read as props.name, or with props as a whole (passed on, spread).
+      const via = parsed.props
+      const whole = via && new RegExp(`\\b${via.name}\\b(?!\\s*\\??\\.)`).test(source.replace(/\b(const|let|var)\s+\w+\s*=\s*props\s*</, ''))
+      const viaProps = (name: string) => !!via && via.keys.includes(name) && (whole || new RegExp(`\\b${via.name}\\s*\\??\\.\\s*${name}\\b`).test(source))
+      for (const i of parsed.inputs) {
+        if (reads(i.name) || viaProps(i.name)) continue
+        report(i.start, `${i.model ? '@model' : via?.keys.includes(i.name) ? 'prop' : '@input'} ${i.name} is never used`)
+      }
     },
   },
   {

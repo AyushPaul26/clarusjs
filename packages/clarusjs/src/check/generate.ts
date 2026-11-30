@@ -191,7 +191,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   emit('}\n')
   // provide(key, value) (#465). It's reserved: a script's own provide clashes with it, as in the build.
-  if (provides) emit('declare function provide(key: string, value: unknown): void\n')
+  if (provides) emit('declare function provide<T>(key: string | { readonly name: string; readonly __clContext?: T }, value: NoInfer<T>): void\n')
+  // context(tabsKey): the value's type, from the key
+  if (parsed.contexts.length) emit('declare function __cl_context<T>(fallback?: () => T): T\n')
+  if (parsed.contexts.some((c) => c.key)) emit('type __cl_ContextOf<K> = K extends { readonly __clContext?: infer T } ? T : unknown\n')
   if (parsed.events.length) emit('declare const emit: <K extends keyof Events>(name: K, ...args: Events[K] extends void ? [value?: undefined, info?: { reason?: string; event?: Event }] : [value: Events[K], info?: { reason?: string; event?: Event }]) => boolean\n')
   let loaderSpan: [number, number] | undefined
   if (options.loader) {
@@ -234,16 +237,28 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // An input the template doesn't read isn't an unused variable of this generated code.
     emit(`  __cl_use([${list.map((x) => x.name).join(', ')}])\n`)
   }
+  if (parsed.props) {
+    // props<T>(): read as props.name; a prop with a default is always there.
+    const defaulted = parsed.inputs.filter((i) => parsed.props!.keys.includes(i.name) && i.default !== undefined).map((i) => JSON.stringify(i.name))
+    const keys = parsed.props.keys.map((k) => JSON.stringify(k)).join(' | ') || 'never'
+    const d = defaulted.join(' | ') || 'never'
+    emit(`  const ${parsed.props.name}: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
+  }
   // @context (#465): typed like an input, read from the components around this one.
   for (const c of parsed.contexts) {
     emit('  const ')
     copy(c.name, c.nameStart)
     emit(': ')
     copy(c.type, c.typeStart)
-    emit(' = ')
-    if (c.default !== undefined && c.defaultStart !== undefined) copy(c.default, c.defaultStart)
-    else emit('null!')
-    emit('\n')
+    // The fallback is checked against the type, but isn't the value: a provider may give any value of the type
+    // (`= 'light'` would narrow a 'light' | 'dark' context to 'light').
+    emit(` = __cl_context<${c.type}>(`) // T given, not inferred from the fallback
+    if (c.default !== undefined && c.defaultStart !== undefined) {
+      emit('() => (')
+      copy(c.default, c.defaultStart)
+      emit(')')
+    }
+    emit(')\n')
   }
   if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}])\n`)
   // A script in verbatim pieces: its imports (already at the top) are blanked, and untyped parameters annotated.
@@ -252,6 +267,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // lang="ts": the TypeScript as written, wherever the JavaScript is (same positions). What moved to the top is a
     // blank cut, so the pieces around it stay verbatim copies (hovers need those).
     const moved = from.ts ? [...(from.typeImports ?? []), ...(from.typeDecls ?? [])].filter((t) => from.ts!.startsWith(t.text, t.start)) : []
+    // props()/model()/events() statements: declared above, from what they stand for
+    for (const [s, e] of from.factories ?? []) moved.push({ text: from.ts!.slice(s, e), start: s })
     if (from.ts) body = [...body].map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('')
     const cuts = [
       ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),

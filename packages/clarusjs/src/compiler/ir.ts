@@ -44,6 +44,8 @@ export type ComponentIR = {
   file: string
   name: string // basename without .tscl
   inputs: InputDecl[]
+  /** props<T>() in the script: the object it's read through (props.name) and its keys. */
+  props?: { name: string; keys: string[] }
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
   imports: ImportDecl[]
@@ -94,7 +96,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   if (parsed.events.length && !parsed.script) fail('@event needs a <script> that sends it with emit(\'name\', value)', parsed.events[0]!.start)
   // Context (#465): an island has no incoming context in the browser, so it can't read any yet.
   // ponytail: lift by serializing the island's incoming context into its props.
-  if (parsed.contexts.length && stateful) fail('@context is only for components without <script> or @model for now: an island has no context in the browser. Read it in a component without a script, or pass it in as a prop', parsed.contexts[0]!.start)
   for (const c of parsed.contexts) if (parsed.inputs.some((i) => i.name === c.name)) fail(`"${c.name}" is already an @input`, c.nameStart)
   const warnings: ClarusError[] = []
   const ss = parsed.serverScript
@@ -109,7 +110,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const provides = parsed.script ? providesIn(split, file, source, parsed.script.start) : false
   // A hole is reactive if it reads anything the script declares: a signal directly, or a function/value that may read one.
   // text()'s effect tracks the real dependencies, so over-marking only costs a pair of comment markers.
-  const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code)]) : new Set<string>()
+  // props<T>()'s object too: its statement is spaces in the script, and reading it reads inputs
+  const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : [])]) : new Set<string>()
   // An island's inputs are read-only signals its parent updates in place: what reads them is reactive, and writing
   // to one is an error (to change a value locally, copy it into state()).
   const inputNames = new Set(stateful ? parsed.inputs.filter((i) => !i.model).map((i) => i.name).filter((name) => !signals.has(name)) : [])
@@ -616,6 +618,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     file,
     name: file.split('/').pop()!.replace(/\.tscl$/, ''),
     inputs: parsed.inputs,
+    ...(parsed.props ? { props: parsed.props } : {}),
     ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : {}),
     imports: parsed.imports,
     script: parsed.script ? split.body : undefined,

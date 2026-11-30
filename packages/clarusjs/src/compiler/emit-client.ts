@@ -76,9 +76,10 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   if (ir.sends) out += `  __cl_declare(__cl_root, ${JSON.stringify(ir.sendNames)})\n`
   // emit('name', value, { reason, event }) (#442): false when the parent cancelled it.
   if (ir.sends) out += `  const emit = (name, value, info) => __cl_emit(__cl_root, name, value, info)\n`
-  // The context children it re-renders get (#465). ponytail: the island's own provides only; its incoming context
-  // isn't serialized, so it can't pass on what was provided above it.
-  out += contextLines(ir, 'undefined')
+  // Its contexts: the values the server rendered it with, sent with its props (a snapshot: a providing island's later
+  // changes don't reach it). The children it re-renders get those and what it provides itself (#465).
+  // ponytail: context it doesn't read itself isn't sent, so it can't pass that on to children it re-renders.
+  out += contextLines(ir, '__cl_props.__cl_cx')
   // What it provides, for content another island re-renders inside it (#465).
   if (ir.provides) out += `  __cl_provideOn(__cl_root, __cl_cx)\n`
   // Inputs: read-only signals (writes are compile errors), set from props now and by the returned update.
@@ -92,6 +93,8 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
       : `  const ${i.name} = state(${value(i, '__cl_props')})\n`
   }
   out += inputsLine({ ...ir, inputs: ir.inputs.filter((i) => !inputs.includes(i)) })
+  // props<T>(): an object of getters, so props.name reads the input's current value (and tracks it in effects)
+  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.map((k) => `get ${k}() { return ${rewriteClientExpr(k, ir.signals)} }`).join(', ')} }\n`
   if (ir.script) out += indentScript(rewriteClient(ir.script, ir.signals, { stateFromServer: true, forms: formName(ir.scriptImports) }))
   const lines = wiring(ir, ir.nodes, undefined, '__cl_root', ir.signals, 0)
   if (lines.length) out += '\n' + lines.map((l) => `  ${l}\n`).join('')

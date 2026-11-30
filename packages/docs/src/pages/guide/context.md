@@ -43,10 +43,46 @@ The server renders the panels with `hidden` already right: context is there whil
 - **`@context name: Type = fallback`** uses the fallback outside any provider. Without one, rendering outside a provider is an error that names the component and the key.
 - **Content passed through other components** still sees the context where it lands: a wrapper that places your content inside `<tabs>` hands it the tabs' context.
 
-## In islands
+## In islands {since=0.20.0}
 
-- An island can provide (Tabs does).
-- An island can't read context yet: `@context` in a component with a `<script>` or a `@model` is a build error. Read it in a component without a script, or pass the value in as a prop.
-- A component without a script that the island re-renders in the browser (inside its `@if` or `@for`) only sees what the island itself provides, not what was provided above the island.
+- An island can provide (Tabs does), and read: it gets the value it was rendered with, sent with its props. That's a snapshot: if a providing island changes the value later in the browser, a reading island keeps the one it started with. So a value an island reads must be one the page can carry (no functions).
+
+::: warning A context an island reads is in the page
+The value an island reads is written into the page's HTML, like its props, so anyone can read it in the page source. Provide only what may be public where an island might read it: not a session, a whole user record or secrets from a `<script server>`. Provide the fields the page needs (`{ name: user.name }`), or give islands those values as props.
+:::
+- A component without a script that an island re-renders in the browser (inside its `@if` or `@for`) sees what the island provides and the context the island itself reads.
+
+## In the script: context() {since=0.20.0}
+
+In a `<script lang="ts">`, `context()` reads a context like `@context`, as a factory beside `props()`, `model()` and `events()`:
+
+```ts
+const tabs = context<{ value: string }>(() => ({ value: '' })) // the context named "tabs"; the callback is the fallback
+```
+
+Without a fallback, reading a context no component around provides is an error that names it.
+
+## Typed keys {since=0.20.0}
+
+A string key lets the provider and the reader disagree about the value's type. A typed key, from `contextKey()`, gives both one name and one type. Export it from a `.ts` module:
+
+```ts [src/context.ts]
+import { contextKey } from 'clarusjs/runtime'
+export const themeKey = contextKey<'light' | 'dark'>('theme')
+```
+
+```tscl
+<script lang="ts">
+  import { themeKey } from '../context.ts'
+  provide(themeKey, 'dark')              // a value of another type is a type error
+</script>
+```
+
+```tscl
+<script lang="ts">
+  import { themeKey } from '../context.ts'
+  const theme = context(themeKey, () => 'light')   // typed 'light' | 'dark'
+</script>
+```
 
 Context is passed with each render, never stored globally, so it works the same for pages that wait on data and on any server runtime.

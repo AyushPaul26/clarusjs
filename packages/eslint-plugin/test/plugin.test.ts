@@ -112,3 +112,8 @@ test("a script name read only in @transition's arguments around a @for is used",
   const source = "<script>\n  let xs = state([1])\n  const opts = { appear: true }\n</script>\n\n<ul>\n  @transition ('list', opts) { @for (x of xs; track x) { <li>{{ x }}</li> } }\n</ul>\n"
   expect(run(source, { 'no-unused-vars': 'error' })).toEqual([])
 })
+
+test('props()/model()/events() in <script lang="ts">: props, the model and emit are known names (no-undef)', () => {
+  const src = '<script lang="ts">\n  const props = props<{ name?: string }>(() => ({ name: "x" }))\n  let open = model<boolean>(() => false)\n  const emit = events<{ pick: string }>()\n  function go() { open = !open; emit("pick", props.name) }\n</script>\n<button (click)="go()">{{ props.name }}</button>\n'
+  expect(run(src, { 'no-undef': 'error' })).toEqual([])
+})
