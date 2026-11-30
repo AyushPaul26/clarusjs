@@ -2,6 +2,7 @@
 //   const props = props<Props>(() => ({ age: 0 }))   inputs: one per member of Props (type, JSDoc), defaults by callback
 //   let open = model<boolean>(() => false)            a two-way input named like the variable
 //   const emit = events<{ pick: string }>()           events: one per member
+//   const tabs = context<T>(() => fallback)            a context read by the variable's name; context(tabsKey, …): by a typed key
 // They become the same declarations @input, @model and @event make, so everything after the parser is unchanged. The
 // statements themselves are turned to spaces (the parser emits what they stand for). Positions are into the script.
 import { Parser } from 'acorn'
@@ -13,7 +14,8 @@ const TS = Parser.extend(tsPlugin() as never)
 
 export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; default?: string; defaultStart?: number; model?: true; doc?: string; start: number }
 export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number }
-export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; props?: { name: string; keys: string[] }; blank: [number, number][] }
+export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
+export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[] }; blank: [number, number][] }
 
 /** The factories in `code` (TypeScript, as written). */
 export function factories(code: string): Factories {
@@ -24,7 +26,7 @@ export function factories(code: string): Factories {
     for (const c of comments) if (c.end <= start) found = /\S/.test(code.slice(c.end, start)) ? undefined : c.text
     return found
   }
-  const out: Factories = { inputs: [], events: [], blank: [] }
+  const out: Factories = { inputs: [], events: [], contexts: [], blank: [] }
   const body = ast.body as N[]
   const fail = (message: string, at: number): never => { throw new StripError(message, at) }
   // The members of a type the compiler can read: written inline, or an interface / object type alias in this script.
@@ -58,8 +60,8 @@ export function factories(code: string): Factories {
     if (stmt.type !== 'VariableDeclaration') continue
     const d = stmt.declarations[0] as N
     const call = d?.init as N | undefined
-    if (!call || call.type !== 'CallExpression' || call.callee.type !== 'Identifier' || !['props', 'model', 'events'].includes(call.callee.name)) continue
-    const kind = call.callee.name as 'props' | 'model' | 'events'
+    if (!call || call.type !== 'CallExpression' || call.callee.type !== 'Identifier' || !['props', 'model', 'events', 'context'].includes(call.callee.name)) continue
+    const kind = call.callee.name as 'props' | 'model' | 'events' | 'context'
     if (stmt.declarations.length > 1) fail(`${kind}(): one declaration per statement`, stmt.start)
     const t = (call.typeArguments ?? call.typeParameters)?.params?.[0] as N | undefined
     out.blank.push([stmt.start, stmt.end])
@@ -89,6 +91,14 @@ export function factories(code: string): Factories {
       const value = returned(call.arguments[0], 'model()')
       const doc = docBefore(stmt.start)
       out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? code.slice(t.start, t.end) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+    } else if (kind === 'context') {
+      if (stmt.kind !== 'const' || d.id.type !== 'Identifier') fail('context(): const name = context<Type>(() => fallback), or context(key, () => fallback)', stmt.start)
+      // context(tabsKey, …): a typed key (an imported name, or a.b); context<T>(…): the variable's name is the context's
+      const [first, second] = call.arguments as N[]
+      const keyed = first && (first.type === 'Identifier' || first.type === 'MemberExpression')
+      const value = returned(keyed ? second : first, 'context()')
+      const doc = docBefore(stmt.start)
+      out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? code.slice(t.start, t.end) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
     } else {
       if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('events(): const emit = events<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
       for (const m of members(t, 'events')) out.events.push({ ...named(m, 'events'), start: m.start })

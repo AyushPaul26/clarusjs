@@ -82,7 +82,7 @@ export const parser = {
 }
 
 /** The file's own globals: inputs (and props()'s object), imported data, and the runtime's signal functions. */
-const globalsOf = (parsed: ReturnType<typeof parse>) => [...RUNTIME, ...parsed.inputs.map((i) => i.name), ...(parsed.props ? [parsed.props.name] : []), ...(parsed.events.length ? ['emit'] : []), ...parsed.dataImports.flatMap((d) => importNames(d.clause))]
+const globalsOf = (parsed: ReturnType<typeof parse>) => [...RUNTIME, ...parsed.inputs.map((i) => i.name), ...parsed.contexts.map((c) => c.name), ...(parsed.props ? [parsed.props.name] : []), ...(parsed.events.length ? ['emit'] : []), ...parsed.dataImports.flatMap((d) => importNames(d.clause))]
 
 /**
  * typescript-eslint's parse of the script followed by declarations for what it uses without importing, with the types

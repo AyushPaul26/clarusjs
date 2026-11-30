@@ -3,7 +3,7 @@ import { render as __cl_render_item$list } from '/src/components/item-list.tscl?
 
 export function attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : ""
-  const __cl_cx = undefined
+  const __cl_cx = __cl_props.__cl_cx
   const rows = state(__cl_state && "rows" in __cl_state ? __cl_state.rows : [{ id: 1, name: 'Ada' }, { id: 2, name: 'Grace' }])
   const mark = state(__cl_state && "mark" in __cl_state ? __cl_state.mark : '-')
 

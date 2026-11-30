@@ -58,7 +58,7 @@ export type Script = { code: string; start: number; ts?: string; typeImports?: {
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse
  */
-export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string }
+export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (context(tabsKey)). */ key?: string }
 // @import type { A, B } from '…': types for @input declarations (erased from compiled output, used by type checking).
 export type TypeImport = { clause: string; from: string; start: number; clauseStart: number }
 // @import { a, b } from '…' or @import data from './x.json': values a template uses. Server-only in components
@@ -181,6 +181,7 @@ export function parse(source: string, file: string): ParsedFile {
       let jsCode = js.code
       for (const [from, to] of made.blank) jsCode = jsCode.slice(0, from) + jsCode.slice(from, to).replace(/[^\n]/g, ' ') + jsCode.slice(to)
       for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}) })
+      for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
       for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
       if (made.props) out.props = made.props
       return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(made.blank.length ? { factories: made.blank } : {}) }

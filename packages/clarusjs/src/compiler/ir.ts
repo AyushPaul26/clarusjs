@@ -96,7 +96,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   if (parsed.events.length && !parsed.script) fail('@event needs a <script> that sends it with emit(\'name\', value)', parsed.events[0]!.start)
   // Context (#465): an island has no incoming context in the browser, so it can't read any yet.
   // ponytail: lift by serializing the island's incoming context into its props.
-  if (parsed.contexts.length && stateful) fail('@context is only for components without <script> or @model for now: an island has no context in the browser. Read it in a component without a script, or pass it in as a prop', parsed.contexts[0]!.start)
   for (const c of parsed.contexts) if (parsed.inputs.some((i) => i.name === c.name)) fail(`"${c.name}" is already an @input`, c.nameStart)
   const warnings: ClarusError[] = []
   const ss = parsed.serverScript

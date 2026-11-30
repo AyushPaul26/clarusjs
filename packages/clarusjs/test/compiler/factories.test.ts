@@ -60,3 +60,34 @@ test('lint: a prop read as props.name is used; one never read is reported as a p
   const passedOn = '<script lang="ts">\n  const props = props<{ name?: string; spare?: number }>()\n  const all = () => ({ ...props })\n</script>\n<p>{{ all() }}</p>\n'
   expect(lint(passedOn, 'a.tscl').filter((m) => m.rule === 'unused-input')).toEqual([])
 })
+
+test('context(): an island reads context, by its own name or a typed key; the value at render travels with its props', async () => {
+  const keys = 'export const themeKey = { name: "theme" }\n'
+  const reader = `<script lang="ts">
+  import { themeKey } from './keys.ts'
+  const tabs = context<{ value: string }>(() => ({ value: 'none' }))
+  const theme = context(themeKey, () => 'light')
+  let n = state(0)
+</script>
+<p>{{ tabs.value }} {{ theme }} {{ n }}</p>
+`
+  const deps = { './keys.ts': keys }
+  const server = compile(reader, { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
+  const r = await importCode(server, 'cx-reader', deps)
+  const provided = await r.render({}, undefined, { cx: { tabs: { value: 'pnpm' }, theme: 'dark' } })
+  expect(provided).toContain('pnpm dark')
+  expect(provided).toMatch(/p="[^"]*__cl_cx[^"]*tabs[^"]*pnpm[^"]*theme[^"]*dark/) // sent with its props
+  expect(await r.render({})).toContain('none light') // nothing provided: the fallbacks
+  const client = compile(reader, { file: 'reader.tscl', target: 'client' }).code
+  expect(client).toContain('const __cl_cx = __cl_props.__cl_cx')
+  expect(client).toContain('__cl_cx[themeKey.name]')
+})
+
+test('provide(key, value) with a typed key; a context() without a fallback and no provider is a clear error', async () => {
+  const provider = `<script lang="ts">\n  import { themeKey } from './keys.ts'\n  provide(themeKey, 'dark')\n  let n = state(0)\n</script>\n<slot />\n`
+  const code = compile(provider, { file: 'p.tscl', target: 'server', clientUrl: '/p.js' }).code
+  expect(code).toMatch(/provide\(themeKey, \(\) => \('dark'\)\)/)
+  expect(code).toContain("typeof k === 'string' ? k : k.name")
+  const strict = compile('<script lang="ts">\n  const tabs = context<{ value: string }>()\n  let n = state(0)\n</script>\n<p>{{ tabs.value }}</p>\n', { file: 'strict.tscl', target: 'server', clientUrl: '/s.js' }).code
+  await expect((async () => (await importCode(strict, 'cx-strict')).render({}))()).rejects.toThrow(/<strict> reads context "tabs", which no component around it provides/)
+})

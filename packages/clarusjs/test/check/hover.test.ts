@@ -35,6 +35,7 @@ function hover(files: Files, file: string, needle: string, { n = 0, at = 0 } = {
     }),
   }
   const service = ts.createLanguageService(host)
+  if (needle === '') return { mapped: true, type: '', docs: '', errors: service.getSemanticDiagnostics(`${file}.ts`).map((d) => ts.flattenDiagnosticMessageText(d.messageText, ' ')) }
   const source = files[file]!
   let offset = -1
   for (let i = 0; i <= n; i++) offset = source.indexOf(needle, offset + 1)
@@ -207,4 +208,23 @@ test('props()/model()/events(): props.name with its doc, a defaulted prop always
   expect(h('/app/card.tscl', 'open }}').docs).toBe('Whether the details show.')
   expect(h('/app/page.tscl', '[name]', { at: 1 }).docs).toBe("The person's name.")
   expect(h('/app/page.tscl', '[age]', { at: 1 }).docs).toBe('Age in years.')
+})
+
+test('context(): typed by its type argument, or by a typed key; providing the wrong shape through a key is an error', () => {
+  const keys = "import { contextKey } from './runtime.ts'\nexport const themeKey = contextKey<'light' | 'dark'>('theme')\n"
+  const runtime = 'export type ContextKey<T> = { readonly name: string; readonly __clContext?: T }\nexport function contextKey<T>(name: string): ContextKey<T> { return { name } }\n'
+  const reader = `<script lang="ts">
+  import { themeKey } from './keys.ts'
+  const tabs = context<{ value: string }>(() => ({ value: '' }))
+  const theme = context(themeKey, () => 'light')
+  let n = state(0)
+</script>
+<p>{{ tabs.value }} {{ theme }} {{ n }}</p>
+`
+  const provider = `<script lang="ts">\n  import { themeKey } from './keys.ts'\n  provide(themeKey, 'blue')\n  let n = state(0)\n</script>\n<slot />\n`
+  const files = { '/app/reader.tscl': reader, '/app/provider.tscl': provider, '/app/keys.ts': keys, '/app/runtime.ts': runtime }
+  expect(hover(files, '/app/reader.tscl', 'tabs.value').type).toMatch(/tabs: \{\s*value: string;\s*\}/)
+  expect(hover(files, '/app/reader.tscl', 'theme }}').type).toMatch(/theme: "light" \| "dark"/)
+  expect((hover(files, '/app/reader.tscl', '') as { errors: string[] }).errors).toEqual([])
+  expect((hover(files, '/app/provider.tscl', '') as { errors: string[] }).errors.join('\n')).toMatch(/"blue"/)
 })

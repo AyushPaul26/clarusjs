@@ -2,7 +2,7 @@
 import type { ComponentIR } from './ir.ts'
 import { asWritten, htmlExpr, walk } from './html-expr.ts'
 import { rewriteServer } from './script.ts'
-import { contextLines, indentScript, inputsLine, renderName } from './shared.ts'
+import { contextLines, contextName, indentScript, inputsLine, renderName } from './shared.ts'
 
 export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = false, loader?: string): string {
   const all = walk(ir.nodes)
@@ -35,7 +35,9 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   for (const line of ir.server?.imports ?? []) out += `${line}\n`
 
   // An island carries the class its parent passed to the browser, which re-renders its blocks with it.
-  const props = `{ ${[...ir.inputs.map((i) => i.name), '...(__cl_opts?.class && { __cl_class: __cl_opts.class })'].join(', ')} }`
+  // An island's contexts go with its props (the value at render: it reads them from there in the browser).
+  const cx = ir.contexts.length ? [`__cl_cx: { ${ir.contexts.map((c) => `[${contextName(c)}]: ${c.name}`).join(', ')} }`] : []
+  const props = `{ ${[...ir.inputs.map((i) => i.name), ...cx, '...(__cl_opts?.class && { __cl_class: __cl_opts.class })'].join(', ')} }`
 
   // A <script server> that awaits makes render async (#430): its parents join what it returns.
   out += `\nexport ${ir.server?.awaits ? 'async ' : ''}function render(__cl_props = {}, __cl_slots, __cl_opts) {\n`

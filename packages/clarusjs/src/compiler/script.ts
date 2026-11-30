@@ -505,7 +505,7 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
   }
   const code = split.body
   let found = false
-  const usage = "provide is called with a string key and a value: provide('tabs', { value })"
+  const usage = "provide is called with a key and a value: provide('tabs', { value }), or provide(tabsKey, { value }) with a key from contextKey()"
   const hook: Hook = (node, parent, key) => {
     if (node.type === 'Identifier' && node.name === 'provide' && !(parent?.type === 'CallExpression' && key === 'callee') && (!isBinding(parent, key) || parent?.shorthand)) {
       throw new ClarusError(usage, file, source, offset + node.start)
@@ -515,11 +515,13 @@ export function providesIn(split: { imports: { text: string; start: number }[]; 
     if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'provide') {
       found = true
       const key = (node.arguments as N[])[0]
-      if (!key || key.type !== 'Literal' || typeof key.value !== 'string' || node.arguments.length !== 2) {
+      // a string, or a typed key (contextKey<T>('tabs'), imported: provide(tabsKey, value))
+      const typed = key && (key.type === 'Identifier' || key.type === 'MemberExpression')
+      if (!key || (!typed && (key.type !== 'Literal' || typeof key.value !== 'string')) || node.arguments.length !== 2) {
         throw new ClarusError(usage, file, source, offset + node.start)
       }
       // @context reads it by name, so the key must be one.
-      if (!/^[A-Za-z_$][\w$]*$/.test(key.value)) throw new ClarusError(`provide's key "${key.value}" isn't a name @context can read: use letters, digits, _ or $, like 'tabs'`, file, source, offset + node.start)
+      if (!typed && !/^[A-Za-z_$][\w$]*$/.test(key.value)) throw new ClarusError(`provide's key "${key.value}" isn't a name @context can read: use letters, digits, _ or $, like 'tabs'`, file, source, offset + node.start)
     }
     return undefined
   }

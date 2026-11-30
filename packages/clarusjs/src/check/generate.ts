@@ -191,7 +191,10 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   emit('}\n')
   // provide(key, value) (#465). It's reserved: a script's own provide clashes with it, as in the build.
-  if (provides) emit('declare function provide(key: string, value: unknown): void\n')
+  if (provides) emit('declare function provide<T>(key: string | { readonly name: string; readonly __clContext?: T }, value: NoInfer<T>): void\n')
+  // context(tabsKey): the value's type, from the key
+  if (parsed.contexts.length) emit('declare function __cl_context<T>(fallback?: () => T): T\n')
+  if (parsed.contexts.some((c) => c.key)) emit('type __cl_ContextOf<K> = K extends { readonly __clContext?: infer T } ? T : unknown\n')
   if (parsed.events.length) emit('declare const emit: <K extends keyof Events>(name: K, ...args: Events[K] extends void ? [value?: undefined, info?: { reason?: string; event?: Event }] : [value: Events[K], info?: { reason?: string; event?: Event }]) => boolean\n')
   let loaderSpan: [number, number] | undefined
   if (options.loader) {
@@ -247,10 +250,15 @@ export function generateTs(source: string, file: string, options: { loader?: str
     copy(c.name, c.nameStart)
     emit(': ')
     copy(c.type, c.typeStart)
-    emit(' = ')
-    if (c.default !== undefined && c.defaultStart !== undefined) copy(c.default, c.defaultStart)
-    else emit('null!')
-    emit('\n')
+    // The fallback is checked against the type, but isn't the value: a provider may give any value of the type
+    // (`= 'light'` would narrow a 'light' | 'dark' context to 'light').
+    emit(` = __cl_context<${c.type}>(`) // T given, not inferred from the fallback
+    if (c.default !== undefined && c.defaultStart !== undefined) {
+      emit('() => (')
+      copy(c.default, c.defaultStart)
+      emit(')')
+    }
+    emit(')\n')
   }
   if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}])\n`)
   // A script in verbatim pieces: its imports (already at the top) are blanked, and untyped parameters annotated.
