@@ -46,6 +46,10 @@ The server renders the panels with `hidden` already right: context is there whil
 ## In islands {since=0.20.0}
 
 - An island can provide (Tabs does), and read: it gets the value it was rendered with, sent with its props. That's a snapshot: if a providing island changes the value later in the browser, a reading island keeps the one it started with. So a value an island reads must be one the page can carry (no functions).
+
+::: warning A context an island reads is in the page
+The value an island reads is written into the page's HTML, like its props, so anyone can read it in the page source. Provide only what may be public where an island might read it: not a session, a whole user record or secrets from a `<script server>`. Provide the fields the page needs (`{ name: user.name }`), or give islands those values as props.
+:::
 - A component without a script that an island re-renders in the browser (inside its `@if` or `@for`) sees what the island provides and the context the island itself reads.
 
 ## In the script: context() {since=0.20.0}
