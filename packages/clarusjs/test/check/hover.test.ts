@@ -158,3 +158,26 @@ test('@typedef with @property, @import, a destructured and a rest parameter', ()
   expect(h('rest) {').type).toMatch(/rest: string\[\]/)
   expect(h('s) { return').type).toMatch(/s: Signal<number>/)
 })
+
+test('<script lang="ts">: annotations, an @input typed by an interface from the script, a type import', () => {
+  const src = `@input user: User
+<script lang="ts">
+  import type { Item } from './types.ts'
+  interface User {
+    /** Shown in the header. */
+    name: string
+  }
+  let items: Item[] = state([])
+  const first = (list: Item[]): Item | undefined => list[0]
+</script>
+<p>{{ user.name }} {{ first(items)?.id }}</p>
+`
+  const files = { '/app/t.tscl': src, '/app/types.ts': 'export type Item = { id: number }' }
+  const h = (needle: string, o = {}) => hover(files, '/app/t.tscl', needle, o)
+  expect(h('user.name').type).toMatch(/user: \{\s*readonly name: string;\s*\}|user: __cl_Readonly<User>|user: User/)
+  const name = h('name }}', { at: 0 })
+  expect(name.type).toMatch(/name: string/)
+  expect(name.docs).toBe('Shown in the header.')
+  expect(h('items: Item').type).toMatch(/items: Item\[\]/)
+  expect(h('first(items)').type).toMatch(/first: \(list: Item\[\]\) => Item \| undefined/)
+})

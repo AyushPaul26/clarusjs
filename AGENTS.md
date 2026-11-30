@@ -70,11 +70,11 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
   `UPDATE=1 pnpm --filter clarusjs exec vitest run test/compiler/fixtures.test.ts` and review the diff. A new
   compiler feature adds a fixture folder.
 - **Tests first.** Write the failing test, watch it fail, then implement. Bug fixes start with a reproducing test.
-- **Size budgets are tests.** Browser runtime ≤ 5 KB gzip, a fixture site's JavaScript ≤ 7.25 KB gzip, published tarball ≤ 200 KB (unpacked ≤ 700 KB), dependencies exactly `acorn` (compiler) and `commander` (CLI), and no compiler or CLI code in browser assets (`test/build.test.ts`, `test/dist.test.ts`). Raising a budget or adding a dependency is a deliberate, explained change in its own PR.
+- **Size budgets are tests.** Browser runtime ≤ 5 KB gzip, a fixture site's JavaScript ≤ 7.25 KB gzip, published tarball ≤ 200 KB (unpacked ≤ 720 KB), dependencies exactly `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI), and no compiler or CLI code in browser assets (`test/build.test.ts`, `test/dist.test.ts`). Raising a budget or adding a dependency is a deliberate, explained change in its own PR.
 - **Read [docs/decisions.md](docs/decisions.md) first** before changing size budgets, bundling, module resolution,
   formatting or the docs playground: it lists approaches already measured and rejected, and why. Add to it when you
   measure and reject one.
-- **Keep it small.** No new runtime dependencies beyond `acorn` (compiler) and `commander` (CLI); neither may reach a browser bundle. Deliberate shortcuts get a `ponytail:` comment naming the limit and the upgrade path.
+- **Keep it small.** No new runtime dependencies beyond `acorn` and `@sveltejs/acorn-typescript` (compiler) and `commander` (CLI); none may reach a browser bundle. Deliberate shortcuts get a `ponytail:` comment naming the limit and the upgrade path.
 
 ## The docs site is the proving ground
 

@@ -21,6 +21,22 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   open: any other data type (`text/plain`, a template) would run. The allowlist (no type, `module`, a JavaScript type)
   that keeps the type is 1,585 B; the budget went to 1,638.
 
+
+## TypeScript in scripts
+
+`<script lang="ts">` is parsed with acorn and `@sveltejs/acorn-typescript`, and its type-only syntax is turned to spaces,
+so the compiler reads JavaScript with every position unchanged (errors stay located) and type checking reads the
+original. Rejected:
+
+- **Node's `module.stripTypeScriptTypes()`.** Same idea and output, no dependency, but Node only: the compiler also runs
+  in the browser (the docs playground).
+- **esbuild or oxc through Vite.** They transform rather than blank, so positions move: the compiler's errors and the
+  checker's mappings would point at the wrong place, and `clarusjs check` doesn't run through Vite.
+- **TypeScript in every script, no `lang`.** `request<string>('/a')` means two comparisons in JavaScript and a generic
+  call in TypeScript (#432): an existing script could change meaning. `lang="ts"` is explicit, as in Vue and Svelte.
+- **Supporting `enum`, `namespace` and parameter properties.** They need generated code, which stripping can't give;
+  they're a located error, as in Node's type stripping.
+
 ## Module resolution
 
 - **Vite's `resolve.tsconfigPaths`** (#210). It doesn't apply to `.tscl` files, so `~/` imports in components wouldn't

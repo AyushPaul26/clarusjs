@@ -293,7 +293,8 @@ export function buildIndex(sections) {
     for (const [word, n] of uses) weights.set(word, Math.min(n, 3))
     for (const word of tokens(section.h)) weights.set(word, (weights.get(word) ?? 0) + 10)
     for (const [word, weight] of weights) {
-      const shard = shards.get(termFile(word)) ?? shards.set(termFile(word), {}).get(termFile(word))
+      // No prototype: words like constructor and __proto__ are terms like any other.
+      const shard = shards.get(termFile(word)) ?? shards.set(termFile(word), Object.create(null)).get(termFile(word))
       ;(/** @type {Record<string, number[]>} */ (shard)[word] ??= []).push(id, weight)
     }
   }

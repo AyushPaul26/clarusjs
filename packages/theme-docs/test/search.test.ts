@@ -81,3 +81,10 @@ test('a class that only starts like one of them (crumb-note, custom-page-footer)
   const html = page('<h1 id="start">Start</h1><p class="crumb-note">Keep me.</p><footer class="custom-page-footer">And me.</footer>')
   expect(sectionsOf(html, '/start')[0]!.t).toBe('Keep me. And me.')
 })
+
+test('review: words named like object properties (constructor, __proto__, toString) are indexed and found', async () => {
+  const files = buildIndex([{ u: '/c', p: 'Classes', h: 'Classes', t: 'A constructor parameter property; __proto__ and toString.' }, { u: '/o', p: 'Other', h: 'Other', t: 'nothing here' }])
+  const load = async (name: string) => JSON.parse(files.get(name)!)
+  for (const word of ['constructor', '__proto__', 'tostring']) expect((await search(word, load)).map((r) => r.u)).toEqual(['/c'])
+  expect(await search('valueof', load)).toEqual([]) // inherited, but not in any page
+})

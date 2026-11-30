@@ -288,3 +288,10 @@ test('@transition around a @for: kept, laid out as a block, and stable', async (
   expect(out).toContain('@for (x of xs; track x) {')
   expect(await fmt(out)).toBe(out)
 })
+
+test('<script lang="ts"> is formatted as TypeScript: a generic call stays one, types are kept', async () => {
+  const out = await fmt('<script lang="ts">\nconst first=(list:Item[]):Item|undefined=>list[0]\nlet n=request<string>("/a")\ninterface User{name:string}\n</script>\n<p>{{ n }}</p>\n')
+  expect(out).toContain('const first = (list: Item[]): Item | undefined => list[0]')
+  expect(out).toContain('request<string>("/a")')
+  expect(out).toContain('interface User {')
+})
