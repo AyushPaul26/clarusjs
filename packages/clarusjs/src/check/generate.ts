@@ -9,7 +9,7 @@ import { routeFromFile } from '../server/handler.ts'
 import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
-import { FOR_IMPLICIT, parse, type Attr, type TemplateNode, type Transition } from '../compiler/parse.ts'
+import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
 import { checkScript, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports } from '../compiler/script.ts'
 
 /**
@@ -129,7 +129,15 @@ export function generateTs(source: string, file: string, options: { loader?: str
       copy(imp.text, parsed.script.start + imp.start)
       emit('\n')
     }
-    for (const line of scriptTypeImports(parsed.script.code)) emit(`${line}\n`) // JSDoc @import
+    if (parsed.script.ts) {
+      // lang="ts": its type-only imports and its top-level types, at the top (@input can use them).
+      // ponytail: a type that uses a script value (typeof x) can't move up; declare it in a .ts module.
+      for (const t of [...(parsed.script.typeImports ?? []), ...(parsed.script.typeDecls ?? [])]) {
+        if (parsed.script.ts.startsWith(t.text, t.start)) copy(t.text, parsed.script.start + t.start)
+        else emit(t.text) // import type { C } from …, gathered from `import { b, type C }`
+        emit('\n')
+      }
+    } else for (const line of scriptTypeImports(parsed.script.code)) emit(`${line}\n`) // JSDoc @import
   }
   // <script server> (#430): its imports at the top too (node: allowed: it runs on the server only).
   const serverScript = parsed.serverScript ? splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true) : null
@@ -239,11 +247,16 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}])\n`)
   // A script in verbatim pieces: its imports (already at the top) are blanked, and untyped parameters annotated.
-  const copyScript = (from: { code: string; start: number }, split: { imports: { text: string; start: number }[]; body: string }) => {
-    const body = split.body
+  const copyScript = (from: Script, split: { imports: { text: string; start: number }[]; body: string }) => {
+    let body = split.body
+    // lang="ts": the TypeScript as written, wherever the JavaScript is (same positions). What moved to the top is a
+    // blank cut, so the pieces around it stay verbatim copies (hovers need those).
+    const moved = from.ts ? [...(from.typeImports ?? []), ...(from.typeDecls ?? [])].filter((t) => from.ts!.startsWith(t.text, t.start)) : []
+    if (from.ts) body = [...body].map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('')
     const cuts = [
+      ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),
       ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: body.slice(imp.start, imp.start + imp.text.length) })),
-      ...scriptAnnotations(from.code).map((e) => ({ ...e, end: e.at })),
+      ...(from.ts ? [] : scriptAnnotations(from.code).map((e) => ({ ...e, end: e.at }))), // TypeScript types itself
     ].sort((a, b) => a.at - b.at)
     let pos = 0
     for (const cut of cuts) {

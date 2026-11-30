@@ -1,5 +1,6 @@
 // .tscl source → syntax tree. Pure: no file system, no JS parsing (expressions are kept as raw strings).
 import { ClarusError } from './errors.ts'
+import { stripTypes, StripError } from './strip-types.ts'
 
 /**
  * An attribute in the syntax tree: static, an event `(x)`, a prop `[x]`, a two-way binding `[(x)]`, or a value with
@@ -47,6 +48,12 @@ export type TemplateNode =
   | { type: 'for'; item: string; list: string; track: string | null; headStart: number; itemStart: number; listStart: number; trackStart: number; aliases: ForAlias[]; children: TemplateNode[]; empty: TemplateNode[] | null; start: number; transition?: Transition }
 // model: declared with @model, the one kind of input a component may write (two-way binding, [(name)] at the use site).
 /**
+ * A component's script. `code` is JavaScript; with `lang="ts"` it's the TypeScript with its types turned to spaces
+ * (every position the same), `ts` is the TypeScript as written and `typeImports` its type-only imports (type checking
+ * reads those).
+ */
+export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[] }
+/**
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse
  */
@@ -84,9 +91,9 @@ export type ParsedFile = {
   typeImports: TypeImport[]
   types: TypeDecl[]
   dataImports: DataImport[]
-  script?: { code: string; start: number } // start = offset of the first char inside <script>
+  script?: Script // start = offset of the first char inside <script>
   /** <script server> (#430): runs at render on the server only. `tag` = offset of `<script`. */
-  serverScript?: { code: string; start: number; tag: number }
+  serverScript?: Script & { tag: number }
   // Top-level <style> blocks: `scoped` ones are scoped to the component; `global` and `plain` (no attribute) aren't.
   // `tag`: where the <style> tag starts.
   styles: { css: string; mode: 'scoped' | 'global' | 'plain'; start: number; tag: number }[]
@@ -158,6 +165,19 @@ export function parse(source: string, file: string): ParsedFile {
     if (close === -1) return undefined
     const next = /^\s*@(input|model|context|type|interface|import)\s/.exec(source.slice(close + 2))
     return next && /\n/.test(next[0]) ? { text: source.slice(at, close + 2), end: close + 2 } : undefined
+  }
+  // <script> or <script lang="ts"> (types turned to spaces: the compiler reads JavaScript at the same positions).
+  const script = (code: string, start: number, attrs: Attr[]): Script => {
+    const lang = attrs.find((a) => a.name === 'lang')
+    if (!lang) return { code, start }
+    if (lang.kind !== 'static' || !['ts', 'typescript'].includes(String(lang.value))) fail('<script lang> takes "ts"', lang.start)
+    try {
+      const js = stripTypes(code)
+      return { code: js.code, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls }
+    } catch (e) {
+      if (e instanceof StripError) fail(e.message, start + e.pos)
+      throw e
+    }
   }
   const takeDoc = () => { const d = doc; doc = undefined; return d ? { doc: d } : {} }
 
@@ -710,18 +730,18 @@ export function parse(source: string, file: string): ParsedFile {
           // <script server>: the component's server-only script (#430), run at render; it can await.
           if (parent) fail('<script server> must be at the top level (it runs once per render, before the template)', start)
           if (out.serverScript) fail('only one <script server> block is allowed', start)
-          const other = list.find((a) => a.name !== 'server')
-          if (other) fail('<script server> takes no other attributes', other.start)
+          const other = list.find((a) => a.name !== 'server' && a.name !== 'lang')
+          if (other) fail('<script server> takes no other attributes than lang="ts"', other.start)
           const end = source.indexOf('</script>', i)
           if (end === -1) fail('unclosed <script server>', start)
-          out.serverScript = { code: source.slice(i, end), start: i, tag: start }
+          out.serverScript = { ...script(source.slice(i, end), i, list), tag: start }
           i = end + '</script>'.length
         } else if (tag === 'script') {
           if (parent) fail('<script> must be at the top level (a component script); add `inline` for a script that runs where it stands', start)
           if (out.script) fail('only one <script> block is allowed', start)
           const end = source.indexOf('</script>', i)
           if (end === -1) fail('unclosed <script>', start)
-          out.script = { code: source.slice(i, end), start: i }
+          out.script = script(source.slice(i, end), i, list)
           i = end + '</script>'.length
         } else if (tag === 'style' && !parent) {
           // A top-level <style> is the component's stylesheet. One inside markup (a layout's <head>) stays HTML.

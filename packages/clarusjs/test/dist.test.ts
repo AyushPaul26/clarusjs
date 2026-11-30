@@ -126,9 +126,10 @@ test('#197: sideEffects lists only the browser scripts that start work when load
   expect(pkg.sideEffects).toEqual([...scripts.map((s) => `./src/runtime/${s}.ts`), ...scripts.map((s) => `./dist/runtime/${s}.js`)])
 })
 
-test('dependencies are exactly acorn (compiler) and commander (CLI): adding one is a deliberate change', () => {
+// @sveltejs/acorn-typescript: <script lang="ts"> (the acorn plugin Svelte parses TypeScript scripts with; compiler only).
+test('dependencies are exactly acorn and @sveltejs/acorn-typescript (compiler) and commander (CLI): adding one is a deliberate change', () => {
   const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
-  expect(Object.keys(pkg.dependencies).sort()).toEqual(['acorn', 'commander'])
+  expect(Object.keys(pkg.dependencies).sort()).toEqual(['@sveltejs/acorn-typescript', 'acorn', 'commander'])
 })
 
 test('the built package has clarusjs/forms, with its types', async () => {

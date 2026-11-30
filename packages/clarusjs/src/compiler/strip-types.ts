@@ -1,0 +1,88 @@
+// <script lang="ts">: TypeScript in, JavaScript out, with every character at the same place. Type-only syntax is
+// replaced by spaces (newlines kept), as Node's type stripping does, so the compiler reads the result as before and its
+// errors stay located; type checking reads the original. Syntax that would need generated code is an error.
+import { Parser } from 'acorn'
+import { tsPlugin } from '@sveltejs/acorn-typescript'
+
+type N = { type: string; start: number; end: number; [k: string]: any }
+const TS = Parser.extend(tsPlugin() as never)
+const TYPE_KEYS = new Set(['typeAnnotation', 'returnType', 'typeParameters', 'typeArguments'])
+const NEEDS_CODE: Record<string, string> = {
+  TSEnumDeclaration: 'an enum (use a union of strings, or an object with as const)',
+  TSModuleDeclaration: 'a namespace (use a module)',
+  TSParameterProperty: 'a constructor parameter property (assign it in the constructor)',
+  TSImportEqualsDeclaration: 'import … = require(…)',
+  TSExportAssignment: 'export =',
+}
+
+/** An error at `pos` in the script. */
+export class StripError extends Error {
+  readonly pos: number
+  constructor(message: string, pos: number) { super(message); this.pos = pos }
+}
+
+/**
+ * `code` (TypeScript) as JavaScript of the same length, and its type-only imports as written (for type checking, which
+ * puts imports at the top of its file).
+ */
+export function stripTypes(code: string): { code: string; typeImports: { text: string; start: number }[]; typeDecls: { text: string; start: number }[] } {
+  let ast: N
+  try {
+    ast = TS.parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true }) as unknown as N
+  } catch (e) {
+    throw new StripError(`script: ${(e as Error).message.replace(/ \(\d+:\d+\)$/, '')}`, (e as { pos?: number }).pos ?? 0)
+  }
+  const out = code.split('')
+  const blank = (from: number, to: number) => { for (let i = from; i < to; i++) if (out[i] !== '\n') out[i] = ' ' }
+  const typeImports: { text: string; start: number }[] = []
+  const visit = (node: N, parent?: N): void => {
+    if (NEEDS_CODE[node.type] && !node.declare) throw new StripError(`TypeScript that needs generated code isn't supported in a <script lang="ts">: ${NEEDS_CODE[node.type]}`, node.start)
+    if (node.abstract || node.accessibility || node.override || (node.readonly && parent?.type === 'ClassBody') || node.decorators?.length) {
+      throw new StripError('class modifiers (public, private, protected, readonly, abstract, override) and decorators aren\'t supported in a <script lang="ts">', node.start)
+    }
+    // Whole statements that are only types.
+    if (node.type === 'TSInterfaceDeclaration' || node.type === 'TSTypeAliasDeclaration' || node.type === 'TSDeclareFunction' || (node.declare && node.type !== 'PropertyDefinition') || ((node.type === 'ExportNamedDeclaration' || node.type === 'ExportAllDeclaration') && node.exportKind === 'type')) {
+      return blank(node.start, node.end)
+    }
+    if (node.type === 'ImportDeclaration') {
+      if (node.importKind === 'type') {
+        typeImports.push({ text: code.slice(node.start, node.end), start: node.start })
+        return blank(node.start, node.end)
+      }
+      const types = (node.specifiers as N[]).filter((s) => s.importKind === 'type')
+      if (types.length) typeImports.push({ text: `import type { ${types.map((s) => code.slice(s.start, s.end).replace(/^type\s+/, '')).join(', ')} } from ${code.slice(node.source.start, node.source.end)}`, start: node.start })
+      for (const s of types) blank(s.start, s.end)
+      return
+    }
+    if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') blank(node.expression.end, node.end)
+    else if (node.type === 'TSNonNullExpression') blank(node.end - 1, node.end)
+    else if (node.type === 'TSTypeAssertion') blank(node.start, node.expression.start)
+    // `a?: T` and `let x!: T`: the ? and ! go too (the annotation goes below).
+    if ((node.type === 'Identifier' && node.optional) || (node.type === 'VariableDeclarator' && node.definite)) {
+      const at = node.type === 'Identifier' ? node.start + node.name.length : node.id.start + (node.id.name?.length ?? 0)
+      const mark = code.slice(at).search(/[?!]/)
+      if (mark !== -1) blank(at + mark, at + mark + 1)
+    }
+    if (node.implements?.length) {
+      const first = node.implements[0] as N
+      blank(code.lastIndexOf('implements', first.start), (node.implements.at(-1) as N).end)
+    }
+    for (const key of Object.keys(node)) {
+      if (key === 'loc') continue
+      const value = node[key]
+      const children = Array.isArray(value) ? value : [value]
+      for (const child of children) {
+        if (!child || typeof child.type !== 'string') continue
+        if (TYPE_KEYS.has(key) && child.type.startsWith('TS')) blank(child.start, child.end)
+        else if (key === 'implements') continue
+        else if (!(node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression' || node.type === 'TSTypeAssertion') || key === 'expression') visit(child, node)
+      }
+    }
+  }
+  visit(ast)
+  // Top-level interfaces and type aliases: type checking puts them at the top of its file, where @input can use them.
+  const typeDecls = (ast.body as N[]).map((s) => (s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s))
+    .filter((s) => s.type === 'TSInterfaceDeclaration' || s.type === 'TSTypeAliasDeclaration')
+    .map((s) => ({ text: code.slice(s.start, s.end), start: s.start }))
+  return { code: out.join(''), typeImports, typeDecls }
+}

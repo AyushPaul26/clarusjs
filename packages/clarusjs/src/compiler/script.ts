@@ -54,9 +54,9 @@ function print(node: N, code: string, hook: Hook, parent: N | null = null, key =
 }
 
 // #432: a <script> is JavaScript (acorn), while clarusjs check reads it with TypeScript: TypeScript-only syntax is an
-// error here, named, so the build, dev and check agree. Types come from @input, inference, and the .ts modules it imports.
+// error here, named, so the build, dev and check agree. TypeScript: <script lang="ts"> (strip-types.ts).
 const TS = 'TypeScript syntax in a <script> (scripts are JavaScript): '
-const TS_WHERE = '. Types come from @input, inference, and the .ts modules a script imports'
+const TS_WHERE = '. For TypeScript, write <script lang="ts">; in JavaScript, types come from JSDoc, @input and the .ts modules a script imports'
 
 /** What TypeScript construct starts where acorn stopped (`pos`), if it looks like one. */
 function typescriptAt(code: string, pos: number): string | null {

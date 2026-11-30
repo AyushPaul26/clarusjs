@@ -2,8 +2,11 @@
 @input max: number = 5
 @event rate: number
 
-<script>
+<script lang="ts">
+  /** The star under the pointer; 0 for none. */
   let hovered = state(0)
+  /** What a screen reader says for the star. */
+  const label = (n: number): string => (n === 1 ? '1 star' : `${n} stars`)
 </script>
 
 <span class="stars" role="group" aria-label="Rate">
@@ -11,7 +14,7 @@
     <button
       type="button"
       class="star"
-      [aria-label]="n + ' stars'"
+      [aria-label]="label(n)"
       [class]="n <= hovered ? 'star on' : 'star'"
       (mouseenter)="hovered = n"
       (mouseleave)="hovered = 0"
