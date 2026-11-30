@@ -2,6 +2,7 @@
 import { tokenizer, parse as acornParse, parseExpressionAt } from 'acorn'
 import { FOR_IMPLICIT } from './parse.ts'
 import { ClarusError } from './errors.ts'
+import { jsdocImports, tags, typedefs } from './jsdoc.ts'
 
 // state(): local state; derived(): computed; shared(store): a local name for a store's signal (see runtime/signals.ts).
 // input: an @input of an island, a read-only signal its parent updates (see runtime: attach returns an update).
@@ -275,13 +276,20 @@ export function serverScriptParts(code: string, file: string, source: string, of
 }
 
 /**
- * Where type annotations go for type checking: `: any` after the untyped parameters of the script's own functions
- * (declarations, `const f = (x) => …`, class methods) and of callbacks passed straight to them (`record((p) => …)`).
- * A script is JavaScript, so nothing else types those, and a strict project would report each one. Other callbacks
- * keep their contextual type; a parameter with a default takes its type.
+ * Type annotations for type checking, which reads the script (JavaScript) as TypeScript: JSDoc `@param`, `@returns`,
+ * `@type` and `@typedef` as annotations; otherwise `: any` on the untyped parameters of the script's own functions and
+ * of callbacks passed straight to them (a strict project would report each). Other callbacks keep their context.
  */
-export function untypedParams(code: string): { at: number; text: string }[] {
+export function scriptAnnotations(code: string): { at: number; text: string }[] {
   const ast = parseScript(code)
+  const comments: { text: string; start: number; end: number }[] = []
+  acornParse(code, { ...OPTS, onComment: (block, text, start, end) => { if (block && text.startsWith('*')) comments.push({ text: `/*${text}*/`, start, end }) } })
+  // The doc comment right before `start` (only whitespace between).
+  const docBefore = (start: number) => {
+    let found: string | undefined
+    for (const c of comments) if (c.end <= start) found = /\S/.test(code.slice(c.end, start)) ? undefined : c.text
+    return found
+  }
   const isFn = (n: N | null | undefined) => !!n && (n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression')
   // The script's own top-level functions, by name, with their parameters. (Top level only: a nested function of the
   // same name as an import isn't what a top-level call reaches.)
@@ -292,25 +300,66 @@ export function untypedParams(code: string): { at: number; text: string }[] {
     if (stmt.type === 'FunctionDeclaration' && stmt.id) own.set(stmt.id.name, stmt.params)
     if (stmt.type === 'VariableDeclaration') for (const d of stmt.declarations as N[]) if (d.id.type === 'Identifier' && isFn(d.init)) own.set(d.id.name, d.init.params)
   }
-  const targets = new Set<N>()
+  const edits: { at: number; text: string }[] = []
+  const targets = new Set<N>() // untyped: `: any`
+  const docs = new Map<N, string>() // function → its doc comment
+  const typed = new Set<N>() // functions a variable's @type types: their parameters take it
   print(ast, code, (node, parent, key) => {
+    if (node.type === 'VariableDeclaration') {
+      const doc = docBefore(node.start)
+      const type = doc && tags(doc).find((t) => t.tag === 'type')?.type
+      for (const d of node.declarations as N[]) {
+        if (type && d.id.type === 'Identifier' && node.declarations.length === 1) {
+          edits.push({ at: d.id.end, text: `: ${type}` })
+          if (isFn(d.init)) typed.add(d.init)
+        } else if (doc && isFn(d.init)) docs.set(d.init, doc)
+      }
+    }
+    if (node.type === 'FunctionDeclaration' || (isFn(node) && parent?.type !== 'VariableDeclarator')) {
+      const doc = docBefore(parent?.type === 'MethodDefinition' ? parent.start : node.start)
+      if (doc) docs.set(node, doc)
+    }
     if (node.type === 'FunctionDeclaration' || (isFn(node) && ((parent?.type === 'VariableDeclarator' && key === 'init') || parent?.type === 'MethodDefinition'))) targets.add(node)
     const params = node.type === 'CallExpression' && node.callee.type === 'Identifier' ? own.get(node.callee.name) : undefined
     // A callback for a parameter with a default is typed by that default: only the others have no type.
     if (params) (node.arguments as N[]).forEach((arg, i) => { if (isFn(arg) && params[i]?.type !== 'AssignmentPattern') targets.add(arg) })
     return undefined
   })
-  const edits: { at: number; text: string }[] = []
-  for (const fn of targets) {
-    for (const p of fn.params as N[]) {
-      if (p.type === 'AssignmentPattern') continue
-      // `x => …` has no parentheses to annotate in.
-      const bare = fn.type === 'ArrowFunctionExpression' && !code.slice(fn.start, p.start).includes('(')
-      if (bare) edits.push({ at: p.start, text: '(' })
-      edits.push({ at: p.end, text: (p.type === 'RestElement' ? ': any[]' : ': any') + (bare ? ')' : '') })
+  for (const fn of new Set([...targets, ...docs.keys()])) {
+    if (typed.has(fn)) continue
+    const all = docs.has(fn) ? tags(docs.get(fn)!) : []
+    const params = all.filter((t) => t.tag === 'param' && t.name && !t.name.includes('.'))
+    const bareArrow = fn.type === 'ArrowFunctionExpression' && fn.params.length === 1 && !code.slice(fn.start, fn.params[0].start).includes('(')
+    ;(fn.params as N[]).forEach((p, i) => {
+      const at = p.type === 'AssignmentPattern' ? p.left : p
+      const tag = at.type === 'Identifier' ? params.find((t) => t.name === at.name) : at.type === 'RestElement' && at.argument.type === 'Identifier' ? params.find((t) => t.name === at.argument.name) : params[i]
+      let type = tag?.type
+      if (type && at.type === 'RestElement') type = type.startsWith('...') ? `${type.slice(3)}[]` : type
+      if (!type) {
+        if (!targets.has(fn) || p.type === 'AssignmentPattern') return
+        type = p.type === 'RestElement' ? 'any[]' : 'any'
+      }
+      if (bareArrow) edits.push({ at: p.start, text: '(' })
+      edits.push({ at: at.end, text: `: ${type}${bareArrow ? ')' : ''}` })
+    })
+    const returns = all.find((t) => (t.tag === 'returns' || t.tag === 'return') && t.type)?.type
+    if (returns && !bareArrow) {
+      const close = code.indexOf(')', fn.params.length ? (fn.params as N[])[fn.params.length - 1].end : fn.start)
+      if (close !== -1 && close < fn.body.start) edits.push({ at: close + 1, text: `: ${returns}` })
     }
   }
+  for (const c of comments) {
+    const types = typedefs(c.text)
+    if (types) edits.push({ at: c.end, text: ` ${types}` })
+  }
   return edits.sort((a, b) => a.at - b.at)
+}
+
+/** A script's JSDoc `@import { A } from '…'` tags, as `import type` lines for the top of the checked file. */
+export function scriptTypeImports(code: string): string[] {
+  const out: string[] = []
+  acornParse(code, { ...OPTS, onComment: (block, text) => { if (block && text.startsWith('*')) out.push(...jsdocImports(text)) } })
+  return out
 }
 
 // Globals that only exist on a server runtime. An island's script also runs in the browser and its state() values

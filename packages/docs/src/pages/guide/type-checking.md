@@ -65,6 +65,25 @@ Types come from elsewhere:
 - **Inputs:** `@input user: User`, with `User` from `@import type { User } from './types.ts'`.
 - **Inference:** `state(0)` holds a number and `state({ name: '' })` an object with a `name`; an empty list (`state([])`) is widened, so it can hold anything you add.
 - **`.ts` modules:** put a typed helper in a `.ts` file and import it. Its types reach the script: `export const exportCsv = () => request<string>('/api/export')` in `api.ts`, then `resource(exportCsv)`.
+- **JSDoc** {since=0.20.0}: as in any JavaScript file, `@param`, `@returns`, `@type`, `@typedef` (with `@property`) and `@import` type what they annotate, for `clarusjs check` and in your editor (hovers, completion, errors). A parameter with no type and no default is `any`.
+
+```tscl
+<script>
+  /** @import { Item } from './types.ts' */
+  /** @type {Item[]} */
+  let items = state([])
+  /**
+   * Adds an item.
+   * @param {string} label
+   * @returns {Item}
+   */
+  function add(label) {
+    const item = { id: items.length, label }
+    items = [...items, item]
+    return item
+  }
+</script>
+```
 
 ## In CI
 

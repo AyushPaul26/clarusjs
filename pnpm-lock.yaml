@@ -256,6 +256,9 @@ importers:
       typescript-beta:
         specifier: npm:typescript@7.1.0-beta
         version: typescript@7.1.0-beta
+      typescript6:
+        specifier: npm:@typescript/typescript6@6.0.2
+        version: '@typescript/typescript6@6.0.2'
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@26.6.6)(jiti@2.7.0)(yaml@2.9.1)

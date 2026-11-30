@@ -30,6 +30,22 @@ An input's type and default can span lines while a bracket is open, and function
 
 An input with a default is optional. `@import type` brings in types for inputs; it is erased from the compiled output. `clarusjs check` verifies every use of a component, in `.tscl` and Markdown pages, against its inputs.
 
+## Documenting inputs {since=0.20.0}
+
+A `/** … */` comment on the line before an `@input` (or `@model`, `@context`, `@type`, `@interface`) documents it, as JSDoc does in TypeScript. Editors show it on hover and in completion, inside the component and wherever it's used, so the people using a component see what a prop is for, not only its type:
+
+```tscl
+/** The person's name, as shown on the card. */
+@input name: string
+/**
+ * Age in years.
+ * @default 0
+ */
+@input age: number = 0
+```
+
+The comment is for editors and `clarusjs check`; it never reaches the page. A `/** … */` with markup after it, rather than a directive, is page text as before.
+
 ## Types in the file
 
 A type only this component's inputs need can live in the file, with `@type` and `@interface`, as in TypeScript:

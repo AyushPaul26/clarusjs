@@ -1,0 +1,160 @@
+// Hovers, as an editor gets them: each .tscl file goes through the content mapper (transform()), a template position is
+// mapped into the TypeScript text by the span map, and TypeScript's language service answers there. One test per kind
+// of position, so a hover that shows nothing, or `any`, is a failing test with its place in its name.
+import ts from 'typescript6' // TypeScript 7 has no JavaScript language-service API yet; hovers are the same
+import { expect, test } from 'vitest'
+import { transform } from '../../src/cli/mapper.ts'
+
+type Files = Record<string, string>
+
+/** The hover at the `n`th `needle` in `file` (offset `at` into the needle), as TypeScript shows it: type line and docs. */
+function hover(files: Files, file: string, needle: string, { n = 0, at = 0 } = {}) {
+  const virtual = new Map<string, { text: string; mappings: number[][] }>()
+  for (const [name, content] of Object.entries(files)) {
+    if (name.endsWith('.ts')) { virtual.set(name, { text: content, mappings: [] }); continue } // a plain module
+    const out = transform({ fileName: name, content })
+    virtual.set(`${name}.ts`, { text: out.text, mappings: out.mappings })
+  }
+  const host: ts.LanguageServiceHost = {
+    getScriptFileNames: () => [...virtual.keys()],
+    getScriptVersion: () => '1',
+    getScriptSnapshot: (f) => {
+      const text = virtual.get(f)?.text ?? ts.sys.readFile(f)
+      return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text)
+    },
+    getCurrentDirectory: () => '/app',
+    getCompilationSettings: () => ({ strict: true, target: ts.ScriptTarget.ES2023, lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'], types: [], module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, allowImportingTsExtensions: true, noEmit: true }),
+    getDefaultLibFileName: (o) => ts.getDefaultLibFilePath(o),
+    fileExists: (f) => virtual.has(f) || ts.sys.fileExists(f),
+    readFile: (f) => virtual.get(f)?.text ?? ts.sys.readFile(f),
+    // ./card.tscl is the card's transformed text, as the content mapper serves it
+    resolveModuleNameLiterals: (literals, containing) => literals.map((l) => {
+      const path = new URL(l.text, `file://${containing}`).pathname
+      const target = [path, `${path}.ts`].find((f) => virtual.has(f))
+      return { resolvedModule: target ? { resolvedFileName: target, extension: ts.Extension.Ts } : undefined }
+    }),
+  }
+  const service = ts.createLanguageService(host)
+  const source = files[file]!
+  let offset = -1
+  for (let i = 0; i <= n; i++) offset = source.indexOf(needle, offset + 1)
+  if (offset < 0) throw new Error(`no ${needle} in ${file}`)
+  offset += at
+  const { mappings } = virtual.get(`${file}.ts`)!
+  const span = mappings.find(([, vl, o, ol, kind]) => kind === 0 && offset >= o! && offset < o! + ol! && vl === ol)
+  if (!span) return { mapped: false, type: '', docs: '' }
+  const info = service.getQuickInfoAtPosition(`${file}.ts`, span[0]! + (offset - span[2]!))
+  return { mapped: true, type: ts.displayPartsToString(info?.displayParts), docs: ts.displayPartsToString(info?.documentation) }
+}
+
+const card = `/** The person's name, as shown on the card. */
+@input name: string
+/** Age in years. */
+@input age: number = 0
+<p>{{ name }} ({{ age }})</p>
+`
+const list = `@import card from './card.tscl'
+/** The people to list. */
+@input people: { name: string; age: number }[]
+@input user: { name: string } | null = null
+<script>
+  /** How many are shown. */
+  let shown = state(3)
+  /** @type {{ id: number; label: string }[]} */
+  let picked = state([])
+  /**
+   * Shows three more.
+   * @param {MouseEvent} event the click
+   */
+  function more(event) { shown += event.detail }
+  /** @returns {string} */
+  const label = () => 'People'
+</script>
+<h2>{{ label() }} {{ shown }}</h2>
+@for (p of people.slice(0, shown); track p.name) {
+  <card [name]="p.name" [age]="p.age" /> {{ $index }}
+}
+@if (user) { <b>{{ user.name }}</b> }
+<button (click)="more($event)">More</button>
+<i>{{ picked.length }}</i>
+`
+const files = { '/app/card.tscl': card, '/app/list.tscl': list }
+const at = (needle: string, o: { n?: number; at?: number } = {}) => hover(files, '/app/list.tscl', needle, o)
+
+test('a script variable, used in the template: its type and its JSDoc', () => {
+  const h = at('{{ shown }}', { at: 3 })
+  expect(h.type).toMatch(/shown: number/)
+  expect(h.docs).toBe('How many are shown.')
+})
+
+test('an @input, used in the template: its type and its JSDoc', () => {
+  const h = at('people.slice')
+  expect(h.type).toMatch(/people: readonly \{\s*readonly name: string;\s*readonly age: number;\s*\}\[\]/) // inputs are read-only
+  expect(h.docs).toBe('The people to list.')
+})
+
+test('an @for row and its implicit names', () => {
+  expect(at('p.name', { n: 1 }).type).toMatch(/p: \{\s*readonly name: string;\s*readonly age: number;\s*\}/)
+  expect(at('$index').type).toMatch(/\$index: number/)
+})
+
+test('@if narrows: inside it the value is not null', () => {
+  expect(at('user.name').type).toMatch(/user: \{\s*readonly name: string;\s*\}$/) // no | null
+})
+
+// ponytail: $event shows the __cl_Event<…> helper's name. Written out inline, TypeScript reports the branch not taken
+// ("button" isn't an SVG tag); a fix needs another way to name the event type. Flips to passing when it's fixed.
+test.fails('an event handler\'s $event is the event the element fires', () => {
+  expect(at('$event').type).toMatch(/\$event: .*MouseEvent/)
+})
+
+test('a script function\'s JSDoc @param types its parameter (a script is JavaScript: JSDoc is how it writes types)', () => {
+  expect(at('event)', { n: 0 }).type).toMatch(/event: MouseEvent/)
+  expect(at('more($event)').type).toMatch(/more\(event: MouseEvent\): void/)
+  expect(at('more($event)').docs).toBe('Shows three more.')
+})
+
+test('JSDoc @type and @returns in a script type what they annotate', () => {
+  expect(at('picked.length').type).toMatch(/picked: \{\s*id: number;\s*label: string;\s*\}\[\]/)
+  expect(at('label()').type).toMatch(/label: \(\) => string/)
+})
+
+test('a component\'s prop, in the parent: the child\'s @input type and its JSDoc', () => {
+  const h = at('[name]', { at: 1 })
+  expect(h.type).toMatch(/name: string/)
+  expect(h.docs).toBe('The person\'s name, as shown on the card.')
+  expect(at('[age]', { at: 1 }).docs).toBe('Age in years.')
+})
+
+test('an @input inside its own component: type and JSDoc', () => {
+  const h = hover(files, '/app/card.tscl', '{{ name }}', { at: 3 })
+  expect(h.type).toMatch(/name: string/)
+  expect(h.docs).toBe('The person\'s name, as shown on the card.')
+})
+
+test('@typedef with @property, @import, a destructured and a rest parameter', () => {
+  const src = `<script>
+  /**
+   * @typedef {Object} Item
+   * @property {number} id
+   * @property {string} [label]
+   */
+  /** @import { Signal } from './signal.ts' */
+  /** @type {Item[]} */
+  let items = state([])
+  /**
+   * @param {{ id: number }} first
+   * @param {...string} rest
+   */
+  function add({ id }, ...rest) { return id + rest.length }
+  /** @param {Signal<number>} s */
+  function read(s) { return s }
+</script>
+<p>{{ items.length }} {{ add({ id: 1 }, 'a') }} {{ read }}</p>
+`
+  const h = (needle: string, o = {}) => hover({ '/app/t.tscl': src, '/app/signal.ts': 'export type Signal<T> = { value: T }' }, '/app/t.tscl', needle, o)
+  expect(h('items.length').type).toMatch(/items: Item\[\]/)
+  expect(h('id }, ...rest').type).toMatch(/id: number/)
+  expect(h('rest) {').type).toMatch(/rest: string\[\]/)
+  expect(h('s) { return').type).toMatch(/s: Signal<number>/)
+})

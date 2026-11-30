@@ -10,7 +10,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { FOR_IMPLICIT, parse, type Attr, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, providesIn, referencesNames, splitImports, untypedParams } from '../compiler/script.ts'
+import { checkScript, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -129,6 +129,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
       copy(imp.text, parsed.script.start + imp.start)
       emit('\n')
     }
+    for (const line of scriptTypeImports(parsed.script.code)) emit(`${line}\n`) // JSDoc @import
   }
   // <script server> (#430): its imports at the top too (node: allowed: it runs on the server only).
   const serverScript = parsed.serverScript ? splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true) : null
@@ -141,6 +142,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
 
   // @type: local aliases (not exported: other files see them only through Inputs).
   for (const t of parsed.types) {
+    if (t.doc) emit(t.doc + '\n') // the directive's doc: hovers on the type show it
     emit(t.kind === 'interface' ? `interface ${t.name}${t.params ?? ''} ` : `type ${t.name}${t.params ?? ''} = `)
     copy(t.type, t.typeStart)
     emit('\n')
@@ -150,6 +152,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // No inputs: one hidden optional member, so Inputs isn't an empty type (which accepts any props unchecked).
   if (!parsed.inputs.length) emit('  __cl_none?: never\n')
   for (const input of parsed.inputs) {
+    // its doc: hovers and completions on the prop show it, in this component and where it's used
+    if (input.doc) emit(`  ${input.doc}\n`)
     emit('  ')
     copy(input.name, input.nameStart)
     emit(input.default !== undefined ? '?: ' : ': ')
@@ -238,7 +242,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     const body = split.body
     const cuts = [
       ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: body.slice(imp.start, imp.start + imp.text.length) })),
-      ...untypedParams(from.code).map((e) => ({ ...e, end: e.at })),
+      ...scriptAnnotations(from.code).map((e) => ({ ...e, end: e.at })),
     ].sort((a, b) => a.at - b.at)
     let pos = 0
     for (const cut of cuts) {
@@ -575,10 +579,10 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
       }
     }
     // @type aliases stay inside this view's namespace.
-    for (const t of parsed.types) body.push(t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
+    for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
-    for (const input of parsed.inputs) body.push(`    ${input.name}${input.default !== undefined ? '?' : ''}: ${input.type}`)
+    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${input.name}${input.default !== undefined ? '?' : ''}: ${input.type}`)
     body.push('  }')
     lines.push(`declare namespace ${ns} {`, ...body, '}')
     entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs`)

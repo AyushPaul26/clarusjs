@@ -50,7 +50,7 @@ export type TemplateNode =
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse
  */
-export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true }
+export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string }
 // @import type { A, B } from '…': types for @input declarations (erased from compiled output, used by type checking).
 export type TypeImport = { clause: string; from: string; start: number; clauseStart: number }
 // @import { a, b } from '…' or @import data from './x.json': values a template uses. Server-only in components
@@ -69,7 +69,7 @@ export type EventDecl = { name: string; type: string; start: number; nameStart: 
 // @type Name = … and @interface Name { … }: types for the file's @input props. Local: other files see them only
 // through the component's props; types to share go in a .ts file. Erased from compiled output, used by type checking.
 // `type`: what follows the name (and its type parameters): the aliased type, or the interface's `extends … { … }`.
-export type TypeDecl = { kind: 'type' | 'interface'; name: string; params?: string; type: string; start: number; nameStart: number; typeStart: number }
+export type TypeDecl = { kind: 'type' | 'interface'; name: string; params?: string; type: string; start: number; nameStart: number; typeStart: number; /** The `/** … *\/` right before it, as written. */ doc?: string }
 /**
  * A `.tscl` file's syntax tree, as `parse()` gives it: inputs, imports, the script, styles and template nodes.
  * @see https://clarusjs.com/reference/compiler#parse
@@ -150,6 +150,16 @@ export function parse(source: string, file: string): ParsedFile {
   let i = 0
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
   const atLineStart = (at: number) => /^[ \t]*$/.test(source.slice(source.lastIndexOf('\n', at - 1) + 1, at))
+  // A /** … */ at the top, followed by a directive: that declaration's doc (kept for editors, not page text).
+  let doc: string | undefined
+  const docComment = (at: number): { text: string; end: number } | undefined => {
+    if (!source.startsWith('/**', at) || source.startsWith('/**/', at) || !atLineStart(at)) return undefined
+    const close = source.indexOf('*/', at + 3)
+    if (close === -1) return undefined
+    const next = /^\s*@(input|model|context|type|interface|import)\s/.exec(source.slice(close + 2))
+    return next && /\n/.test(next[0]) ? { text: source.slice(at, close + 2), end: close + 2 } : undefined
+  }
+  const takeDoc = () => { const d = doc; doc = undefined; return d ? { doc: d } : {} }
 
   function directive(): void {
     const end = source.indexOf('\n', i) === -1 ? source.length : source.indexOf('\n', i)
@@ -251,7 +261,7 @@ export function parse(source: string, file: string): ParsedFile {
       if (!value) malformed()
       fallback = { default: value, defaultStart: at }
     }
-    ;(context ? out.contexts : out.inputs).push({ name, type, start: i, nameStart, typeStart, ...fallback, ...(model ? { model: true as const } : {}) })
+    ;(context ? out.contexts : out.inputs).push({ name, type, start: i, nameStart, typeStart, ...fallback, ...(model ? { model: true as const } : {}), ...takeDoc() })
     i = end
   }
 
@@ -288,7 +298,7 @@ export function parse(source: string, file: string): ParsedFile {
     if (!type || (kind === 'interface' && !type.includes('{'))) malformed()
     if (out.types.some((t) => t.name === name)) fail(`@type ${name} is declared twice`, i)
     if (out.typeImports.some((t) => typeNames(t.clause).includes(name))) fail(`@type ${name} is already imported with @import type`, i)
-    out.types.push({ kind, name, ...(params ? { params } : {}), type, start: i, nameStart, typeStart: pos })
+    out.types.push({ kind, name, ...(params ? { params } : {}), type, start: i, nameStart, typeStart: pos, ...takeDoc() })
     i = end
   }
 
@@ -647,8 +657,10 @@ export function parse(source: string, file: string): ParsedFile {
       } else if (parent?.block && source[i] === '}') {
         flush(); i++
         return nodes
+      } else if (!parent && source[i] === '/' && docComment(i)) {
+        flush(); const d = docComment(i)!; doc = d.text; i = d.end; textStart = i
       } else if (!parent && source[i] === '@' && atLineStart(i)) {
-        flush(); directive(); textStart = i
+        flush(); directive(); doc = undefined; textStart = i
       } else if (source.startsWith('{{', i)) {
         const end = holeEnd(i + 2)
         if (end === -1) fail('unclosed {{', i)
