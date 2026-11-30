@@ -80,3 +80,23 @@ test('a nested island is updated in place when its parent changes its props: sam
   expect(inner().querySelector('.n')!.textContent).toBe('2')
   expect(inner().querySelector('.clicks')!.textContent).toBe('1') // its own state kept
 })
+
+test('props<T>() (#670 stack): props.name follows new props from the parent, in holes and in derived()', async () => {
+  const src = `<script lang="ts">
+  const props = props<{ count?: number }>(() => ({ count: 0 }))
+  const double = derived(() => props.count * 2)
+</script>
+<p><b class="count">{{ props.count }}</b> <i class="double">{{ double }}</i></p>
+`
+  const s = await importCode(server(src), 'ri-props-s')
+  const c = await importCode(client(src), 'ri-props-c')
+  document.body.innerHTML = s.render({ count: 1 })
+  const island = document.querySelector('cl-island')!
+  const update = c.attach(island, { count: 1 })
+  const text = (sel: string) => island.querySelector(sel)!.textContent
+  expect([text('.count'), text('.double')]).toEqual(['1', '2'])
+  update({ count: 5 })
+  expect([text('.count'), text('.double')]).toEqual(['5', '10'])
+  update({})
+  expect(text('.count')).toBe('0')
+})

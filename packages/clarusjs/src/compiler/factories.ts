@@ -1,0 +1,98 @@
+// A component's API declared in <script lang="ts"> with three factories, each one concern:
+//   const props = props<Props>(() => ({ age: 0 }))   inputs: one per member of Props (type, JSDoc), defaults by callback
+//   let open = model<boolean>(() => false)            a two-way input named like the variable
+//   const emit = events<{ pick: string }>()           events: one per member
+// They become the same declarations @input, @model and @event make, so everything after the parser is unchanged. The
+// statements themselves are turned to spaces (the parser emits what they stand for). Positions are into the script.
+import { Parser } from 'acorn'
+import { tsPlugin } from '@sveltejs/acorn-typescript'
+import { StripError } from './strip-types.ts'
+
+type N = { type: string; start: number; end: number; [k: string]: any }
+const TS = Parser.extend(tsPlugin() as never)
+
+export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; default?: string; defaultStart?: number; model?: true; doc?: string; start: number }
+export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number }
+export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; props?: { name: string; keys: string[] }; blank: [number, number][] }
+
+/** The factories in `code` (TypeScript, as written). */
+export function factories(code: string): Factories {
+  const comments: { text: string; end: number }[] = []
+  const ast = TS.parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true, onComment: (block: boolean, text: string, _s: number, end: number) => { if (block && text.startsWith('*')) comments.push({ text: `/*${text}*/`, end }) } } as never) as unknown as N
+  const docBefore = (start: number) => {
+    let found: string | undefined
+    for (const c of comments) if (c.end <= start) found = /\S/.test(code.slice(c.end, start)) ? undefined : c.text
+    return found
+  }
+  const out: Factories = { inputs: [], events: [], blank: [] }
+  const body = ast.body as N[]
+  const fail = (message: string, at: number): never => { throw new StripError(message, at) }
+  // The members of a type the compiler can read: written inline, or an interface / object type alias in this script.
+  const members = (t: N | undefined, what: string): N[] => {
+    if (!t) return fail(`${what}<T>() needs its type: ${what}<{ … }>(), or the name of an interface in this script`, 0)
+    if (t.type === 'TSTypeLiteral') return t.members
+    if (t.type === 'TSTypeReference' && t.typeName.type === 'Identifier') {
+      for (const s of body) {
+        const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s
+        if (d.type === 'TSInterfaceDeclaration' && d.id.name === t.typeName.name) {
+          if (d.extends?.length) fail(`${what}<${d.id.name}>(): an interface that extends another isn't read (write its members here)`, d.start)
+          return d.body.body
+        }
+        if (d.type === 'TSTypeAliasDeclaration' && d.id.name === t.typeName.name && d.typeAnnotation.type === 'TSTypeLiteral') return d.typeAnnotation.members
+      }
+    }
+    return fail(`${what}<T>(): the compiler reads T's members, so T is written here (${what}<{ … }>()) or declared in this script as an interface or object type, not imported`, t.start)
+  }
+  const named = (m: N, what: string) => {
+    if (m.type !== 'TSPropertySignature' || m.computed || !(m.key.type === 'Identifier' || (m.key.type === 'Literal' && typeof m.key.value === 'string'))) fail(`${what}: each member is a name and its type (name: Type)`, m.start)
+    const type = m.typeAnnotation?.typeAnnotation as N | undefined
+    return { name: String(m.key.name ?? m.key.value), nameStart: m.key.start, type: type ? code.slice(type.start, type.end) : 'any', typeStart: type?.start ?? m.key.start }
+  }
+  // () => value, or () => ({ … }): the value's source text.
+  const returned = (fn: N | undefined, what: string): N | undefined => {
+    if (!fn) return undefined
+    if (fn.type !== 'ArrowFunctionExpression' || fn.params.length || fn.body.type === 'BlockStatement') fail(`${what}: the default is a function returning it, () => value`, fn.start)
+    return fn.body
+  }
+  for (const stmt of body) {
+    if (stmt.type !== 'VariableDeclaration') continue
+    const d = stmt.declarations[0] as N
+    const call = d?.init as N | undefined
+    if (!call || call.type !== 'CallExpression' || call.callee.type !== 'Identifier' || !['props', 'model', 'events'].includes(call.callee.name)) continue
+    const kind = call.callee.name as 'props' | 'model' | 'events'
+    if (stmt.declarations.length > 1) fail(`${kind}(): one declaration per statement`, stmt.start)
+    const t = (call.typeArguments ?? call.typeParameters)?.params?.[0] as N | undefined
+    out.blank.push([stmt.start, stmt.end])
+    if (kind === 'props') {
+      if (d.id.type !== 'Identifier') fail('props(): give it a name, const props = props<Props>(…), and read props.name', d.id.start)
+      if (out.props) fail('props(): one per component', stmt.start)
+      const defaults = returned(call.arguments[0], 'props()')
+      if (defaults && defaults.type !== 'ObjectExpression') fail('props(): the defaults are an object, () => ({ name: value })', defaults.start)
+      const given = new Map<string, N>()
+      for (const p of (defaults?.properties ?? []) as N[]) {
+        if (p.type !== 'Property' || p.computed || p.key.type !== 'Identifier') fail('props(): each default is name: value', p.start)
+        given.set(p.key.name, p.value)
+      }
+      const list = members(t, 'props')
+      for (const m of list) {
+        const decl = named(m, 'props')
+        const value = given.get(decl.name)
+        if (value && !m.optional) fail(`props(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
+        given.delete(decl.name)
+        const doc = docBefore(m.start)
+        out.inputs.push({ ...decl, start: m.start, ...(value ? { default: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+      }
+      for (const [name, value] of given) fail(`props(): "${name}" isn't a prop`, value.start)
+      out.props = { name: d.id.name, keys: list.map((m) => named(m, 'props').name) }
+    } else if (kind === 'model') {
+      if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('model(): let name = model<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
+      const value = returned(call.arguments[0], 'model()')
+      const doc = docBefore(stmt.start)
+      out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? code.slice(t.start, t.end) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+    } else {
+      if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('events(): const emit = events<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
+      for (const m of members(t, 'events')) out.events.push({ ...named(m, 'events'), start: m.start })
+    }
+  }
+  return out
+}

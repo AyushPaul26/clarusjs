@@ -44,6 +44,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   // A component loader (#97): the data it loaded for this render fills the inputs; the parent's props win.
   if (loader) out += `  __cl_props = { ...__cl_loaded(${JSON.stringify(loader)}), ...__cl_props }\n`
   out += inputsLine(ir)
+  if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.join(', ')} }\n` // props<T>(): read as props.name
   out += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""\n`
   // What the parent passed as attributes (#463), for the root element.
   if (html.includes('__cl_attrs')) out += `  const __cl_attrs = __cl_passed(__cl_props, ${JSON.stringify(ir.inputs.map((i) => i.name))}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''})\n`

@@ -234,6 +234,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // An input the template doesn't read isn't an unused variable of this generated code.
     emit(`  __cl_use([${list.map((x) => x.name).join(', ')}])\n`)
   }
+  if (parsed.props) {
+    // props<T>(): read as props.name; a prop with a default is always there.
+    const defaulted = parsed.inputs.filter((i) => parsed.props!.keys.includes(i.name) && i.default !== undefined).map((i) => JSON.stringify(i.name))
+    const keys = parsed.props.keys.map((k) => JSON.stringify(k)).join(' | ') || 'never'
+    const d = defaulted.join(' | ') || 'never'
+    emit(`  const ${parsed.props.name}: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
+  }
   // @context (#465): typed like an input, read from the components around this one.
   for (const c of parsed.contexts) {
     emit('  const ')
@@ -252,6 +259,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // lang="ts": the TypeScript as written, wherever the JavaScript is (same positions). What moved to the top is a
     // blank cut, so the pieces around it stay verbatim copies (hovers need those).
     const moved = from.ts ? [...(from.typeImports ?? []), ...(from.typeDecls ?? [])].filter((t) => from.ts!.startsWith(t.text, t.start)) : []
+    // props()/model()/events() statements: declared above, from what they stand for
+    for (const [s, e] of from.factories ?? []) moved.push({ text: from.ts!.slice(s, e), start: s })
     if (from.ts) body = [...body].map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('')
     const cuts = [
       ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),

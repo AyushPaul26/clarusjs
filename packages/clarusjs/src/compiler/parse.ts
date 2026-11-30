@@ -1,6 +1,7 @@
 // .tscl source → syntax tree. Pure: no file system, no JS parsing (expressions are kept as raw strings).
 import { ClarusError } from './errors.ts'
 import { stripTypes, StripError } from './strip-types.ts'
+import { factories } from './factories.ts'
 
 /**
  * An attribute in the syntax tree: static, an event `(x)`, a prop `[x]`, a two-way binding `[(x)]`, or a value with
@@ -52,7 +53,7 @@ export type TemplateNode =
  * (every position the same), `ts` is the TypeScript as written and `typeImports` its type-only imports (type checking
  * reads those).
  */
-export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[] }
+export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** props()/model()/events() statements: what they declare is in inputs and events. */ factories?: [number, number][] }
 /**
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse
@@ -94,6 +95,8 @@ export type ParsedFile = {
   script?: Script // start = offset of the first char inside <script>
   /** <script server> (#430): runs at render on the server only. `tag` = offset of `<script`. */
   serverScript?: Script & { tag: number }
+  /** props<T>() in the script: the variable it's read through (props.name), and the props it holds. */
+  props?: { name: string; keys: string[] }
   // Top-level <style> blocks: `scoped` ones are scoped to the component; `global` and `plain` (no attribute) aren't.
   // `tag`: where the <style> tag starts.
   styles: { css: string; mode: 'scoped' | 'global' | 'plain'; start: number; tag: number }[]
@@ -173,7 +176,14 @@ export function parse(source: string, file: string): ParsedFile {
     if (lang.kind !== 'static' || !['ts', 'typescript'].includes(String(lang.value))) fail('<script lang> takes "ts"', lang.start)
     try {
       const js = stripTypes(code)
-      return { code: js.code, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls }
+      // props()/model()/events(): the declarations @input, @model and @event make; their statements turn to spaces.
+      const made = factories(code)
+      let jsCode = js.code
+      for (const [from, to] of made.blank) jsCode = jsCode.slice(0, from) + jsCode.slice(from, to).replace(/[^\n]/g, ' ') + jsCode.slice(to)
+      for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}) })
+      for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
+      if (made.props) out.props = made.props
+      return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(made.blank.length ? { factories: made.blank } : {}) }
     } catch (e) {
       if (e instanceof StripError) fail(e.message, start + e.pos)
       throw e

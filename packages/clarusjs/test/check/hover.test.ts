@@ -181,3 +181,30 @@ test('<script lang="ts">: annotations, an @input typed by an interface from the 
   expect(h('items: Item').type).toMatch(/items: Item\[\]/)
   expect(h('first(items)').type).toMatch(/first: \(list: Item\[\]\) => Item \| undefined/)
 })
+
+test('props()/model()/events(): props.name with its doc, a defaulted prop always there, and the parent sees the docs', () => {
+  const child = `<script lang="ts">
+  interface Props {
+    /** The person's name. */
+    name: string
+    /** Age in years. */
+    age?: number
+  }
+  const props = props<Props>(() => ({ age: 0 }))
+  /** Whether the details show. */
+  let open = model<boolean>(() => false)
+  const emit = events<{ pick: string }>()
+</script>
+<p>{{ props.name }} {{ props.age.toFixed(0) }} {{ open }}</p>
+`
+  const parent = `@import card from './card.tscl'\n<card [name]="'Ada'" [age]="3" />\n`
+  const files = { '/app/card.tscl': child, '/app/page.tscl': parent }
+  const h = (file: string, needle: string, o = {}) => hover(files, file, needle, o)
+  const name = h('/app/card.tscl', 'name }}')
+  expect(name.type).toMatch(/name: string/)
+  expect(name.docs).toBe("The person's name.")
+  expect(h('/app/card.tscl', 'age.toFixed').type).toMatch(/age: number$/) // the default makes it always there
+  expect(h('/app/card.tscl', 'open }}').docs).toBe('Whether the details show.')
+  expect(h('/app/page.tscl', '[name]', { at: 1 }).docs).toBe("The person's name.")
+  expect(h('/app/page.tscl', '[age]', { at: 1 }).docs).toBe('Age in years.')
+})
