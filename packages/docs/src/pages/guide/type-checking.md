@@ -50,12 +50,29 @@ src/pages/index.tscl:2:38 error TS2339: Property 'hrfe' does not exist on type '
 1 error
 ```
 
-## Scripts are JavaScript {since=0.17.0}
+## TypeScript in scripts {since=0.20.0}
 
-A `<script>` runs as JavaScript, so TypeScript-only syntax in it is an error, in the build and in `clarusjs check` alike, at its place:
+Write `<script lang="ts">` and the script is TypeScript: annotations, interfaces and type aliases, generics, `as` and `satisfies`, type-only imports. The build removes the types (it never type-checks); `clarusjs check` and your editor read the script as written, so hovers, completion and errors work as in any `.ts` file.
+
+```tscl
+<script lang="ts">
+  import type { Item } from './types.ts'
+  interface Row { id: number; label: string }
+  let rows = state<Row[]>([])
+  const first = (list: Item[]): Item | undefined => list[0]
+</script>
+```
+
+An `interface` or `type` at the top of the script is visible to `@input` too: `@input user: User`.
+
+TypeScript that needs generated code isn't supported, as in Node's type stripping: `enum` (use a union of strings, or an object with `as const`), `namespace`, constructor parameter properties, class modifiers (`private`, `readonly`…) and decorators. Each is an error at its place.
+
+## Scripts without lang are JavaScript {since=0.17.0}
+
+A `<script>` without `lang` runs as JavaScript, so TypeScript-only syntax in it is an error, in the build and in `clarusjs check` alike, at its place:
 
 ```sh
-src/pages/export.tscl:4:21 TypeScript syntax in a <script> (scripts are JavaScript): a type argument, request<string>(…). Types come from @input, inference, and the .ts modules a script imports
+src/pages/export.tscl:4:21 TypeScript syntax in a <script> (scripts are JavaScript): a type argument, request<string>(…). For TypeScript, write <script lang="ts">; in JavaScript, types come from JSDoc, @input and the .ts modules a script imports
 ```
 
 A type argument is the one to watch: JavaScript reads `request<string>('/a')` as two comparisons, `request < string > ('/a')`, so without the error it would fail only when it runs. Annotations (`let n: number`), casts (`as`, `satisfies`, `!`) and type declarations (`interface`, `type`) are reported the same way.

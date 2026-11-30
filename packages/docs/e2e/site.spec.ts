@@ -3236,3 +3236,14 @@ test('review (#660): a tab picked before the tabs island loads is kept (and reme
   await expect(groups.nth(1).locator('input:checked + label')).toHaveText('Python')
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('clarusjs-tabs') ?? '{}').sdk)).toBe('Python')
 })
+
+test('<script lang="ts">: the star rating island is written in TypeScript and ships as JavaScript', async ({ page }) => {
+  await page.goto('/guide/events')
+  const island = page.locator('cl-island[c="star-rating"]').first()
+  await expect(island).toHaveAttribute('data-cl-ready', '')
+  const js = await (await page.request.get(new URL((await island.getAttribute('src'))!, page.url()).href)).text()
+  expect(js).not.toMatch(/n: number|: string|lang="ts"/)
+  await island.locator('button').nth(2).hover()
+  await expect(island.locator('button.on')).toHaveCount(3) // hovered = 3, from the stripped script
+  await expect(island.locator('button').first()).toHaveAttribute('aria-label', '1 star') // label(), typed
+})
