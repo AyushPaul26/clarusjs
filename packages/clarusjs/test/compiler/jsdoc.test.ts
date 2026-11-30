@@ -33,3 +33,8 @@ test('review (#670): a JSDoc @import in <script server> reaches the checked file
   const src = "<script server>\n  /** @import { Item } from './types.ts' */\n  /** @param {Item} item */\n  function show(item) { return item }\n</script>\n<p></p>\n"
   expect(generateTs(src, '/app/a.tscl').code).toContain('import type { Item } from "./types.ts"')
 })
+
+test('review (#670): an undeclared middle of a nested path is an object, so its members print', () => {
+  const out = annotate('/**\n * @typedef {Object} Config\n * @property {object} options\n * @property {string} options.ui.label\n * @property {number} [options.ui.size]\n */\nlet c = 1')
+  expect(out).toContain('type Config = { options: { ui: { label: string; size?: number } } };')
+})

@@ -61,7 +61,7 @@ export function typedefs(comment: string): string {
       let at = root
       const path = p.name.split('.')
       for (const [k, key] of path.entries()) {
-        if (!at.members.has(key)) at.members.set(key, { type: 'any', members: new Map() })
+        if (!at.members.has(key)) at.members.set(key, { type: 'Object', members: new Map() }) // a path implies an object
         at = at.members.get(key)!
         if (k === path.length - 1) Object.assign(at, { type: p.type, optional: p.optional })
       }
