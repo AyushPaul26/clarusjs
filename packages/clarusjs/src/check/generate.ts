@@ -134,6 +134,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // <script server> (#430): its imports at the top too (node: allowed: it runs on the server only).
   const serverScript = parsed.serverScript ? splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true) : null
   if (parsed.serverScript && serverScript) {
+    for (const line of scriptTypeImports(parsed.serverScript.code)) emit(`${line}\n`) // JSDoc @import
     for (const imp of serverScript.imports) {
       copy(imp.text, parsed.serverScript.start + imp.start)
       emit('\n')

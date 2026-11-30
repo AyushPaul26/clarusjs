@@ -6,6 +6,11 @@ function braced(text: string, from: number): { type: string; end: number } | und
   if (open === -1 || /\S/.test(text.slice(from, open))) return undefined
   let depth = 0
   for (let i = open; i < text.length; i++) {
+    const q = text[i]
+    if (q === "'" || q === '"' || q === '`') { // a quoted } (a string literal type) is no closing brace
+      const close = text.indexOf(q, i + 1)
+      if (close !== -1) { i = close; continue }
+    }
     if (text[i] === '{') depth++
     else if (text[i] === '}' && --depth === 0) return { type: text.slice(open + 1, i).replace(/^\s*\*\s?/gm, ' ').trim(), end: i + 1 }
   }
@@ -47,12 +52,24 @@ export function typedefs(comment: string): string {
   return all.map((t, i) => {
     if (t.tag !== 'typedef' || !t.name) return ''
     let type = t.type ?? 'any'
-    const props: string[] = []
+    // @property a.b: a nested member of a (a tree of members, printed as object types)
+    type Member = { type: string; optional?: boolean; members: Map<string, Member> }
+    const root: Member = { type, members: new Map() }
     for (const p of all.slice(i + 1)) {
       if (p.tag === 'typedef') break
-      if ((p.tag === 'property' || p.tag === 'prop') && p.name && p.type) props.push(`${p.name}${p.optional ? '?' : ''}: ${p.type}`)
+      if ((p.tag !== 'property' && p.tag !== 'prop') || !p.name || !p.type) continue
+      let at = root
+      const path = p.name.split('.')
+      for (const [k, key] of path.entries()) {
+        if (!at.members.has(key)) at.members.set(key, { type: 'any', members: new Map() })
+        at = at.members.get(key)!
+        if (k === path.length - 1) Object.assign(at, { type: p.type, optional: p.optional })
+      }
     }
-    if (props.length && /^(Object|object)$/.test(type)) type = `{ ${props.join('; ')} }`
+    const print = (m: Member): string => (m.members.size && /^(Object|object)$/.test(m.type)
+      ? `{ ${[...m.members].map(([k, v]) => `${k}${v.optional ? '?' : ''}: ${print(v)}`).join('; ')} }`
+      : m.type)
+    type = print(root)
     return `type ${t.name} = ${type};`
   }).join(' ')
 }

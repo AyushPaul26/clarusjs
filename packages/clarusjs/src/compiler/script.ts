@@ -330,6 +330,8 @@ export function scriptAnnotations(code: string): { at: number; text: string }[] 
     const all = docs.has(fn) ? tags(docs.get(fn)!) : []
     const params = all.filter((t) => t.tag === 'param' && t.name && !t.name.includes('.'))
     const bareArrow = fn.type === 'ArrowFunctionExpression' && fn.params.length === 1 && !code.slice(fn.start, fn.params[0].start).includes('(')
+    const returns = all.find((t) => (t.tag === 'returns' || t.tag === 'return') && t.type)?.type
+    let annotated = false
     ;(fn.params as N[]).forEach((p, i) => {
       const at = p.type === 'AssignmentPattern' ? p.left : p
       const tag = at.type === 'Identifier' ? params.find((t) => t.name === at.name) : at.type === 'RestElement' && at.argument.type === 'Identifier' ? params.find((t) => t.name === at.argument.name) : params[i]
@@ -340,9 +342,12 @@ export function scriptAnnotations(code: string): { at: number; text: string }[] 
         type = p.type === 'RestElement' ? 'any[]' : 'any'
       }
       if (bareArrow) edits.push({ at: p.start, text: '(' })
-      edits.push({ at: at.end, text: `: ${type}${bareArrow ? ')' : ''}` })
+      // [name] in JSDoc: optional (a parameter with a default already is). A bare arrow's return type follows its `)`.
+      const optional = tag?.optional && at === p && p.type === 'Identifier' ? '?' : ''
+      edits.push({ at: at.end, text: `${optional}: ${type}${bareArrow ? `)${returns ? `: ${returns}` : ''}` : ''}` })
+      if (bareArrow) annotated = true
     })
-    const returns = all.find((t) => (t.tag === 'returns' || t.tag === 'return') && t.type)?.type
+    if (returns && bareArrow && !annotated) edits.push({ at: fn.params[0].start, text: '(' }, { at: fn.params[0].end, text: `): ${returns}` })
     if (returns && !bareArrow) {
       const close = code.indexOf(')', fn.params.length ? (fn.params as N[])[fn.params.length - 1].end : fn.start)
       if (close !== -1 && close < fn.body.start) edits.push({ at: close + 1, text: `: ${returns}` })
