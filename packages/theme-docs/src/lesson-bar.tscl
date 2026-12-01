@@ -91,10 +91,10 @@
       location.href = withBase(props.next || props.leave)
     }
   }
-  // Each step's code and results (code blocks, .result) go in a side column, its text in the main one (every layout
+  // Each step's code and results (code blocks, whole code groups, .result) go in a side column, its text in the main one (every layout
   // but 'stacked'); CSS places the two by the step's classes.
   function split(step: Element): void {
-    const side = [...step.children].filter((el) => el.matches('.code-block, .sample, pre, .result'))
+    const side = [...step.children].filter((el) => el.matches('.code-block, .code-group, .sample, pre, .result'))
     if (!side.length || step.classList.contains('split')) return
     const text = document.createElement('div')
     text.className = 'step-text'

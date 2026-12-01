@@ -3417,6 +3417,13 @@ test('#658: a lesson picks its layout in frontmatter (split-reverse, stacked-rev
     expect(side.y, `${width}px`).toBeGreaterThanOrEqual(h2.y + h2.height - 1)
     expect(text.y, `${width}px`).toBeGreaterThanOrEqual(side.y + side.height - 1)
   }
+  // A ::: code-group is code too: it moves whole (radios, labels, blocks) to the side column, under the heading (#706).
+  await page.goto('/learn/pages-and-data#run')
+  const run = page.locator('main .step:visible')
+  await expect(run.locator('.step-side > .code-group')).toHaveCount(1)
+  await expect(run.locator('.step-text .code-group')).toHaveCount(0)
+  await run.locator('.step-side .code-group label', { hasText: /^npm$/ }).click()
+  await expect(run.locator('.step-side .code-group .code-block:visible')).toContainText('npx vite build')
   // first-page: no lessonLayout, the site's split: code on the right.
   await page.setViewportSize({ width: 1280, height: 900 })
   await open('/learn/first-page')

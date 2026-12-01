@@ -213,7 +213,7 @@ learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' }, // 
 - **Pick `'stacked'` when the text walks through the code:** several blocks per step with a paragraph between each, prose that refers to "the line above", or wide code (tables, long commands) that would wrap in half the width.
 - **The `-reverse` variants lead with the code:** `'split-reverse'` puts the code column on the left, for steps where the code is the point and the text explains it; `'stacked-reverse'` puts each step's code right under its heading, then the text, at every width.
 - **On a phone, split is stacked:** below 1024px there's no room for two columns, so `'split'` and `'split-reverse'` both show the text, then the code. Screen readers and the Tab key meet the text first in both split layouts; in `'stacked-reverse'` they meet the code first, as you see it.
-- **How it works:** in the browser, each step's code blocks, samples and results (`.code-block`, `.sample`, `pre`, `.result`) move to a column beside the rest, in their order. A step with none stays one column. Without JavaScript a lesson is stacked.
+- **How it works:** in the browser, each step's code blocks, code groups (whole, tabs and all), samples and results (`.code-block`, `.code-group`, `.sample`, `pre`, `.result`) move to a column beside the rest, in their order. A step with none stays one column. Without JavaScript a lesson is stacked.
 
 #### One lesson, its own layout
 
