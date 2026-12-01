@@ -3360,3 +3360,25 @@ test('tabs and diagram variants (#696): package-manager groups switch together a
   }
   expect(errors).toEqual([])
 })
+
+test('lesson layouts (#697): the guide pictures both; a lesson is split from 1024px (code beside the text) and stacked on a phone', async ({ page }) => {
+  await page.goto('/guide/docs-theme#split-or-stacked')
+  await expect(page.locator('.lesson-layouts figure')).toHaveCount(2)
+  await expect(page.locator('.lesson-layouts figcaption').first()).toContainText("'split'")
+  expect(await page.locator('cl-island[c*="lesson-layouts"]').count()).toBe(0) // a picture: static
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/learn/first-page')
+  await expect(page.locator('main .step.split').first()).toBeAttached()
+  // the lesson shows one step at a time: open the first step with code
+  const id = await page.locator('main .step.split').first().evaluate((el) => el.id || el.querySelector('[id]')!.id)
+  await page.goto('/learn/first-page#' + id)
+  const step = page.locator('main .step.split:visible').first()
+  await expect(step).toBeVisible()
+  const text = (await step.locator('.step-text').boundingBox())!
+  const side = (await step.locator('.step-side').boundingBox())!
+  expect(side.x).toBeGreaterThan(text.x + text.width - 1) // beside it
+  await page.setViewportSize({ width: 390, height: 800 })
+  const narrowText = (await step.locator('.step-text').boundingBox())!
+  const narrowSide = (await step.locator('.step-side').boundingBox())!
+  expect(narrowSide.y).toBeGreaterThanOrEqual(narrowText.y + narrowText.height - 1) // under it
+})
