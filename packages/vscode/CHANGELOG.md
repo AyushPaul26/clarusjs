@@ -1,5 +1,13 @@
 # clarusjs for VS Code
 
+## 0.5.0
+
+- Components that declare their API in `<script lang="ts">` work in the editor: `props()` (also destructured, `const { label, size = 'sm' } = props<Props>()`), `model()`, `events()` and `context()`. 0.4.0 reported their TypeScript as an error.
+- TypeScript in component scripts (`<script lang="ts">`) is accepted; the compiler's errors still show as you type.
+- Completion and hover on such a component's tag: its props, models (`[(x)]`) and events, as for `@input`.
+- Hover on a prop shows its doc comment (`/** … */` before it), and a prop that's optional without a default shows as optional.
+- JSDoc types in plain `<script>` components (`/** @type {string} */`) are read for hovers and checks.
+
 ## 0.4.0
 
 - Tailwind CSS IntelliSense recognizes `.tscl` files and suggests classes in quoted attributes.

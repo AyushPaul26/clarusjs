@@ -17,7 +17,7 @@ const EVENT = /new\s+CustomEvent\(\s*(['"])([^'"]+)\1/g
 const DIRECTIVES = ['@if', '@else', '@for', '@empty', '@await', '@then', '@catch', '@slot', '@import', '@input', '@model', '@context', '@type', '@interface']
 const Kind = { Property: 10, Event: 23, Keyword: 14, File: 17, Class: 7, Module: 9, Value: 12 } as const
 
-type Info = { inputs: { name: string; type: string; optional: boolean; model: boolean; default?: string }[]; events: string[]; eventTypes: Record<string, string> }
+type Info = { inputs: { name: string; type: string; optional: boolean; model: boolean; default?: string; doc?: string }[]; events: string[]; eventTypes: Record<string, string> }
 
 /** What the component an import names takes: its inputs and models (whole types) and the events its script sends. */
 function interfaceOf(project: Project, imp: Import): Info | undefined {
@@ -25,7 +25,8 @@ function interfaceOf(project: Project, imp: Import): Info | undefined {
   if (!parsed) return undefined
   const script = parsed.script?.code ?? ''
   return {
-    inputs: parsed.inputs.map((i) => ({ name: i.name, type: i.type, optional: i.default !== undefined, model: !!i.model, ...(i.default !== undefined ? { default: i.default } : {}) })),
+    // optional: a default, or props<{ a?: T }>() without one; doc: the /** … */ before it, for hovers
+    inputs: parsed.inputs.map((i) => ({ name: i.name, type: i.type, optional: i.default !== undefined || !!i.optional, model: !!i.model, ...(i.default !== undefined ? { default: i.default } : {}), ...(i.doc ? { doc: i.doc } : {}) })),
     // Declared with @event (#442), with their value types; else the names its script dispatches (older components).
     events: [...new Set([...(parsed.events ?? []).map((e) => e.name), ...[...script.matchAll(EVENT)].map((m) => m[2]!)])],
     eventTypes: Object.fromEntries((parsed.events ?? []).map((e) => [e.name, e.type])),
@@ -161,9 +162,15 @@ function propAt(project: Project, path: string, text: string, offset: number): H
   if (!input) return undefined
   const decl = `${input.name}${input.optional ? '?' : ''}: ${input.type}${input.default !== undefined ? ` = ${input.default}` : ''}`
   const kind = input.model ? `Model of \`<${ctx.tag}>\`, two-way with \`[(${input.name})]\`` : `Input of \`<${ctx.tag}>\``
-  return result('```ts\n' + decl + '\n```\n\n' + `${kind} (from \`${imp.specifier}\`)`)
+  const doc = input.doc ? `${docText(input.doc)}\n\n` : ''
+  return result('```ts\n' + decl + '\n```\n\n' + doc + `${kind} (from \`${imp.specifier}\`)`)
 
   function result(value: string): Hover {
     return { contents: { kind: 'markdown', value }, range: { start: positionAt(text, start), end: positionAt(text, start + whole.length) } }
   }
+}
+
+/** A `/** … *\/` comment's text: without the markers and each line's leading `*`. */
+function docText(comment: string): string {
+  return comment.replace(/^\/\*\*\s?|\s*\*\/$/g, '').split('\n').map((line) => line.replace(/^\s*\* ?/, '')).join('\n').trim()
 }

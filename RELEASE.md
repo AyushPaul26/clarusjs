@@ -76,35 +76,35 @@ looks up pull requests on GitHub. CI provides one automatically.
 
 ## VS Code extension
 
-`packages/vscode` (`clarusjs-vscode`, publisher `forinda`: `forinda.clarusjs-vscode` on the Marketplace) is private to the workspace: it has no changesets (a changeset naming it would never be consumed and would stop the release workflow from publishing, so `pnpm test` fails on one; note the change under `## Unreleased` in its CHANGELOG instead), and the release workflow doesn't touch it. It's versioned and published by hand. The extension bundles the language server (`@clarusjs/language-server`, which bundles the `clarusjs` compiler), so changes to either reach VS Code only with the extension's next release: release the extension after a release that changes them. Type checking inside templates comes from the `clarusjs` package (the content mapper), released as usual.
+`packages/vscode` (`clarusjs-vscode`, publisher `forinda`: `forinda.clarusjs-vscode` on the Marketplace) is private to the workspace: it has no changesets (a changeset naming it would never be consumed and would stop the release workflow from publishing, so `pnpm test` fails on one), and the npm release workflow doesn't touch it. It bundles the language server (`@clarusjs/language-server`, which bundles the `clarusjs` compiler and checker), so a change to any of them reaches VS Code only with the extension's next release. Type checking inside templates comes from the `clarusjs` package in the user's project (the content mapper), released as usual.
 
-1. **Changelog and version**, in a PR named `chore(vscode): release X.Y.Z`:
-   - add `## X.Y.Z` at the top of `packages/vscode/CHANGELOG.md`, written for users like the entries below it;
-   - set `"version"` in `packages/vscode/package.json`.
+**Between releases**, a PR that changes what the editor shows adds a line for users under `## Unreleased` at the top of `packages/vscode/CHANGELOG.md`. CI's "VS Code extension notes" job fails a PR that changes `packages/clarusjs/src/compiler`, `src/check`, `packages/language-server/src` or the extension's `src`, `syntaxes` or `snippets` without touching that file; label the PR `no-editor-change` when the editor shows nothing new. (0.4.0 shipped the day before #670 and nothing flagged that the extension then reported every `<script lang="ts">` component as an error.)
 
-   A new feature is a minor bump, a fix a patch. Commits since the last release: `git log --oneline <last release commit>.. -- packages/vscode`.
+**To release**, when `## Unreleased` has something worth shipping (and always after a change that makes the editor disagree with the compiler):
 
-2. **Package**, after the PR merges:
+1. **A PR named `chore(vscode): release X.Y.Z`**: rename `## Unreleased` to `## X.Y.Z` (written for users, like the entries below it), and set `"version"` in `packages/vscode/package.json`. A new feature is a minor bump, a fix a patch. Everything since the last release: `git log --oneline clarusjs-vscode@<last>.. -- packages/vscode packages/language-server packages/clarusjs/src/compiler packages/clarusjs/src/check`.
+
+2. **Package and try it** (before merging, or after, from `main`):
 
    ```bash
-   git checkout main && git pull
    pnpm install
-   pnpm --filter clarusjs-vscode package   # → packages/vscode/clarusjs-vscode-X.Y.Z.vsix
+   pnpm --filter clarusjs-vscode release   # → packages/vscode/clarusjs-vscode-X.Y.Z.vsix
+   code --install-extension packages/vscode/clarusjs-vscode-X.Y.Z.vsix
    ```
 
-   `.vsix` files are git-ignored. To see what goes in: `cd packages/vscode && npx vsce ls --no-dependencies`.
+   `release` (`packages/vscode/scripts/release.mjs`) builds what the extension bundles (the compiler and the language server, from this checkout), packages the `.vsix`, and publishes it wherever a token is set in the environment: `VSCE_PAT` for the Marketplace, `OVSX_PAT` for Open VSX. With neither, it only packages and prints the path. Reload the window and open a `.tscl` file: highlighting, a template error shown as you type, hover and completion on a component tag, a snippet such as `island`. (`.vsix` files are git-ignored; `cd packages/vscode && npx vsce ls --no-dependencies` lists what goes in.)
 
-3. **Try it**: `code --install-extension packages/vscode/clarusjs-vscode-X.Y.Z.vsix`, reload the window, then open a `.tscl` file: highlighting, a template error shown as you type, hover and completion on a component tag, a snippet such as `island`.
+3. **Publish**, one of:
 
-4. **Publish**, either:
-   - from the CLI, with an Azure DevOps personal access token that has **Marketplace → Manage** scope for the `forinda` publisher:
+   - **From your machine, uploading by hand** (how releases go out today): upload the `.vsix` at marketplace.visualstudio.com/manage/publishers/forinda, the `clarusjs-vscode` row's **⋯** menu → **Update** (not **New extension**: it exists; never **Visual Studio**, the IDE, which rejects a VS Code `.vsix` with "Value cannot be null. Parameter name: v1"). For Open VSX: `cd packages/vscode && npx ovsx publish clarusjs-vscode-X.Y.Z.vsix -p <token>`.
+   - **From your machine, with tokens**: `VSCE_PAT=… OVSX_PAT=… pnpm --filter clarusjs-vscode release` packages and publishes in one go.
+   - **From CI**: merge the PR. `.github/workflows/vscode.yml` sees the version change on `main` and runs the same `release` command with the repository's secrets, then tags `clarusjs-vscode@X.Y.Z` and creates a GitHub release with the `.vsix` and this version's notes. Without the secrets it still packages, tags and creates the release (a notice says it didn't publish), so the `.vsix` from the release can be uploaded by hand. A version already tagged is skipped; Actions → VS Code extension → Run workflow re-runs it if a publish failed part-way.
 
-     ```bash
-     cd packages/vscode
-     npx vsce login forinda    # once per machine; asks for the token
-     npx vsce publish --packagePath clarusjs-vscode-X.Y.Z.vsix
-     ```
+   The Marketplace takes a few minutes to show the new version. A release published from your machine before the PR merges is fine: CI then tags it and attaches its own build of the same commit.
 
-   - or in the browser: at marketplace.visualstudio.com/manage/publishers/forinda, open the `clarusjs-vscode` row's **⋯** menu → **Update**, and upload the `.vsix`. (Not **New extension**: it exists. Never **Visual Studio**, which is the IDE and rejects a VS Code `.vsix` with "Value cannot be null. Parameter name: v1".)
+**Tokens**, for publishing with a token, locally or as repository secrets (Settings → Secrets and variables → Actions):
 
-   Publishing the packaged file (rather than `vsce publish` with no file) ships exactly what you tried in step 3. The Marketplace takes a few minutes to show the new version. For editors that use Open VSX (VSCodium, Cursor), the same file goes up with `npx ovsx publish clarusjs-vscode-X.Y.Z.vsix -p <token>`.
+- `VSCE_PAT`: an Azure DevOps personal access token, organization **All accessible organizations**, scope **Marketplace → Manage**, for the `forinda` publisher.
+- `OVSX_PAT`: an Open VSX access token (open-vsx.org → Settings → Access Tokens), with the `forinda` namespace.
+
+Tokens expire: when a publish fails with an authentication error, renew the token (and the secret) and run it again.

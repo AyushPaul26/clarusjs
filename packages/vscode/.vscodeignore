@@ -4,3 +4,4 @@ src/**
 vite.config.ts
 tsconfig.json
 *.vsix
+scripts/**

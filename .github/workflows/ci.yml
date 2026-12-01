@@ -32,6 +32,29 @@ jobs:
       # The VS Code extension packages (its grammar and snippet tests ran with pnpm test).
       - run: pnpm --filter clarusjs-vscode package
 
+  vscode-notes:
+    # The VS Code extension bundles the compiler, the checker and the language server, and is released by hand from its
+    # CHANGELOG (RELEASE.md): a change the editor shows goes under its "## Unreleased", or it never ships (0.4.0 missed
+    # all of #670). A PR that changes none of what the editor shows says so with the label "no-editor-change".
+    name: VS Code extension notes
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'no-editor-change')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Editor-facing changes are in the extension's CHANGELOG
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE"...HEAD)
+          editor=$(echo "$changed" | grep -E '^packages/(clarusjs/src/(compiler|check)|language-server/src|vscode/(src|syntaxes|snippets))/' || true)
+          if [ -n "$editor" ] && ! echo "$changed" | grep -qx 'packages/vscode/CHANGELOG.md'; then
+            echo "$editor"
+            echo "::error::These reach VS Code with the extension's next release: add a line under '## Unreleased' in packages/vscode/CHANGELOG.md, or label the PR 'no-editor-change' if the editor shows nothing new."
+            exit 1
+          fi
+
   windows:
     # #54: paths with backslashes and drive letters (island entry names, dev URLs, /@fs/). The framework's own tests.
     name: clarusjs on Windows

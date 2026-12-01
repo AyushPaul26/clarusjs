@@ -1,0 +1,68 @@
+name: VS Code extension
+
+# When the extension's version changes on main (a `chore(vscode): release X.Y.Z` PR merged): packages the .vsix once,
+# publishes that file where a token is set (VSCE_PAT: the Marketplace, OVSX_PAT: Open VSX), tags clarusjs-vscode@X.Y.Z
+# and makes a GitHub release with the .vsix attached. Without tokens it still packages, tags and releases, for a hand
+# upload. A version already tagged is skipped, so re-runs are safe. See RELEASE.md.
+on:
+  push:
+    branches: [main]
+    paths: [packages/vscode/package.json]
+  # Manual re-run if a publish failed part-way.
+  workflow_dispatch:
+
+concurrency:
+  group: vscode-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Package and publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the tag and the GitHub release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags
+      - name: Version, unless already released
+        id: version
+        run: |
+          version=$(node -p "require('./packages/vscode/package.json').version")
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Not a release version: $version"; exit 1; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/clarusjs-vscode@$version" >/dev/null; then
+            echo "clarusjs-vscode@$version is already released: nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: pnpm/action-setup@v6
+        if: steps.version.outputs.skip != 'true'
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.skip != 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: steps.version.outputs.skip != 'true'
+        run: pnpm install --frozen-lockfile
+      # The same command as a local release (RELEASE.md): builds what it bundles, packages, publishes where a token is
+      # set. No VSCE_PAT (releases uploaded by hand): it only packages, and the .vsix still goes on the GitHub release.
+      - name: Package and publish
+        if: steps.version.outputs.skip != 'true'
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          [ -n "$VSCE_PAT" ] || echo "::notice::No VSCE_PAT secret: not published to the Marketplace (upload the .vsix from the GitHub release by hand)"
+          [ -n "$OVSX_PAT" ] || echo "::notice::No OVSX_PAT secret: not published to Open VSX"
+          pnpm --filter clarusjs-vscode release
+      - name: Tag and GitHub release
+        if: steps.version.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${{ steps.version.outputs.version }}
+          # The release notes: this version's section of the CHANGELOG.
+          awk -v v="## $version" '$0 == v { on = 1; next } /^## / && on { exit } on' packages/vscode/CHANGELOG.md > notes.md
+          git tag "clarusjs-vscode@$version"
+          git push origin "clarusjs-vscode@$version"
+          gh release create "clarusjs-vscode@$version" "packages/vscode/clarusjs-vscode-$version.vsix" --title "clarusjs-vscode $version" --notes-file notes.md
