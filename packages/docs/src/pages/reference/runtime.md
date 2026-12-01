@@ -211,10 +211,13 @@ The component's inputs, declared in a `<script lang="ts">`: one per member of `T
 
 The inputs, read as `props.name`. They stay up to date when the parent passes new values.
 
+Or destructure them by name: `const { name, size = 'sm' } = props<Props>()`. The names stay up to date too (the compiler binds them, as it does an `@input`'s), and a default in the pattern counts like one from the callback.
+
 ### Caveats
 
 - **`T` can't be imported:** the compiler reads its members, so an imported type is an error that says so.
-- **Defaults are for optional members only.** A default for a required prop, or for one that doesn't exist, is an error.
+- **Defaults are for optional members only.** A default for a required prop, or for one that doesn't exist, is an error, as is a default given both in the pattern and in the callback.
+- **Destructuring:** each name is the prop's own: renaming (`{ label: text }`) and `...rest` are errors.
 - **A compile-time declaration:** the call itself is removed; there is no `props` function at runtime.
 
 ### Usage

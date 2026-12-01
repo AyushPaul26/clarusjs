@@ -2,8 +2,11 @@
 // mapped into the TypeScript text by the span map, and TypeScript's language service answers there. One test per kind
 // of position, so a hover that shows nothing, or `any`, is a failing test with its place in its name.
 import ts from 'typescript6' // TypeScript 7 has no JavaScript language-service API yet; hovers are the same
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { transform } from '../../src/cli/mapper.ts'
+
+// Each test builds a TypeScript language service (~0.5 s alone; more when every package's tests run at once).
+vi.setConfig({ testTimeout: 30_000 })
 
 type Files = Record<string, string>
 
@@ -276,4 +279,15 @@ test('review (#670): factory defaults reach the checker as written (TypeScript),
 test('review (#670): an exported type that stays with its script value (export type Row = typeof item) checks cleanly', () => {
   const src = '<script lang="ts">\n  const item = { id: 1 }\n  export type Row = typeof item\n  export interface Box { row: Row }\n  let n = state<Box | null>(null)\n</script>\n<p>{{ n }}</p>\n'
   expect((hover({ '/app/a.tscl': src }, '/app/a.tscl', '') as { errors: string[] }).errors).toEqual([])
+})
+
+test('const { label, size = \'sm\' } = props<T>(): the names hover with their type and doc, in the template and in a parent', () => {
+  const child = "<script lang=\"ts\">\n  interface Props {\n    /** What it says. */\n    label: string\n    size?: 'sm' | 'lg'\n  }\n  const { label, size = 'sm' } = props<Props>()\n</script>\n<span [data-size]=\"size\">{{ label }}</span>\n"
+  const parent = "@import tagLabel from './tag.tscl'\n<tagLabel label=\"x\" />\n"
+  const files = { '/app/tag.tscl': child, '/app/page.tscl': parent }
+  const h = hover(files, '/app/tag.tscl', 'label }}')
+  expect(h.type).toMatch(/label: string/)
+  expect(h.docs).toBe('What it says.')
+  expect(hover(files, '/app/tag.tscl', '="size"', { at: 2 }).type).toMatch(/size: "sm" \| "lg"/)
+  expect((hover(files, '/app/tag.tscl', '') as { errors: string[] }).errors).toEqual([])
 })

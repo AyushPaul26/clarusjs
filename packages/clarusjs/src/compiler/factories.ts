@@ -45,6 +45,7 @@ export function factories(code: string, js: string = code): Factories {
   }
   const out: Factories = { inputs: [], events: [], contexts: [], blank: [], refs: [] }
   const body = ast.body as N[]
+  let seenProps = false
   const imported = new Set(body.filter((s) => s.type === 'ImportDeclaration').flatMap((s) => (s.specifiers as N[]).map((x) => x.local.name as string)))
   const fail = (message: string, at: number): never => { throw new StripError(message, at) }
   // The members of a type the compiler can read: written inline, or an interface / object type alias in this script.
@@ -88,8 +89,12 @@ export function factories(code: string, js: string = code): Factories {
     out.blank.push([stmt.start, stmt.end])
     for (const arg of call.arguments as N[]) out.refs.push(...identifiers(arg))
     if (kind === 'props') {
-      if (d.id.type !== 'Identifier') fail('props(): give it a name, const props = props<Props>(…), and read props.name', d.id.start)
-      if (out.props) fail('props(): one per component', stmt.start)
+      // const props = props<T>() (read props.name), or const { name, size = 'sm' } = props<T>() (read name: the compiler
+      // binds it, reactive, as it does an @input's name)
+      const pattern = d.id.type === 'ObjectPattern' ? (d.id as N) : undefined
+      if (d.id.type !== 'Identifier' && !pattern) fail('props(): const props = props<Props>(…) and read props.name, or const { name } = props<Props>(…)', d.id.start)
+      if (seenProps) fail('props(): one per component', stmt.start)
+      seenProps = true
       const defaults = returned(call.arguments[0], 'props()')
       if (defaults && defaults.type !== 'ObjectExpression') fail('props(): the defaults are an object, () => ({ name: value })', defaults.start)
       const given = new Map<string, N>()
@@ -97,17 +102,28 @@ export function factories(code: string, js: string = code): Factories {
         if (p.type !== 'Property' || p.computed || p.key.type !== 'Identifier') fail('props(): each default is name: value', p.start)
         given.set(p.key.name, p.value)
       }
+      // the pattern's names, each a prop by its own name, with an optional default (= value)
+      const bound = new Map<string, N | undefined>()
+      for (const p of (pattern?.properties ?? []) as N[]) {
+        if (p.type === 'RestElement') fail('props(): a ...rest element isn\'t supported: name each prop, or read props.name from const props = props<T>()', p.start)
+        const local = p.value.type === 'AssignmentPattern' ? p.value.left : p.value
+        if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`props(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported`, p.start)
+        if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail(`props(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
+        bound.set(p.key.name, p.value.type === 'AssignmentPattern' ? p.value.right : undefined)
+      }
       const list = members(t, 'props')
+      const keys = new Set(list.map((m) => named(m, 'props').name))
+      for (const [name] of bound) if (!keys.has(name)) fail(`props(): "${name}" isn't a prop`, (pattern!.properties as N[]).find((p) => p.key?.name === name)!.start)
       for (const m of list) {
         const decl = named(m, 'props')
-        const value = given.get(decl.name)
+        const value = given.get(decl.name) ?? bound.get(decl.name)
         if (value && !m.optional) fail(`props(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
         given.delete(decl.name)
         const doc = docBefore(m.start)
         out.inputs.push({ ...decl, start: m.start, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })
       }
       for (const [name, value] of given) fail(`props(): "${name}" isn't a prop`, value.start)
-      out.props = { name: d.id.name, keys: list.map((m) => named(m, 'props').name) }
+      if (!pattern) out.props = { name: d.id.name, keys: [...keys] }
     } else if (kind === 'model') {
       if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('model(): let name = model<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
       const value = returned(call.arguments[0], 'model()')
