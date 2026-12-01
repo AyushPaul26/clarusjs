@@ -91,14 +91,26 @@ const transformers: ShikiTransformer[] = [
   transformerMetaHighlight(),
 ]
 
+// Each distinct block once: a big site includes the same code many times (lesson steps copying unchanged files: 57%
+// of one site's highlighting). Keyed by the language a block resolves to, so one added later isn't served as text.
+// ponytail: unbounded, for the life of the process (a site's distinct code); add an LRU if memory ever shows up.
+const done = new Map<string, string>()
+
 /** Highlighted <pre> for `code` in `lang` (any language Shiki has, loaded on first use; others are plain text); `meta` carries `{1,3-5}`. */
 export function highlight(code: string, lang: string, meta: string): string {
   const hl = get()
-  return hl.codeToHtml(code, {
-    lang: language(hl, Object.hasOwn(ALIASES, lang) ? ALIASES[lang]! : lang) ?? 'text', // own keys only: ```constructor is no alias
-    themes: { light: 'github-light-default', dark: 'github-dark-default' },
-    defaultColor: false, // colours only as --shiki-light/--shiki-dark: the page's theme picks one with CSS
-    meta: { __raw: meta },
-    transformers,
-  })
+  const resolved = language(hl, Object.hasOwn(ALIASES, lang) ? ALIASES[lang]! : lang) ?? 'text' // own keys only: ```constructor is no alias
+  const key = `${resolved}\0${meta}\0${code}`
+  let html = done.get(key)
+  if (html === undefined) {
+    html = hl.codeToHtml(code, {
+      lang: resolved,
+      themes: { light: 'github-light-default', dark: 'github-dark-default' },
+      defaultColor: false, // colours only as --shiki-light/--shiki-dark: the page's theme picks one with CSS
+      meta: { __raw: meta },
+      transformers,
+    })
+    done.set(key, html)
+  }
+  return html
 }
