@@ -10,7 +10,7 @@ clarusjs compiles `.tscl` components (templates with `{{ }}`, `@if`/`@for`, `(ev
 - a **client module**, only for stateful components: `attach(root, props)`, which wires signals to the server's HTML without re-rendering it.
 
 A Vite plugin picks the output per Vite environment and serves pages through a `fetch(Request) → Response` handler.
-Design: [docs/architecture.md](docs/architecture.md). Status: early (`0.x`); the API can still change between minor versions.
+Design: [docs/architecture.md](docs/architecture.md). Status: `0.x`. The template syntax and the script form are stable (see Rules); other APIs can still change between minor versions.
 
 ## Commands
 
@@ -55,6 +55,7 @@ Releases are automated from `main` (see RELEASE.md): never run `npm publish` or 
 
 ## Rules
 
+- **Stable syntax.** The template syntax and the script form (`props()`, `model()`, `events()`, `context()`) change only additively, or with `clarusjs migrate` support and a deprecation lasting at least one minor version, marked **Breaking** in the changeset. The script form is primary: docs, examples and new parts declare a component's API in `<script lang="ts">`; the API directives (`@input`, `@model`, `@event`, `@context`) stay supported as the alternative.
 - **Compiler is pure.** `src/compiler/` takes strings and returns strings: no `fs`, no Vite imports.
 - **ESTree only.** Treat acorn output as plain ESTree so the parser can be swapped (e.g. `oxc-parser`).
 - **Server code never reaches the client.** Client modules must not import `render`, `clarusjs/runtime/server` or loaders.
