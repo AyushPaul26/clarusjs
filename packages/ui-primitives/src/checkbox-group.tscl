@@ -1,0 +1,91 @@
+{{--
+  Checkbox group (#674): native checkboxes in a fieldset, one name, their value one string array. Tab goes to each box
+  and Space toggles it (the browser's); with [name], a form sends each checked one. The group is a small island;
+  <checkbox-item>s have no script and read the group's name and value from context, so the server writes which are
+  checked. Bind the array with [(value)]; (change) comes first with the new array ($info.reason: 'toggle' or 'all'),
+  and $info.cancel() keeps the current one.
+
+  An "all" box: [all] is its label and [allValues] what it checks. It's checked when every one of those is, and mixed
+  (the native indeterminate state, which screen readers hear as "mixed"; data-indeterminate for styling) when some are.
+
+  <checkbox-group name="topping" label="Toppings" all="All toppings" [allValues]="['cheese', 'ham']" [(value)]="toppings">
+    <checkbox-item value="cheese" label="Cheese" />
+    <checkbox-item value="ham" label="Ham" />
+  </checkbox-group>
+--}}
+<script lang="ts">
+  import { effect } from 'clarusjs/runtime'
+  import { checkboxGroupKey } from './checkbox-group-key.js'
+  const { name, label, all = '', allValues = [] } = props<{
+    /** The checkboxes' name, for forms. */
+    name: string
+    /** The group's label (its legend). */
+    label: string
+    /** The "all" box's label; none without it. */
+    all?: string
+    /** What the "all" box checks: every enabled item's value. */
+    allValues?: string[]
+  }>()
+  /** The checked items' values, in the order they were checked. */
+  let value = model<string[]>(() => [])
+  const emit = events<{ change: string[] }>()
+  provide(checkboxGroupKey, { name, value })
+
+  const every = derived(() => allValues.length > 0 && allValues.every((v) => value.includes(v)))
+  const some = derived(() => allValues.some((v) => value.includes(v)))
+
+  // The items are the page's server HTML: kept in step with value here, and their changes go through (change).
+  function wire(el: HTMLFieldSetElement): () => void {
+    const own = (node: Element) => node.closest('[data-part="checkbox-group"]') === el
+    const allBox = () => el.querySelector<HTMLInputElement>(':scope > [data-all] > input')
+    const sync = (checked: readonly string[]) => {
+      for (const input of el.querySelectorAll<HTMLInputElement>('[data-part="checkbox"]:not([data-all]) > input[type="checkbox"]')) {
+        if (!own(input)) continue
+        input.checked = checked.includes(input.value)
+        input.parentElement?.toggleAttribute('data-checked', input.checked)
+      }
+      const box = allBox()
+      if (box) {
+        const on = allValues.length > 0 && allValues.every((v) => checked.includes(v))
+        box.checked = on
+        box.indeterminate = !on && allValues.some((v) => checked.includes(v))
+      }
+    }
+    const change = (event: Event) => {
+      const input = event.target as HTMLInputElement
+      if (input.type !== 'checkbox' || !own(input)) return
+      const isAll = input === allBox()
+      const next = isAll
+        ? (input.checked ? [...value, ...allValues.filter((v) => !value.includes(v))] : value.filter((v) => !allValues.includes(v)))
+        : (input.checked ? [...value, input.value] : value.filter((v) => v !== input.value))
+      if (emit('change', next, { reason: isAll ? 'all' : 'toggle', event })) value = next
+      else sync(value) // cancelled: back as it was
+    }
+    // A form reset checks the boxes it started with, without a change event: read them back.
+    const reset = (event: Event) => {
+      if (event.target !== el.form) return
+      setTimeout(() => {
+        value = [...el.querySelectorAll<HTMLInputElement>('[data-part="checkbox"]:not([data-all]) > input:checked')].filter(own).map((i) => i.value)
+      })
+    }
+    el.addEventListener('change', change)
+    document.addEventListener('reset', reset)
+    const stop = effect(() => sync(value))
+    return () => {
+      el.removeEventListener('change', change)
+      document.removeEventListener('reset', reset)
+      stop()
+    }
+  }
+</script>
+
+<fieldset data-part="checkbox-group" [use]="wire">
+  <legend data-part="legend">{{ label }}</legend>
+  @if (all) {
+    <label data-part="checkbox" data-all="" [data-checked]="every ? '' : false" [data-indeterminate]="some && !every ? '' : false">
+      <input type="checkbox" [checked]="every" />
+      <span data-part="label">{{ all }}</span>
+    </label>
+  }
+  <slot />
+</fieldset>

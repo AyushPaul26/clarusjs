@@ -316,3 +316,29 @@ test('number field (#673): − and +, keys to jump, bounds disable a button, the
   await price.fill('')
   await expect(out.nth(1)).toHaveText('none')
 })
+
+test('checkbox group (#674): one array from many boxes; the "all" box goes mixed, all and none; a form sends each checked one', async ({ page }) => {
+  await page.goto('/components/checkbox-group')
+  const group = page.getByRole('group', { name: 'Toppings' })
+  await page.locator('cl-island[c="checkbox-group"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const out = page.locator('.demo .out')
+  const all = group.getByRole('checkbox', { name: 'All toppings' })
+  await expect(out).toHaveText('cheese')
+  expect(await all.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(true) // some: mixed
+  await expect(page.locator('.demo [data-all]')).toHaveAttribute('data-indeterminate', '')
+  await group.getByRole('checkbox', { name: 'Ham' }).check()
+  await expect(out).toHaveText('cheese, ham')
+  await all.check() // every one in allValues; the sold-out anchovies stay out
+  await expect(out).toHaveText('cheese, ham, olive')
+  expect(await all.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false)
+  await expect(group.getByRole('checkbox', { name: 'Olives' })).toBeChecked()
+  await all.uncheck()
+  await expect(out).toHaveText('none')
+  await expect(group.getByRole('checkbox', { name: 'Cheese' })).not.toBeChecked()
+  // Keyboard: Tab to a box, Space toggles it
+  await group.getByRole('checkbox', { name: 'Cheese' }).focus()
+  await page.keyboard.press('Space')
+  await expect(out).toHaveText('cheese')
+  // One name, each checked value: what a form sends
+  expect(await group.evaluate((el) => [...el.querySelectorAll('input[name="topping"]:checked')].map((i) => (i as HTMLInputElement).value))).toEqual(['cheese'])
+})

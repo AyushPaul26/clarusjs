@@ -517,6 +517,28 @@
   }
   /* end part */
 
+  /* part: checkbox-group */
+  /* Checkbox group: a fieldset with its legend; the boxes are the checkbox's own (the browser draws the mixed state's
+     dash). The "all" box comes first, set off from the others by a rule. */
+  :where([data-part='checkbox-group']) {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='checkbox-group']) > :where([data-part='legend']) {
+    padding: 0;
+    margin-bottom: var(--ui-space-1);
+    font-weight: 600;
+  }
+  :where([data-part='checkbox-group']) > :where([data-all]) {
+    padding-bottom: var(--ui-space-2);
+    border-bottom: 1px solid var(--ui-border);
+  }
+  /* end part */
   /* part: field-select */
   /* Field and select: label, control, description, error. */
   :where([data-part='field'], [data-part='select']) {
