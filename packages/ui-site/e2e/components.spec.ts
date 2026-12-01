@@ -682,3 +682,27 @@ test('direction (#689): under dir="rtl" arrows swap, joins and the switch thumb 
   await page.keyboard.press('ArrowLeft')
   await expect(segs.nth(1)).toBeFocused()
 })
+
+test('virtual keyboard (#690): the visual viewport shrinking lifts the open bottom sheet above it; closing puts it back', async ({ page }) => {
+  // A phone's keyboard, played by a stand-in visual viewport the test resizes
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1, width: innerWidth, offsetLeft: 0, pageTop: 0, pageLeft: 0 })
+    Object.defineProperty(window, 'visualViewport', { value: vv })
+    ;(window as unknown as { keyboard: (px: number) => void }).keyboard = (px) => { vv.height = innerHeight - px; vv.dispatchEvent(new Event('resize')) }
+  })
+  await page.goto('/components/virtual-keyboard')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('#demo-reply') }).first().waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Reply' }).click()
+  const sheet = page.locator('#demo-reply')
+  await expect(sheet).toBeVisible()
+  await page.getByLabel('Message').focus()
+  const bottom = async () => { const b = (await sheet.boundingBox())!; return b.y + b.height }
+  const height = page.viewportSize()!.height
+  await page.waitForTimeout(300) // its opening slide
+  expect(Math.abs((await bottom()) - height)).toBeLessThan(2)
+  await page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(300))
+  await expect(page.locator('html')).toHaveAttribute('data-keyboard', '')
+  await expect.poll(bottom).toBeLessThan(height - 298)
+  await page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(0))
+  await expect.poll(bottom).toBeGreaterThan(height - 2)
+})

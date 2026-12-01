@@ -23,7 +23,7 @@
   /* Toast: messages stacked in the bottom corner on the end side (right; left, right to left), above the page; each a
      card with its action and a close. */
   :where([data-part='toast-region']) {
-    @apply fixed top-auto bottom-[16px] start-auto end-[16px] z-[50] w-[min(22rem,_calc(100vw_-_32px))];
+    @apply fixed top-auto bottom-[calc(16px_+_var(--ui-keyboard-inset,0px))] start-auto end-[16px] z-[50] w-[min(22rem,_calc(100vw_-_32px))];
   }
   :where([data-part='toast-list']) {
     @apply grid gap-(--ui-space-2) m-0 p-0 list-none;

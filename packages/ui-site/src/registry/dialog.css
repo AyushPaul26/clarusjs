@@ -41,6 +41,10 @@
     box-shadow: var(--ui-shadow);
     font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
   }
+  /* A modal one centres above the on-screen keyboard (--ui-keyboard-inset, from virtual-keyboard.js; 0 without it). */
+  :where([data-part='dialog']:modal) {
+    bottom: var(--ui-keyboard-inset, 0px);
+  }
   /* The backdrop: a black scrim, dimmed by --ui-backdrop-opacity and blurred by --ui-backdrop-blur (it reads them from
      its dialog). data-backdrop on the dialog picks a variant; set the knobs on :root for a site-wide default. */
   :where([data-part='dialog'])::backdrop {

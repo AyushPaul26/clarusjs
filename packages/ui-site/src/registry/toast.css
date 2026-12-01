@@ -20,7 +20,7 @@
      card with its action and a close. */
   :where([data-part='toast-region']) {
     position: fixed;
-    inset-block: auto 16px;
+    inset-block: auto calc(16px + var(--ui-keyboard-inset, 0px));
     inset-inline: auto 16px;
     z-index: 50;
     width: min(22rem, calc(100vw - 32px));

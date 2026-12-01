@@ -209,6 +209,18 @@ export const registry: Entry[] = [
     island: false,
   },
   {
+    name: 'virtual-keyboard',
+    group: 'Misc',
+    title: 'Virtual keyboard',
+    description: 'Keep sheets, dialogs, toasts and the field being typed in above the on-screen keyboard on phones.',
+    files: [],
+    parts: ['virtual-keyboard.js'],
+    since: '0.4.0',
+    uses: [],
+    example: ['sheet'],
+    island: true,
+  },
+  {
     name: 'swipe',
     group: 'Misc',
     title: 'Swipe',

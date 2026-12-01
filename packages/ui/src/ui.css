@@ -183,6 +183,10 @@
     box-shadow: var(--ui-shadow);
     font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
   }
+  /* A modal one centres above the on-screen keyboard (--ui-keyboard-inset, from virtual-keyboard.js; 0 without it). */
+  :where([data-part='dialog']:modal) {
+    bottom: var(--ui-keyboard-inset, 0px);
+  }
   /* The backdrop: a black scrim, dimmed by --ui-backdrop-opacity and blurred by --ui-backdrop-blur (it reads them from
      its dialog). data-backdrop on the dialog picks a variant; set the knobs on :root for a site-wide default. */
   :where([data-part='dialog'])::backdrop {
@@ -220,7 +224,7 @@
   :where([data-part='dialog'][data-side='left']),
   :where([data-part='dialog'][data-side='right']) {
     width: min(24rem, 100%);
-    height: 100dvh;
+    height: calc(100dvh - var(--ui-keyboard-inset, 0px));
   }
   :where([data-part='dialog'][data-side='top']),
   :where([data-part='dialog'][data-side='bottom']) {
@@ -240,7 +244,7 @@
     animation: ui-sheet-top 0.2s ease-out;
   }
   :where([data-part='dialog'][data-side='bottom']) {
-    inset: auto 0 0 0;
+    inset: auto 0 var(--ui-keyboard-inset, 0px) 0;
     animation: ui-sheet-bottom 0.2s ease-out;
   }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
@@ -1235,7 +1239,7 @@
      card with its action and a close. */
   :where([data-part='toast-region']) {
     position: fixed;
-    inset-block: auto 16px;
+    inset-block: auto calc(16px + var(--ui-keyboard-inset, 0px));
     inset-inline: auto 16px;
     z-index: 50;
     width: min(22rem, calc(100vw - 32px));
