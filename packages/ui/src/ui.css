@@ -1079,6 +1079,23 @@
     font: var(--ui-font-size) var(--ui-font);
   }
   /* end part */
+  /* part: swipe */
+  /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
+     swiped, and slides back when let go short. */
+  :where([data-swipe='x']) {
+    touch-action: pan-y;
+  }
+  :where([data-swipe='y']) {
+    touch-action: pan-x;
+  }
+  :where([data-swipe]:not([data-swiping])) {
+    transition: transform 200ms ease;
+  }
+  :where([data-swiping]) {
+    cursor: grabbing;
+    user-select: none;
+  }
+  /* end part */
   /* part: sidebar */
   /* Sidebar: inline beside the page on wide screens (hidden when collapsed: its data-state, or data-sidebar on <html>
      from the remembered choice); on phones a popover panel from the left. */

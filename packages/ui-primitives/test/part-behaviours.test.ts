@@ -469,3 +469,23 @@ test('#685 sortable list: the keyboard moves an item; [value] follows the new or
   await new Promise((r) => setTimeout(r))
   expect([...document.querySelectorAll('[data-drag]')].map((e) => e.getAttribute('data-drag'))).toEqual(['two', 'three', 'one'])
 })
+
+test('#686 toast: swiped sideways, it is dismissed', async () => {
+  const { toast, clearToasts } = await import('../src/toast.js')
+  clearToasts()
+  const { attach } = await client('toast-region')
+  document.body.innerHTML = regionHtml
+  attach(document.querySelector('cl-island')!, {})
+  toast('Swipe me')
+  const item = document.querySelector('[data-part="toast"]') as HTMLElement
+  expect(item.dataset.swipe).toBe('x')
+  const p = (type: string, x: number, t: number) => {
+    const e = new PointerEvent(type, { clientX: x, bubbles: true, pointerId: 1 })
+    Object.defineProperty(e, 'timeStamp', { value: t })
+    item.dispatchEvent(e)
+  }
+  p('pointerdown', 0, 0)
+  p('pointermove', 30, 20)
+  p('pointerup', 60, 40)
+  expect(shown()).toEqual([])
+})

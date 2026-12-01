@@ -10,7 +10,7 @@ const KB = 1024
 // Outside the index (imported as '@clarusjs/ui-primitives/drag-drop.js'), so the 3 KB for all of them is unchanged.
 const BUDGET: Record<string, number> = { 'drag-drop': 1.5 * KB }
 const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop']
+const modules = ['roving-focus', 'typeahead', 'dismiss', 'transition', 'focus-return', 'position', 'toast', 'sidebar', 'resize-column', 'date-segments', 'drag-drop', 'swipe']
 
 /** A module as a browser bundle gets it: minified, gzipped. */
 async function size(entry: string): Promise<number> {

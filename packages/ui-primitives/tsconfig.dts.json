@@ -13,7 +13,8 @@
     "src/checkbox-group-key.js",
     "src/date-segments.js",
     "src/nav-menu-key.js",
-    "src/drag-drop.js"
+    "src/drag-drop.js",
+    "src/swipe.js"
   ],
   "include": []
 }

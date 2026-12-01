@@ -584,3 +584,40 @@ test('sortable list (#685): the keyboard and the pointer reorder rows; [(value)]
   await page.mouse.up()
   await expect(order).toHaveText('ship, build, design, test')
 })
+
+test('swipe (#686): a row swiped left shows its action, the keyboard reaches it too; a toast swiped away; a sheet dragged closed', async ({ page }) => {
+  const drag = async (from: { x: number; y: number }, dx: number, dy = 0) => {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 10 })
+    await page.mouse.up()
+  }
+  const centre = async (l: import('@playwright/test').Locator) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+  await page.goto('/components/swipe')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('.rows') }).first().waitFor({ state: 'attached' })
+  const first = page.locator('.rows .row').first()
+  await drag(await centre(first.locator('.content')), -200)
+  await expect(first).toHaveAttribute('data-open', '')
+  await first.getByRole('button', { name: 'Archive' }).click()
+  await expect(page.locator('.rows .row')).toHaveCount(2)
+  // Keyboard: Tab reaches the next row's action
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.rows .row').first().getByRole('button', { name: 'Archive' })).toBeFocused()
+
+  await page.goto('/components/toast')
+  await page.locator('cl-island[c="toast-region"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Info', exact: true }).first().click()
+  const toast = page.locator('[data-part="toast"]').first()
+  await expect(toast).toBeVisible()
+  await drag(await centre(toast.locator('[data-part="toast-message"]')), 250)
+  await expect(page.locator('[data-part="toast"]')).toHaveCount(0)
+
+  await page.goto('/components/sheet')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('#demo-sheet') }).first().waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Open filters' }).click()
+  const sheet = page.locator('#demo-sheet')
+  await expect(sheet).toBeVisible()
+  await page.waitForTimeout(300) // its opening slide
+  await drag(await centre(sheet.locator('p')), 300)
+  await expect(sheet).toBeHidden()
+})

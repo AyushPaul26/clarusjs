@@ -81,6 +81,22 @@
   @keyframes ui-sheet-right { from { transform: translateX(100%); } }
   @keyframes ui-sheet-top { from { transform: translateY(-100%); } }
   @keyframes ui-sheet-bottom { from { transform: translateY(100%); } }
+
+  /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
+     swiped, and slides back when let go short. */
+  :where([data-swipe='x']) {
+    @apply touch-pan-y;
+  }
+  :where([data-swipe='y']) {
+    @apply touch-pan-x;
+  }
+  :where([data-swipe]:not([data-swiping])) {
+    @apply [transition:transform_200ms_ease];
+  }
+  :where([data-swiping]) {
+    @apply cursor-grabbing select-none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :where([data-part='dialog'][data-side]) {
       @apply animate-none;

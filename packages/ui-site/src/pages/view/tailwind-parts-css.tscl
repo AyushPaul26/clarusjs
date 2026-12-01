@@ -16,6 +16,7 @@
 @import '~/registry/nav-menu.css'
 @import '~/registry/drag-drop.css'
 @import '~/registry/sortable-list.css'
+@import '~/registry/swipe.css'
 @import '~/registry/context-menu.css'
 @import '~/registry/editor.css'
 @import uiCheckbox from '~/registry/checkbox.tscl'
@@ -113,6 +114,7 @@
     <uiCombobox [id]="'p-many'" [label]="'Fruits'" [options]="fruits" [multiple]="true" [values]="['apple', 'pear']" />
   </div>
   <div data-sample="chip-input"><uiChipInput id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
+  <div data-sample="swipe"><div data-swipe="x">Row</div><div data-swipe="y" data-swiping="">Sheet</div></div>
   <div data-sample="sortable-list"><uiSortableList label="Sample" [value]="['a', 'b']" /></div>
   <div data-sample="drag-drop"><ul data-drop="a" data-over="" aria-label="Zone"><li data-drag="x" tabindex="0" data-grabbed="">Grabbed</li><li data-drag="y" tabindex="0" data-drop-before="">Next</li></ul></div>
   <div data-sample="nav-menu"><uiNavMenu id="p-nav" label="Sample"><li><uiNavMenuTrigger target="p-nav-a">A</uiNavMenuTrigger><uiNavMenuPanel id="p-nav-a"><a href="#a">Link</a></uiNavMenuPanel></li><li><a href="#b">B</a></li></uiNavMenu></div>

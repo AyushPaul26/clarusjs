@@ -107,6 +107,22 @@
     white-space: nowrap;
   }
 
+  /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
+     swiped, and slides back when let go short. */
+  :where([data-swipe='x']) {
+    touch-action: pan-y;
+  }
+  :where([data-swipe='y']) {
+    touch-action: pan-x;
+  }
+  :where([data-swipe]:not([data-swiping])) {
+    transition: transform 200ms ease;
+  }
+  :where([data-swiping]) {
+    cursor: grabbing;
+    user-select: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
     :where([data-part]) * {
