@@ -86,6 +86,9 @@ test('every part\'s Tailwind stylesheet computes the same styles as its CSS (eac
     await page.evaluate(() => {
       for (const d of document.querySelectorAll('dialog')) d.showModal()
       for (const p of document.querySelectorAll<HTMLElement>('[popover]')) { p.popover = 'manual'; p.showPopover() }
+      // Opening plays their entrance (a sheet slides in): compare where it ends, not wherever it is when read. An
+      // infinite animation (a spinner) has no end, and isn't finished.
+      for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().iterations !== Infinity) a.finish()
     })
     return page.locator('[data-sample]').evaluateAll((samples, props) => samples.flatMap((sample) => {
       const out: string[] = []
