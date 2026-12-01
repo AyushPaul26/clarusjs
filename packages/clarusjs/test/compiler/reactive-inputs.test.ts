@@ -103,14 +103,16 @@ test('props<T>() (#670 stack): props.name follows new props from the parent, in 
 
 test('context() in an island (#692): it attaches with the value it was rendered with (sent with its props)', async () => {
   const src = `<script lang="ts">
-  const tabs = context<{ value: string }>(() => ({ value: 'none' }))
+  import { tabsKey } from './keys.ts'
+  const tabs = context(tabsKey, () => ({ value: 'none' }))
   let n = state(0)
   function bump() { n++ }
 </script>
 <p><b class="v">{{ tabs.value }}</b> <i class="n">{{ n }}</i> <button (click)="bump()">+</button></p>
 `
-  const s = await importCode(server(src), 'cx-island-s')
-  const c = await importCode(client(src), 'cx-island-c')
+  const keys = { './keys.ts': 'export const tabsKey = { name: "tabs", public: true }\n' }
+  const s = await importCode(server(src), 'cx-island-s', keys)
+  const c = await importCode(client(src), 'cx-island-c', keys)
   document.body.innerHTML = s.render({}, undefined, { cx: { tabs: { value: 'pnpm' } } })
   const island = document.querySelector('cl-island')!
   const props = (await import('../../src/runtime/serialize.ts')).parse(island.getAttribute('p')!)

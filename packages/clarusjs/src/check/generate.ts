@@ -194,6 +194,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
   if (provides) emit('declare function provide<T>(key: string | { readonly name: string; readonly __clContext?: T }, value: NoInfer<T>): void\n')
   // context(tabsKey): the value's type, from the key
   if (parsed.contexts.length) emit('declare function __cl_context<T>(fallback?: () => T): T\n')
+  if (parsed.contexts.some((c) => c.key)) emit('declare function __cl_publicKey(key: { readonly public: true }): void\n')
   if (parsed.contexts.some((c) => c.key)) emit('type __cl_ContextOf<K> = K extends { readonly __clContext?: infer T } ? T : unknown\n')
   if (parsed.events.length) emit('declare const emit: <K extends keyof Events>(name: K, ...args: Events[K] extends void ? [value?: undefined, info?: { reason?: string; event?: Event }] : [value: Events[K], info?: { reason?: string; event?: Event }]) => boolean\n')
   let loaderSpan: [number, number] | undefined
@@ -245,7 +246,15 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(`  const ${parsed.props.name}: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
   }
   // @context (#465): typed like an input, read from the components around this one.
+  // An island reads context only through a public key (its value is written into the page): a type error at the key.
+  const island = !!parsed.script || parsed.inputs.some((i) => i.model)
   for (const c of parsed.contexts) {
+    if (island && c.key) {
+      emit('  __cl_publicKey(')
+      copy(c.key, c.typeStart)
+      emit(')\n')
+    }
+    if (c.doc) emit(`  ${c.doc}\n`) // its doc: hovers on the context show it
     emit('  const ')
     copy(c.name, c.nameStart)
     emit(': ')
@@ -594,7 +603,11 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     try { parsed = parse(source, file) } catch { return }
     const ns = `__cl_v${i}`
     const body: string[] = []
-    for (const t of parsed.typeImports) {
+    // A <script lang="ts">'s type-only imports count as @import type lines (props<T>() may use what they bring in).
+    const scriptImports = [parsed.script, parsed.serverScript].flatMap((s) => s?.typeImports ?? [])
+      .map((imp) => /^import\s+type\s+(\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s+(['"])(.+?)\2/.exec(imp.text))
+      .filter((m): m is RegExpExecArray => !!m).map((m) => ({ clause: m[1]!, from: m[3]! }))
+    for (const t of [...parsed.typeImports, ...scriptImports]) {
       // Relative paths are written from .clarusjs/, one level below the project root; so is the built-in ~/ (src/), which
       // needs no paths entry. Other aliases stay as written: the project's own paths resolve them.
       const from = t.from.startsWith('.') ? `../${joinPath(file.split('/').slice(0, -1).join('/'), t.from)}` : t.from.startsWith('~/') ? `../src/${t.from.slice(2)}` : t.from
@@ -610,6 +623,8 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
       }
     }
     // @type aliases stay inside this view's namespace.
+    // and its top-level interfaces and type aliases, which inputs from props<T>() may name (interface User…)
+    for (const s of [parsed.script, parsed.serverScript]) for (const d of s?.typeDecls ?? []) body.push(`  ${d.text}`)
     for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors

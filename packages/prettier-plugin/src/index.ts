@@ -93,6 +93,7 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
 
   // Directives anywhere at the top level go to the head (mid-template, Prettier could join them to the text around
   // them), after the directives and {{-- --}} comments that lead the file.
+  const scriptHas = (p: typeof parsed, at: number) => [p.script, p.serverScript].some((s) => s && at >= s.start && at < s.start + s.code.length)
   const lineEnd = (at: number) => { const n = source.indexOf('\n', at); return n === -1 ? source.length : n }
   const directives: { start: number; end: number }[] = [
     ...[...parsed.imports, ...parsed.cssImports, ...parsed.typeImports, ...parsed.dataImports].map((d) => ({ start: d.start, end: lineEnd(d.start) })),
@@ -102,7 +103,10 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
     // @event (#442) and @layout (#456); a compiler without them has neither field.
     ...(parsed.events ?? []).map((d) => ({ start: d.start, end: lineEnd(d.start) })),
     ...(parsed.layoutStart !== undefined ? [{ start: parsed.layoutStart, end: lineEnd(parsed.layoutStart) }] : []),
-  ].sort((a, b) => a.start - b.start)
+  ]
+    // props()/model()/events()/context() in a <script lang="ts"> declare inputs too: they're script, not directives
+    .filter((d) => !scriptHas(parsed, d.start))
+    .sort((a, b) => a.start - b.start)
   const head: string[] = []
   let bodyStart = 0
   for (;;) {

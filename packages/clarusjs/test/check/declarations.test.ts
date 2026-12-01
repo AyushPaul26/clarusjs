@@ -53,3 +53,18 @@ test('views.d.ts: a type import from ~/ (src/) is written from .clarusjs/, so it
   expect(out).toContain('import("../src/explained.ts")')
   expect(out).not.toContain('~/')
 })
+
+test('review (#670): views.d.ts carries a <script lang="ts">\'s own types and type imports, so props<T>() inputs resolve', () => {
+  const root = resolve(import.meta.dirname, '../../../docs') // it has src/explained.ts (Row)
+  const source = `<script lang="ts">
+  import type { Row } from '~/explained.ts'
+  interface User { name: string; rows: Row[] }
+  const props = props<{ user: User; tone?: 'a' | 'b' }>(() => ({ tone: 'a' }))
+</script>
+<p>{{ props.user.name }}</p>
+`
+  const out = viewsDeclaration([{ file: 'src/components/user-card.tscl', source }])
+  expect(out).toContain('interface User { name: string; rows: Row[] }')
+  expect(out).toContain('type Row = import("../src/explained.ts").Row')
+  expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
+})

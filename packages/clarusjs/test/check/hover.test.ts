@@ -210,21 +210,27 @@ test('props()/model()/events(): props.name with its doc, a defaulted prop always
   expect(h('/app/page.tscl', '[age]', { at: 1 }).docs).toBe('Age in years.')
 })
 
-test('context(): typed by its type argument, or by a typed key; providing the wrong shape through a key is an error', () => {
-  const keys = "import { contextKey } from './runtime.ts'\nexport const themeKey = contextKey<'light' | 'dark'>('theme')\n"
-  const runtime = 'export type ContextKey<T> = { readonly name: string; readonly __clContext?: T }\nexport function contextKey<T>(name: string): ContextKey<T> { return { name } }\n'
+test('context(): typed by its key; providing the wrong shape is an error, and an island reading a key that isn\'t public too', () => {
+  const keys = "import { contextKey } from './runtime.ts'\nexport const themeKey = contextKey<'light' | 'dark'>('theme', { public: true })\nexport const secretKey = contextKey<string>('secret')\n"
+  const runtime = 'export type ContextKey<T> = { readonly name: string; readonly public?: true; readonly __clContext?: T }\nexport function contextKey<T>(name: string, options: { public: true }): ContextKey<T> & { readonly public: true }\nexport function contextKey<T>(name: string, options?: { public?: false }): ContextKey<T>\nexport function contextKey<T>(name: string, options?: { public?: boolean }): ContextKey<T> { return options?.public ? { name, public: true } : { name } }\n'
   const reader = `<script lang="ts">
   import { themeKey } from './keys.ts'
-  const tabs = context<{ value: string }>(() => ({ value: '' }))
   const theme = context(themeKey, () => 'light')
   let n = state(0)
 </script>
-<p>{{ tabs.value }} {{ theme }} {{ n }}</p>
+<p>{{ theme }} {{ n }}</p>
 `
   const provider = `<script lang="ts">\n  import { themeKey } from './keys.ts'\n  provide(themeKey, 'blue')\n  let n = state(0)\n</script>\n<slot />\n`
-  const files = { '/app/reader.tscl': reader, '/app/provider.tscl': provider, '/app/keys.ts': keys, '/app/runtime.ts': runtime }
-  expect(hover(files, '/app/reader.tscl', 'tabs.value').type).toMatch(/tabs: \{\s*value: string;\s*\}/)
+  const secret = `<script lang="ts">\n  import { secretKey } from './keys.ts'\n  const s = context(secretKey, () => '')\n  let n = state(0)\n</script>\n<p>{{ s }} {{ n }}</p>\n`
+  const files = { '/app/reader.tscl': reader, '/app/provider.tscl': provider, '/app/secret.tscl': secret, '/app/keys.ts': keys, '/app/runtime.ts': runtime }
+  // option 1: an island reading through a key that isn't public is a type error at the key
+  expect((hover(files, '/app/secret.tscl', '') as { errors: string[] }).errors.join('\n')).toMatch(/public/)
   expect(hover(files, '/app/reader.tscl', 'theme }}').type).toMatch(/theme: "light" \| "dark"/)
   expect((hover(files, '/app/reader.tscl', '') as { errors: string[] }).errors).toEqual([])
   expect((hover(files, '/app/provider.tscl', '') as { errors: string[] }).errors.join('\n')).toMatch(/"blue"/)
+})
+
+test('review (#670): a documented @context shows its doc on hover', () => {
+  const src = '/** Shared selection. */\n@context selection: string = \'\'\n<p>{{ selection }}</p>\n'
+  expect(hover({ '/app/c.tscl': src }, '/app/c.tscl', 'selection }}').docs).toBe('Shared selection.')
 })

@@ -2,7 +2,7 @@
 //   const props = props<Props>(() => ({ age: 0 }))   inputs: one per member of Props (type, JSDoc), defaults by callback
 //   let open = model<boolean>(() => false)            a two-way input named like the variable
 //   const emit = events<{ pick: string }>()           events: one per member
-//   const tabs = context<T>(() => fallback)            a context read by the variable's name; context(tabsKey, …): by a typed key
+//   const theme = context(themeKey, () => fallback)    a context, through a public typed key (contextKey<T>(name, { public: true }))
 // They become the same declarations @input, @model and @event make, so everything after the parser is unchanged. The
 // statements themselves are turned to spaces (the parser emits what they stand for). Positions are into the script.
 import { Parser } from 'acorn'
@@ -96,6 +96,8 @@ export function factories(code: string): Factories {
       // context(tabsKey, …): a typed key (an imported name, or a.b); context<T>(…): the variable's name is the context's
       const [first, second] = call.arguments as N[]
       const keyed = first && (first.type === 'Identifier' || first.type === 'MemberExpression')
+      // A script makes an island, whose context is written into the page: only through a key made public for that.
+      if (!keyed) fail("context() reads through a typed key: context(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
       const value = returned(keyed ? second : first, 'context()')
       const doc = docBefore(stmt.start)
       out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? code.slice(t.start, t.end) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })

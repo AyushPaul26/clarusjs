@@ -9,4 +9,7 @@
 
 They make the same declarations as `@input`, `@model` and `@event`, which keep working. The type must be written inline or declared in the script; mistakes are located errors.
 
-Context: `context<T>(() => fallback)` reads a context like `@context`. Typed keys from `contextKey<T>('name')` (in `clarusjs/runtime`) give the providing and the reading components one name and one type: `provide(themeKey, value)` and `context(themeKey, () => fallback)`. Islands can now read context: the value they were rendered with, sent with their props (a snapshot).
+Context:
+- **Typed keys:** from `contextKey<T>('name')` (in `clarusjs/runtime`), they give the providing and the reading components one name and one type, with `provide(themeKey, value)` and `context(themeKey, () => fallback)`.
+- **Islands can read context, through a public key only:** `contextKey<T>('theme', { public: true })`. An island's context is written into the page, so the key says it may be. Reading by name in an island is a build error. A key that isn't public is a type error in `clarusjs check`, and the island refuses to render. Components without a script read any context, as before.
+- **The value is a snapshot at render,** sent with the island's props.

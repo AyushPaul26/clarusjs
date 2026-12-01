@@ -45,30 +45,23 @@ The server renders the panels with `hidden` already right: context is there whil
 
 ## In islands {since=0.20.0}
 
-- An island can provide (Tabs does), and read: it gets the value it was rendered with, sent with its props. That's a snapshot: if a providing island changes the value later in the browser, a reading island keeps the one it started with. So a value an island reads must be one the page can carry (no functions).
+An island's context is written into the page's HTML, like its props, so islands read context only through a [typed key](#typed-keys) made public for that: the key says the value may be in the page. Reading a context by name (`@context`) in an island is a build error that says how to fix it; a component without a script reads any context, since nothing of it reaches the browser.
 
-::: warning A context an island reads is in the page
-The value an island reads is written into the page's HTML, like its props, so anyone can read it in the page source. Provide only what may be public where an island might read it: not a session, a whole user record or secrets from a `<script server>`. Provide the fields the page needs (`{ name: user.name }`), or give islands those values as props.
-:::
+- An island can provide (Tabs does), and read through a public key: it gets the value it was rendered with, sent with its props. That's a snapshot: if a providing island changes the value later in the browser, a reading island keeps the one it started with. So the value must be one the page can carry (no functions).
 - A component without a script that an island re-renders in the browser (inside its `@if` or `@for`) sees what the island provides and the context the island itself reads.
 
-## In the script: context() {since=0.20.0}
-
-In a `<script lang="ts">`, `context()` reads a context like `@context`, as a factory beside `props()`, `model()` and `events()`:
-
-```ts
-const tabs = context<{ value: string }>(() => ({ value: '' })) // the context named "tabs"; the callback is the fallback
-```
-
-Without a fallback, reading a context no component around provides is an error that names it.
+::: warning Public means in the page
+Make a key public only for values anyone may see in the page source: a theme, a locale, which tab is open. Not a session, a whole user record, or secrets from a `<script server>`: provide those through a key that isn't public, and read them in components without a script.
+:::
 
 ## Typed keys {since=0.20.0}
 
-A string key lets the provider and the reader disagree about the value's type. A typed key, from `contextKey()`, gives both one name and one type. Export it from a `.ts` module:
+A string key lets the provider and the reader disagree about the value's type. A typed key, from [`contextKey()`](/reference/runtime#contextkey), gives both one name and one type. Export it from a `.ts` module:
 
 ```ts [src/context.ts]
 import { contextKey } from 'clarusjs/runtime'
-export const themeKey = contextKey<'light' | 'dark'>('theme')
+export const themeKey = contextKey<'light' | 'dark'>('theme', { public: true }) // islands may read it
+export const sessionKey = contextKey<Session>('session') // only components without a script
 ```
 
 ```tscl
@@ -78,11 +71,15 @@ export const themeKey = contextKey<'light' | 'dark'>('theme')
 </script>
 ```
 
+In an island, read it with [`context()`](/reference/runtime#context):
+
 ```tscl
 <script lang="ts">
   import { themeKey } from '../context.ts'
   const theme = context(themeKey, () => 'light')   // typed 'light' | 'dark'
 </script>
 ```
+
+Without a fallback, reading a context no component around provides is an error that names it. Reading through a key that isn't public is a type error in `clarusjs check` and your editor, and the island refuses to render.
 
 Context is passed with each render, never stored globally, so it works the same for pages that wait on data and on any server runtime.

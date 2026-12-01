@@ -194,6 +194,154 @@ if (browser) {
 }
 ```
 
+## props() {since=0.20.0}
+
+```ts
+props<T>(defaults?: () => Partial<T>): Readonly<T>
+```
+
+The component's inputs, declared in a `<script lang="ts">`: one per member of `T`, with its type and JSDoc. The same as an `@input` line per member.
+
+### Parameters
+
+- **`T`**: an object type, written inline or declared in the script (an interface or a type alias). The compiler reads its members.
+- **`defaults`**: a function returning defaults for the optional members.
+
+### Returns
+
+The inputs, read as `props.name`. They stay up to date when the parent passes new values.
+
+### Caveats
+
+- **`T` can't be imported:** the compiler reads its members, so an imported type is an error that says so.
+- **Defaults are for optional members only.** A default for a required prop, or for one that doesn't exist, is an error.
+- **A compile-time declaration:** the call itself is removed; there is no `props` function at runtime.
+
+### Usage
+
+```tscl
+<script lang="ts">
+  interface Props {
+    /** The person's name. */
+    name: string
+    age?: number
+  }
+  const props = props<Props>(() => ({ age: 0 }))
+</script>
+<p>{{ props.name }} ({{ props.age }})</p>
+```
+
+## model() {since=0.20.0}
+
+```ts
+model<T>(fallback?: () => T): T
+```
+
+A two-way input, named like the variable: `let open = model<boolean>(() => false)` is the model `open`, which a parent binds with `[(open)]`. Assigning to it updates the parent. The same as `@model open: boolean = false`.
+
+### Caveats
+
+- **Declare it with `let`:** it's written to.
+
+### Usage
+
+```tscl
+<script lang="ts">
+  let open = model<boolean>(() => false)
+</script>
+<button (click)="open = !open">{{ open ? 'Hide' : 'Show' }}</button>
+```
+
+## events() {since=0.20.0}
+
+```ts
+events<T>(): (name: keyof T, value: T[keyof T]) => boolean
+```
+
+The events the component sends its parent, one per member of `T` (`name: Type`). The same as an `@event` line per member. Send one with `emit('name', value)`.
+
+### Caveats
+
+- **The variable is `emit`.**
+- **`T` is written inline or declared in the script,** like `props()`'s.
+
+### Usage
+
+```tscl
+<script lang="ts">
+  const emit = events<{ pick: string; close: void }>()
+</script>
+<button (click)="emit('pick', 'a')">A</button>
+```
+
+## context() {since=0.20.0}
+
+```ts
+context<T>(key: ContextKey<T> & { public: true }, fallback?: () => T): T
+```
+
+A value a component around this one provides, read through a [typed key](#contextkey). Without a fallback, a missing provider is an error that names the context.
+
+### Caveats
+
+- **The key must be public.** A script makes the component an island, and an island's context is written into the page, so it's read only through a key made with `{ public: true }`. A component without a script can read any context, with `@context`.
+- **The value at render.** An island gets the value it was rendered with, sent with its props. If a providing island changes it later in the browser, the reading island keeps the value it started with.
+
+### Usage
+
+```tscl
+<script lang="ts">
+  import { themeKey } from '../context.ts'
+  const theme = context(themeKey, () => 'light')
+</script>
+<p [class]="theme">…</p>
+```
+
+## provide() {since=0.15.0}
+
+```ts
+provide<T>(key: string | ContextKey<T>, value: T): void
+```
+
+Provides a value to every component inside this one, in a component's script. A component reads it with `@context name` (by name) or `context(key)` (by typed key). It's read when a child renders, so children see current values.
+
+### Caveats
+
+- **The key is a string literal (a name) or a typed key** from `contextKey()`. With a typed key, a value of another type is a type error.
+- **`provide` is reserved** in a script: declaring or importing your own is an error.
+
+### Usage
+
+```tscl
+<script lang="ts">
+  import { themeKey } from '../context.ts'
+  provide(themeKey, 'dark')
+</script>
+<slot />
+```
+
+## contextKey() {since=0.20.0}
+
+```ts
+contextKey<T>(name: string, options?: { public?: boolean }): ContextKey<T>
+```
+
+A typed context key: one name and one type for the components that provide a value and those that read it. Export it from a `.ts` module both import.
+
+### Parameters
+
+- **`name`**: the context's name (what `@context name` reads).
+- **`options.public`**: `true` lets islands read it. Their context is written into the page's HTML, so this says the value may be public.
+
+### Usage
+
+```ts
+// src/context.ts
+import { contextKey } from 'clarusjs/runtime'
+export const themeKey = contextKey<'light' | 'dark'>('theme', { public: true })
+export const sessionKey = contextKey<Session>('session') // read only by components without a script
+```
+
 ## browser
 
 ```ts
