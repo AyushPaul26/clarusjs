@@ -3332,3 +3332,31 @@ test('deploying under a path (#695): the island fetches through withBase(); at t
   await expect(page.locator('.base-fetch li')).toHaveCount(3)
   expect(errors).toEqual([])
 })
+
+test('tabs and diagram variants (#696): package-manager groups switch together and are remembered; OS tabs; sequence and state diagrams draw', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/guide/markdown')
+  const pm = page.locator('.code-group[data-sync="pm"]')
+  await expect(pm).toHaveCount(2)
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await pm.nth(0).locator('label', { hasText: /^npm$/ }).click()
+  await expect(pm.nth(1).locator('input:checked + label')).toHaveText('npm')
+  await expect(pm.nth(1).locator('.code-block:visible')).toContainText('npm install --save-dev @acme/cli')
+  await page.reload()
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(pm.nth(0).locator('input:checked + label')).toHaveText('npm')
+  // the source shown for the recipe is text, not a group
+  await expect(page.locator('.code-block').filter({ hasText: '::: code-group pm' })).toHaveCount(1)
+  const os = page.locator('.code-group[data-sync="os"]')
+  await os.locator('label', { hasText: /^Windows$/ }).click()
+  await expect(os.locator('.code-block:visible')).toContainText('$env:ACME_KEY')
+  // the sequence and state diagrams are drawn
+  for (const label of ['GET /account', 'rejected']) {
+    const box = page.locator('.mermaid-diagram').filter({ hasText: label }).first()
+    await box.scrollIntoViewIfNeeded()
+    await expect(box).toHaveAttribute('data-state', 'drawn')
+    await expect(box.locator('.mermaid-svg svg')).toBeVisible()
+  }
+  expect(errors).toEqual([])
+})
