@@ -36,9 +36,11 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
 
   // An island carries the class its parent passed to the browser, which re-renders its blocks with it.
   // An island's contexts go with its props (the value at render: it reads them from there in the browser).
-  // (Only a public key's value: the provider said it may be in the page.)
-  const notPublic = (c: { name: string; key?: string }) => `(() => { throw new Error("[clarusjs] <${ir.name}> is an island and reads context \\"" + ${contextName(c)} + "\\" through a key that isn't public: its value would be written into the page. Make the key contextKey(name, { public: true }) if it may be") })()`
-  const cx = ir.contexts.length ? [`__cl_cx: { ${ir.contexts.map((c) => (c.key ? `[${contextName(c)}]: ${c.key}.public ? ${c.name} : ${notPublic(c)}` : `[${contextName(c)}]: ${c.name}`)).join(', ')} }`] : []
+  // Only a value both sides made public may go into the page: the reader's key, and the key it was provided with
+  // (provide() records that beside the value; a string key never is). Exactly true: a stray "false" isn't consent.
+  const notPublic = (c: { name: string; key?: string }) => `(() => { throw new Error("[clarusjs] <${ir.name}> is an island and reads context \\"" + ${contextName(c)} + "\\", which isn't public: its value would be written into the page. The key it's read with and the key it's provided with must both be contextKey(name, { public: true })") })()`
+  const sendable = (c: { name: string; key?: string }) => `${c.key}.public === true && (!__cl_cx || !{}.hasOwnProperty.call(__cl_cx, ${contextName(c)}) || __cl_cx["__cl_public:" + ${contextName(c)}] === true)`
+  const cx = ir.contexts.length ? [`__cl_cx: { ${ir.contexts.map((c) => (c.key ? `[${contextName(c)}]: ${sendable(c)} ? ${c.name} : ${notPublic(c)}` : `[${contextName(c)}]: ${c.name}`)).join(', ')} }`] : []
   const props = `{ ${[...ir.inputs.map((i) => i.name), ...cx, '...(__cl_opts?.class && { __cl_class: __cl_opts.class })'].join(', ')} }`
 
   // A <script server> that awaits makes render async (#430): its parents join what it returns.

@@ -113,7 +113,7 @@ test('context() in an island (#692): it attaches with the value it was rendered 
   const keys = { './keys.ts': 'export const tabsKey = { name: "tabs", public: true }\n' }
   const s = await importCode(server(src), 'cx-island-s', keys)
   const c = await importCode(client(src), 'cx-island-c', keys)
-  document.body.innerHTML = s.render({}, undefined, { cx: { tabs: { value: 'pnpm' } } })
+  document.body.innerHTML = s.render({}, undefined, { cx: { tabs: { value: 'pnpm' }, '__cl_public:tabs': true } }) // provided with a public key
   const island = document.querySelector('cl-island')!
   const props = (await import('../../src/runtime/serialize.ts')).parse(island.getAttribute('p')!)
   c.attach(island, props)

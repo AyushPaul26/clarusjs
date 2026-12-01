@@ -50,7 +50,8 @@ test.each(projects.map((p) => [relative(resolve(import.meta.dirname, '../../..')
 
 test('views.d.ts: a type import from ~/ (src/) is written from .clarusjs/, so it resolves without a paths entry', () => {
   const out = viewsDeclaration([{ file: 'src/components/table.tscl', source: "@import type { Row } from '~/explained.ts'\n@input rows: Row[]\n<p>{{ rows.length }}</p>\n" }])
-  expect(out).toContain('import("../src/explained.ts")')
+  expect(out).toContain('import * as __cl_i0 from "../src/explained.ts"')
+  expect(out).toContain('import Row = __cl_i0.Row')
   expect(out).not.toContain('~/')
 })
 
@@ -65,7 +66,8 @@ test('review (#670): views.d.ts carries a <script lang="ts">\'s own types and ty
 `
   const out = viewsDeclaration([{ file: 'src/components/user-card.tscl', source }])
   expect(out).toContain('interface User { name: string; rows: Row[] }')
-  expect(out).toContain('type Row = import("../src/explained.ts").Row')
+  expect(out).toContain('import * as __cl_i0 from "../src/explained.ts"')
+  expect(out).toContain('import Row = __cl_i0.Row')
   expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
 })
 
@@ -81,4 +83,38 @@ test('review (#670): a script type that names a value import with typeof still r
   const out = viewsDeclaration([{ file: 'src/components/nav-card.tscl', source }])
   expect(out).toContain('const sidebar: typeof import("../src/sidebar.ts").sidebar')
   expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
+})
+
+test('review (#670): views.d.ts keeps generic, namespace and default type imports, from @import type and from a script', async () => {
+  const { mkdtempSync, mkdirSync: mk, writeFileSync: wf } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const root = mkdtempSync(resolve(tmpdir(), 'cl-views-'))
+  mk(resolve(root, 'src'))
+  wf(resolve(root, 'src/types.ts'), 'export type Box<T> = { value: T }\nexport type User = { name: string }\ntype Def = { id: number }\nexport default Def\n')
+  const fromScript = `<script lang="ts">
+  import type { Box } from '../types.ts'
+  import type * as Model from '../types.ts'
+  import type Def from '../types.ts'
+  const props = props<{ item: Box<string>; user: Model.User; def: Def }>()
+</script>
+<p>{{ props.item.value }}</p>
+`
+  const fromDirective = "@import type { Box } from '../types.ts'\n@import type * as Model from '../types.ts'\n@input item: Box<number>\n@input user: Model.User\n<p>{{ item.value }}</p>\n"
+  const out = viewsDeclaration([{ file: 'src/components/a.tscl', source: fromScript }, { file: 'src/components/b.tscl', source: fromDirective }])
+  expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
+})
+
+test('review (#670): typeof on a namespace value import (import * as theme) resolves in views.d.ts', async () => {
+  const { mkdtempSync, mkdirSync: mk, writeFileSync: wf } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const root = mkdtempSync(resolve(tmpdir(), 'cl-views-ns-'))
+  mk(resolve(root, 'src'))
+  wf(resolve(root, 'src/keys.ts'), "export const themeKey = { name: 'theme' as const }\n")
+  const source = `<script lang="ts">
+  import * as theme from '../keys.ts'
+  const props = props<{ key: typeof theme.themeKey }>()
+</script>
+<p>{{ props.key.name }}</p>
+`
+  expect(strictErrors(root, viewsDeclaration([{ file: 'src/components/a.tscl', source }]), routesDeclaration([]))).toEqual([])
 })

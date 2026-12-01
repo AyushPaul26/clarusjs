@@ -73,7 +73,7 @@ test('context(): an island reads context through a public key; the value at rend
   const deps = { './keys.ts': keys }
   const server = compile(reader, { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
   const r = await importCode(server, 'cx-reader', deps)
-  const provided = await r.render({}, undefined, { cx: { theme: 'dark' } })
+  const provided = await r.render({}, undefined, { cx: { theme: 'dark', '__cl_public:theme': true } }) // as provide(publicKey, …) leaves it
   expect(provided).toContain('dark')
   expect(provided).toMatch(/p="[^"]*__cl_cx[^"]*theme[^"]*dark/) // sent with its props
   expect(await r.render({})).toContain('light') // nothing provided: the fallback
@@ -82,7 +82,7 @@ test('context(): an island reads context through a public key; the value at rend
   expect(client).toContain('__cl_cx[themeKey.name]')
   // a key that isn't public: rendering the island refuses to write the value into the page
   const secret = compile(reader.replace(/themeKey/g, 'secretKey'), { file: 'secret.tscl', target: 'server', clientUrl: '/s.js' }).code
-  await expect((async () => (await importCode(secret, 'cx-secret', deps)).render({}, undefined, { cx: { secret: 'x' } }))()).rejects.toThrow(/<secret> is an island and reads context "secret" through a key that isn't public/)
+  await expect((async () => (await importCode(secret, 'cx-secret', deps)).render({}, undefined, { cx: { secret: 'x' } }))()).rejects.toThrow(/<secret> is an island and reads context "secret", which isn't public/)
 })
 
 test('option 1: an island reading context by name, or context() without a key, is a build error that says how', () => {
@@ -99,4 +99,21 @@ test('provide(key, value) with a typed key; a context() without a fallback and n
   expect(code).toContain("typeof k === 'string' ? k : k.name")
   const strict = compile('<script lang="ts">\n  import { tabsKey } from \'./keys.ts\'\n  const tabs = context(tabsKey)\n  let n = state(0)\n</script>\n<p>{{ tabs.value }}</p>\n', { file: 'strict.tscl', target: 'server', clientUrl: '/s.js' }).code
   await expect((async () => (await importCode(strict, 'cx-strict', { './keys.ts': 'export const tabsKey = { name: "tabs", public: true }\n' })).render({}))()).rejects.toThrow(/<strict> reads context "tabs", which no component around it provides/)
+})
+
+test('review (#670): an island sends a context only if the provider opted in too, not just its own key; public means exactly true', async () => {
+  const keys = 'export const publicKey = { name: "session", public: true }\nexport const privateKey = { name: "session" }\nexport const sneakyKey = { name: "session", public: "false" }\n'
+  const deps = { './keys.ts': keys }
+  const reader = (key: string) => `<script lang="ts">\n  import { ${key} } from './keys.ts'\n  const session = context(${key}, () => 'none')\n  let n = state(0)\n</script>\n<p>{{ session }} {{ n }}</p>\n`
+  const provider = (key: string) => `@import reader from './reader.tscl'\n<script lang="ts">\n  import { ${key} } from './keys.ts'\n  provide(${key}, 'secret')\n  let m = state(0)\n</script>\n<reader />\n`
+  const readerCode = compile(reader('publicKey'), { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
+  const run = async (providerKey: string, name: string) => {
+    const page = compile(provider(providerKey), { file: 'page.tscl', target: 'server', clientUrl: '/p.js' }).code
+    return (await importCode(page, name, { ...deps, './reader.tscl': readerCode })).render({})
+  }
+  await expect(run('privateKey', 'cx-leak')).rejects.toThrow(/reads context "session", which isn't public/) // provider didn't opt in
+  expect(await run('publicKey', 'cx-ok')).toContain('secret') // both did
+  // a reader key whose public isn't exactly true
+  const sneaky = compile(reader('sneakyKey'), { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
+  await expect((async () => (await importCode(sneaky, 'cx-sneaky', deps)).render({}, undefined, { cx: { session: 'x', '__cl_public:session': true } }))()).rejects.toThrow(/isn't public/)
 })
