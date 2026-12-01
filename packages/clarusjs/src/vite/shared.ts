@@ -1,0 +1,69 @@
+// Paths, names and small helpers the plugin's modules share: where its runtime files are, the dev URL of a component,
+// entry and output names, scope ids.
+import { realpathSync } from 'node:fs'
+import { isAbsolute, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { Plugin } from 'vite'
+import { scopeId } from '../compiler/index.ts'
+import { resolveIcon } from '../icons.ts'
+
+/** <icon> names, found in the sets installed for the package `file` is in (clarusjs/icons). */
+export const iconsFor = (file: string) => (name: string) => resolveIcon(name, file)
+
+// From src/ (workspace, tests) our siblings are .ts files; from the published dist/ they are .js.
+export const ext = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
+export const here = (path: string) => fileURLToPath(new URL(path + ext, import.meta.url))
+export const ENTRY = 'virtual:clarusjs/server-entry'
+
+/**
+ * Dev URL of a component's client module: root-relative, or Vite's /@fs/ form for files outside the root. Always with
+ * forward slashes (`/@fs/C:/libs/c.tscl` on Windows). `path`: the platform's (a parameter for tests). @internal
+ */
+export function clientUrlFor(root: string, file: string, path: Pick<typeof import('node:path'), 'relative' | 'isAbsolute' | 'sep'> = { relative, isAbsolute, sep }): string {
+  const rel = path.relative(root, file)
+  const slashes = (p: string) => p.split(path.sep).join('/')
+  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+    const abs = slashes(file)
+    return `/@fs${abs.startsWith('/') ? '' : '/'}${abs}?import`
+  }
+  return `/${slashes(rel)}?import`
+}
+
+/** A path as the file system names it (symlinks and Windows short names resolved), or as given if it doesn't exist. */
+export const real = (path: string) => { try { return realpathSync.native(path) } catch { return path } }
+
+export const LOADER_ENTRY = 'cl-loader'
+export const ROUTER_ENTRY = 'cl-router'
+export const NAV_ENTRY = 'cl-nav'
+export const STYLES_ENTRY = 'cl-styles'
+// Every component's <style>, generated into one stylesheet (gitignored, like the rest of .clarusjs/).
+export const STYLES_FILE = '.clarusjs/styles.css'
+/** Scope ids come from the path relative to the app root, so server, client and stylesheet always agree. */
+export const scopeFor = (root: string, file: string) => scopeId(relative(root, file).split(sep).join('/'))
+
+// Client entry name of a client-mode page's browser render module.
+export const renderEntry = (name: string) => `render/${name}`
+export const CLIENT_OUT = 'dist/client'
+// Placeholder for a nested island's chunk URL in the client build, replaced once the bundle's file names are known.
+export const CHUNK_TOKEN = '__CLARUS_CHUNK__'
+export const SERVER_OUT = 'dist/server'
+// Outside the app (a workspace package): each leading ../ becomes _/, so chunk names stay inside dist/.
+/**
+ * A client entry's name, from its path: `src/components/counter.tscl` → `src/components/counter`. A file from an
+ * installed package is named from the package (`_pkg/acme-theme/src/counter`), not from pnpm's `node_modules/.pnpm/…`:
+ * a folder starting with a dot is hidden, and GitHub Pages' upload skips hidden folders, so a theme's stylesheet and
+ * islands went missing. Any other dot folder becomes `_…` too. Two files that end up with one name stop the build (add()).
+ */
+export const sourceName = (root: string, file: string) => {
+  let path = relative(root, file).split(sep).join('/')
+  const pkg = path.lastIndexOf('node_modules/')
+  if (pkg !== -1) path = '_pkg/' + path.slice(pkg + 'node_modules/'.length)
+  return path.replace(/^(\.\.\/)+/, (ups) => '_/'.repeat(ups.length / 3)).replace(/(^|\/)\./g, '$1_')
+}
+export const entryName = (root: string, file: string) => sourceName(root, file).replace(/\.[^./]+$/, '')
+
+/** Vite's plugins option, flattened: nested arrays followed, falsy entries and promises (not resolved yet) left out. */
+export function pluginsOf(list: unknown): Plugin[] {
+  if (Array.isArray(list)) return list.flatMap(pluginsOf)
+  return list && typeof list === 'object' && !(list instanceof Promise) ? [list as Plugin] : []
+}

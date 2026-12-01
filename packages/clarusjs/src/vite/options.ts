@@ -1,0 +1,119 @@
+// The plugin's options and the types it exports.
+import type { LintConfig, LintRuleDef } from '../compiler/lint.ts'
+import type { LibraryOption } from './libraries.ts'
+import type { EnvOption } from './env.ts'
+import type { HeadTag, SiteOptions } from '../server/head.ts'
+import type { ModeTable } from '../server/modes.ts'
+import type { HeaderRules } from './headers.ts'
+
+/**
+ * The Vite plugin's options: when routes render, the deploy adapter, fragment navigation, link checks, head tags, the
+ * site's address, sitemap and robots, redirects, and page sources.
+ * @see https://clarusjs.com/reference/vite-plugin#clarusjs
+ */
+export type ClarusOptions = {
+  /** When each route renders: { '/account/*': 'server' }. Routes default to 'static' (prerendered at build). */
+  routes?: ModeTable
+  /**
+   * Layouts by route (#456), outermost first, around the folder layouts (`+layout.tscl`): `{ layout: '/src/layouts/site.tscl',
+   * include: ['/*'], exclude: ['/embed/*'] }` (patterns as in `routes`; include defaults to every route). A page with
+   * `@layout none` gets none.
+   */
+  layouts?: { layout: string; include?: string[]; exclude?: string[] }[]
+  /**
+   * Automatic component imports (#458): a kebab-case file under these folders is used by its name, without @import
+   * (`src/components/forms/text-field.tscl` → `<forms-text-field>`, or `<text-field>` when no other has that name).
+   * Defaults: `{ dirs: ['src/components', 'src/layouts'], auto: true }`. `libraries`: installed component libraries whose
+   * components are used the same way (`libraries: ['@clarusjs/ui-primitives']` → `<ui-dialog>`), each described by its
+   * package.json; your own components win over theirs.
+   */
+  components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }
+  /**
+   * Where server routes deploy. 'netlify': a Netlify Function (Frameworks API) next to the static files. 'vercel': the
+   * Build Output API in .vercel/output (static files, one Node function, routes), with the server bundled.
+   * 'cloudflare': a worker in dist/client/_worker.js/ and _routes.json (Pages, or a Worker with static assets).
+   * @see https://clarusjs.com/guide/deploy
+   */
+  adapter?: 'netlify' | 'vercel' | 'cloudflare'
+  /** Fragment navigation: each static and server page also answers at <path>/index.frag.html. */
+  fragments?: boolean
+  /** Page sources for other file types, such as Markdown from @clarusjs/content: `sources: [markdown()]`. */
+  sources?: Source[]
+  /**
+   * Build-time link checking, after every page is built. `pages`: links to pages or files that don't exist (default
+   * 'error'). `anchors`: links to a #id the target page doesn't have (default 'warn'). `strict`: warnings fail too.
+   */
+  links?: { pages?: LinkLevel; anchors?: LinkLevel; outside?: LinkLevel; strict?: boolean }
+  /**
+   * Template lint levels for `clarusjs check`: `{ 'img-alt': 'off', 'accessible-name': 'error' }`. Rules warn by default.
+   * @see https://clarusjs.com/guide/lint
+   */
+  lint?: LintConfig
+  /**
+   * The project's own lint rules, run by `clarusjs check` beside the built-in ones.
+   * @see https://clarusjs.com/guide/lint#writing-a-rule
+   */
+  lintRules?: LintRuleDef[]
+  /**
+   * Paths that moved: `{ '/old': '/new' }` (a site path or a full URL). The build writes a page at each old path that
+   * sends visitors on, and `_redirects` lines (a real 301 on Netlify and Cloudflare Pages); dev answers 301.
+   * @see https://clarusjs.com/guide/routing
+   */
+  redirects?: Record<string, string>
+  /**
+   * Response headers by path pattern (`*` anything, `:name` one segment): `{ '/*': { 'X-Frame-Options': 'DENY' } }`.
+   * The build writes them to `_headers` (read as is by Netlify and Cloudflare Pages; applied by `clarusjs serve` and
+   * vite preview), after `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
+   * immutable caching for hashed assets. A name set by several matching patterns gets their values joined. `false`: no
+   * `_headers` written.
+   * @see https://clarusjs.com/guide/deploy#headers
+   */
+  headers?: HeaderRules | false
+  /**
+   * The environment variables the site needs: `{ server: ['DATABASE_URL'], browser: ['VITE_API_URL'] }`. `vite build`
+   * fails naming any that is missing (dev warns), and `.clarusjs/env.d.ts` types them as strings. Browser ones start
+   * with Vite's prefix (VITE_). Server code reads every .env variable from process.env, whether named here or not.
+   * @see https://clarusjs.com/guide/environment-variables
+   */
+  env?: EnvOption
+  /**
+   * Every page's <head>: `titleTemplate` ('%s · Site') wraps the document title, `tags` are added unless the page has
+   * its own with the same key. Anything else: export `transformHead(head, page)` from src/head.ts.
+   */
+  head?: { titleTemplate?: string; tags?: HeadTag[]; jsonLd?: object | object[] }
+  /**
+   * The site's public address. Every page gets a canonical URL and social cards (Open Graph, Twitter) from its title,
+   * description and an image (the page's og:image, or `image`); absolute links to the site are link-checked.
+   */
+  site?: SiteOptions
+  /**
+   * With site.url, vite build writes sitemap.xml (static pages, dated from git). false: no sitemap. `exclude`: paths
+   * left out ('/legal', '/tags/*' one segment, '/drafts/**' any depth). A page opts out itself with
+   * <cl-head><meta name="sitemap" content="false"></cl-head> (removed from the built page) or noindex, and sets its
+   * own date with <meta name="sitemap:lastmod" content="2026-11-01">. Each page's images (not alt="", not data:) are
+   * listed with Google's image extension; `images: false` leaves them out. `include`: paths the build can't list (server
+   * and client routes), or a function returning them (async, to read them from a database at build time).
+   */
+  sitemap?: boolean | { exclude?: string[]; images?: boolean; include?: string[] | (() => string[] | Promise<string[]>) }
+  /** With site.url, vite build writes robots.txt (allow all, and the sitemap), unless public/robots.txt exists. */
+  robots?: boolean
+  /** Collapse whitespace in template text at build (default true). */
+  collapseWhitespace?: boolean
+  /** At build, write .br and .gz next to dist/client's text files, for servers that serve them as is. Default false. */
+  compress?: boolean
+}
+/**
+ * How a build reports a broken link: fail (`'error'`), print a warning, or skip the check.
+ * @see https://clarusjs.com/reference/vite-plugin#links
+ */
+export type LinkLevel = 'error' | 'warn' | 'off'
+
+/**
+ * A page source: files with another extension (such as Markdown) turned into .tscl text, then compiled like any
+ * page. `route` is the page's route when the file is under src/pages.
+ * @see https://clarusjs.com/reference/vite-plugin#page-sources
+ */
+export type Source = { extension: string; toTscl(code: string, file: string, context: SourceContext): string }
+/** @see https://clarusjs.com/reference/vite-plugin#page-sources
+ * `root`: the app root. `addDependency(file)`: another file the output depends on (rebuilt when it changes in dev). */
+export type SourceContext = { route: string; root: string; addDependency(file: string): void }

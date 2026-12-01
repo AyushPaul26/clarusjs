@@ -1,0 +1,105 @@
+// The server entry (virtual:clarusjs/server-entry): the fetch handler with every page, loader, endpoint and guard, and
+// the URLs each page links: its stylesheets, the island loader, the router or fragment navigator, client pages.
+import { relative, sep } from 'node:path'
+import { normalizePath } from 'vite'
+import { routeFromFile } from '../server/handler.ts'
+import type { ModeTable } from '../server/modes.ts'
+import type { Alias } from './aliases.ts'
+import { clientPages, componentLoaderOf, pageGraph, type Files } from './graph.ts'
+import type { ClarusOptions } from './options.ts'
+import { clientUrlFor, here, LOADER_ENTRY, NAV_ENTRY, real, ROUTER_ENTRY, STYLES_ENTRY } from './shared.ts'
+import { componentCss, STYLE_SUFFIX, styleOrder } from './styles.ts'
+
+/** What the server entry is generated from. `urls`: the client build's URLs by entry name or source key; none in dev. */
+export type EntryContext = {
+  root: string
+  files: Files
+  aliases: Alias[]
+  modes: ModeTable
+  extensions: string[]
+  options: Pick<ClarusOptions, 'fragments' | 'site' | 'head'>
+  base: string
+  command: 'build' | 'serve'
+  urls: Map<string, string> | undefined
+}
+
+/** The server entry's code. */
+export function serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls }: EntryContext): string {
+  const glob = (dir: string) => JSON.stringify(extensions.map((e) => `${dir}/**/*${e}`))
+  const loaderUrl = urls?.get(LOADER_ENTRY) ?? '/cl-loader.js'
+  const routerUrl = urls?.get(ROUTER_ENTRY) ?? '/cl-router.js'
+  const navUrl = urls?.get(NAV_ENTRY) ?? '/cl-nav.js'
+  // Each page's imported stylesheets: built URLs (by source key), or the source served by Vite in dev.
+  const css: Record<string, string[]> = {}
+  const graph = pageGraph(root, files, aliases)
+  // Each page's component loaders (#97): those of the components it uses, by Vite path.
+  const componentLoaders: Record<string, string[]> = {}
+  for (const [route, { components }] of graph) {
+    const loaders = components.map((c) => componentLoaderOf(root, c)).filter((f): f is string => !!f && !relative(root, f).startsWith('..'))
+    if (loaders.length) componentLoaders[route] = loaders.map((f) => `/${relative(root, f).split(sep).join('/')}`).sort()
+  }
+  // Dev (#728): each component the page uses that has a <style>, as its own stylesheet, in the order the build's one
+  // stylesheet has them (so rules of equal specificity come out the same), after the page's imported sheets.
+  // The components the pages use (not every reachable one: walking them all costs most of a rebuild), each with a
+  // <style>, in the build's order (styleOrder): as src/ lists them, then the rest (packages) by path.
+  const pageOf = new Map(files.pages(root).map((p) => [routeFromFile(`/${relative(root, p).split(sep).join('/')}`), p]))
+  const key = (f: string) => normalizePath(real(f))
+  const used = new Map<string, string>()
+  if (!urls) for (const [route, { components }] of graph) for (const f of [...components, pageOf.get(route) ?? '']) if (f && !used.has(key(f))) used.set(key(f), f)
+  const order = styleOrder(root, files)
+  const styled = [...used.keys()]
+    .filter((k) => { try { return componentCss(root, files, used.get(k)!) !== '' } catch { return false } })
+    .sort((a, b) => order(used.get(a)!, used.get(b)!))
+  for (const [route, { css: sheets, components }] of graph) {
+    const own = new Set([...components, pageOf.get(route) ?? ''].map(key))
+    const mine = styled.filter((k) => own.has(k)).map((k) => clientUrlFor(root, used.get(k)!).replace(/\?.*$/, '') + STYLE_SUFFIX)
+    if (!sheets.length && !mine.length) continue
+    css[route] = [...sheets.map((sheet) => {
+      const key = relative(root, sheet).split(sep).join('/')
+      const url = urls ? urls.get(key) ?? urls.get(real(sheet)) : clientUrlFor(root, sheet).replace(/\?.*$/, '')
+      if (!url) throw new Error(`clarusjs: no built stylesheet for ${key}`)
+      return url
+    }), ...mine]
+  }
+  // Built: the hashed stylesheet, if any component has styles. Dev: each page links its components' own (above).
+  const stylesUrl = urls ? urls.get(STYLES_ENTRY) : undefined
+  // Built: hashed chunk URLs. Dev: the source, served as JS by Vite.
+  const client: Record<string, string> = {}
+  for (const [route, file] of clientPages(root, modes, files)) {
+    const key = `${relative(root, file).split(sep).join('/')}?render`
+    const url = urls ? urls.get(key) ?? urls.get(`${real(file)}?render`) : `${clientUrlFor(root, file).replace(/\?.*$/, '')}?render&import`
+    if (!url) throw new Error(`clarusjs: no client chunk for ${key}`)
+    client[route] = url
+  }
+  return `import { createHandler } from ${JSON.stringify(here('../server/handler'))}\n` +
+    `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
+    // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
+    `registerViews(import.meta.glob(${JSON.stringify(['/src/**/*.tscl', ...extensions.slice(1).map((e) => `/src/pages/**/*${e}`)])}))\n` +
+    `export { render }\n` +
+    `export default createHandler(import.meta.glob(${glob('/src/pages')}), {\n` +
+    `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
+    `  data: import.meta.glob('/src/pages/**/*.load.ts'),\n` +
+    // Component loaders (#97): a .load.ts next to a component outside src/pages, run for the pages that use it.
+    `  componentLoaders: ${JSON.stringify(componentLoaders)},\n` +
+    // A folder layout's +layout.load.ts too (#472): a glob of its own, since the ! above would drop it.
+    `  componentData: { ...import.meta.glob(['/src/**/*.load.ts', '!/src/pages/**']), ...import.meta.glob('/src/pages/**/+layout.load.ts') },\n` +
+    // Endpoints: the other .ts files under src/pages, exporting GET, POST, … (see the server reference).
+    `  guards: import.meta.glob('/src/pages/**/+guard.ts'),\n` +
+    `  endpoints: import.meta.glob(['/src/pages/**/*.ts', '!/src/pages/**/*.load.ts', '!/src/pages/**/*.d.ts', '!/src/pages/**/+*']),\n` +
+    `  modes: ${JSON.stringify(modes)},\n` +
+    `  routerUrl: ${JSON.stringify(routerUrl)},\n` +
+    `  client: ${JSON.stringify(client)},\n` +
+    `  base: ${JSON.stringify(base)},\n` +
+    `  fragments: ${options.fragments === true},\n` +
+    // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
+    `  dev: ${command === 'serve'},\n` +
+    `  navUrl: ${JSON.stringify(navUrl)},\n` +
+    `  stylesUrl: ${JSON.stringify(stylesUrl)},\n` +
+    `  css: ${JSON.stringify(css)},\n` +
+    // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
+    `  site: ${JSON.stringify(options.site)},\n` +
+    `  head: { ...${JSON.stringify(options.head ?? {})}, transform: Object.values(import.meta.glob('/src/head.ts', { eager: true }))[0]?.transformHead },\n` +
+    // src/server.ts is optional too: its handle() runs once per request, before any page loads (cookies, locals).
+    `  hooks: Object.values(import.meta.glob('/src/server.ts', { eager: true }))[0],\n` +
+    `})\n`
+}

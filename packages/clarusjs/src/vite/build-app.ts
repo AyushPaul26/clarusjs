@@ -1,0 +1,199 @@
+// vite build: the client build, then the server build, then every page prerendered from it; then what the built site
+// needs beside its pages: the route manifest, 404.html and 500.html, _headers and redirects, the link check, sitemap.xml
+// and robots.txt, precompressed copies, and the deploy adapter's output.
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, relative, resolve, sep } from 'node:path'
+import type { ViteBuilder } from 'vite'
+import { rootLinks, routeFromFile } from '../server/handler.ts'
+import { basePath } from '../server/head.ts'
+import { prerender, routeToFile } from './build.ts'
+import { writeManifest } from './manifest.ts'
+import { writeNetlifyFunction } from './netlify.ts'
+import { writeVercelOutput } from './vercel.ts'
+import { writeCloudflareWorker } from './cloudflare.ts'
+import { checkLinks } from './links.ts'
+import { checkRedirects, writeRedirects } from './redirects.ts'
+import { checkHeaders, writeHeaders } from './headers.ts'
+import { baseClashes, publicFiles } from './base-clash.ts'
+import { gitDates, sitemapFiles } from './sitemap.ts'
+import { routeParts, type Files } from './graph.ts'
+import type { ClarusOptions } from './options.ts'
+import { lastmodTime, metaAttr, precompress, watchApp } from './output.ts'
+import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
+
+/** The plugin's buildApp: the whole build, in order (the server build needs the client's hashed URLs, prerendering the server build). */
+export async function buildApp(builder: ViteBuilder, options: ClarusOptions, files: Files): Promise<void> {
+  const { client, ssr } = builder.environments
+  if (!client || !ssr) return
+  // vite build --watch: Vite's own per-environment watchers would rebuild client and server separately, in any
+  // order (the server build needs the client's new hashes) and never prerender. The whole sequence reruns instead.
+  const watching = !!client.config.build.watch
+  if (watching) client.config.build.watch = ssr.config.build.watch = null
+  const once = async () => {
+    // Before anything is built: an old path must not be a page.
+    if (options.headers) checkHeaders(options.headers)
+    checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`)))
+    await builder.build(client)
+    await builder.build(ssr)
+    const entry = resolve(builder.config.root, SERVER_OUT, 'index.mjs')
+    const out = resolve(builder.config.root, CLIENT_OUT)
+    const dist = dirname(out)
+    const manifestFile = resolve(dist, 'clarusjs-manifest.json')
+    rmSync(manifestFile, { force: true }) // a page reading the manifest must never see the previous build's
+    const { routes, readers, loaded, server } = await prerender(entry, out, manifestFile)
+    const parts = routeParts(builder.config.root, files)
+    writeManifest(dist, routes, builder.config.base, loaded, server, parts)
+    // Pages that read the manifest saw none on the first pass: render them again now that it exists.
+    if (readers.length) {
+      await prerender(entry, out, manifestFile, readers)
+      writeManifest(dist, routes, builder.config.base, loaded, server, parts)
+    }
+    // Links between pages and to anchors, checked against what was written.
+    const pageRoutes = routes.filter((r) => !/\/(__data\.json|index\.frag\.html)$/.test(r))
+    const clientRoutes = pageRoutes.filter((r) => routes.includes(r === '/' ? '/__data.json' : `${r}/__data.json`))
+    // A page's own sitemap markers (opt-out, lastmod): read, then removed from every built page (error pages and
+    // client routes too, before 404.html and 500.html are copied), whether a sitemap is written or not.
+    const markers = new Map<string, { out: boolean; lastmod?: number }>()
+    for (const page of pageRoutes) {
+      const file = resolve(out, routeToFile(page))
+      let html = readFileSync(file, 'utf8')
+      const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
+      const optOut = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap' && metaAttr(tag, 'content') === 'false')
+      const dated = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap:lastmod')
+      let lastmod: number | undefined
+      if (dated) {
+        const value = metaAttr(dated, 'content') ?? ''
+        const time = lastmodTime(value)
+        if (Number.isNaN(time)) throw new Error(`clarusjs: ${page}: sitemap:lastmod '${value}' isn't a date (YYYY-MM-DD)`)
+        lastmod = time / 1000
+      }
+      for (const marker of [optOut, dated]) if (marker) html = html.replace(marker, '')
+      if (optOut || dated) writeFileSync(file, html)
+      markers.set(page, { out: !!optOut, ...(lastmod === undefined ? {} : { lastmod }) })
+    }
+    // 404.html, which static hosts serve for unknown paths at any depth: the 404 page with its relative links
+    // resolved from the site root (also at /404 itself, so the link check sees what visitors get).
+    if (pageRoutes.includes('/404') && !clientRoutes.includes('/404')) {
+      const html = rootLinks(readFileSync(resolve(out, routeToFile('/404')), 'utf8'), basePath(builder.config.base))
+      writeFileSync(resolve(out, routeToFile('/404')), html)
+      writeFileSync(resolve(out, '404.html'), html)
+    }
+    // 500.html, for hosts that serve it when something fails: the 500 page, with links from the site root.
+    if (pageRoutes.includes('/500') && !clientRoutes.includes('/500')) {
+      const html = rootLinks(readFileSync(resolve(out, routeToFile('/500')), 'utf8'), basePath(builder.config.base))
+      writeFileSync(resolve(out, routeToFile('/500')), html)
+      writeFileSync(resolve(out, '500.html'), html)
+    }
+    // Redirect pages exist (links to old paths stay valid); their anchors are the target's, so they go unchecked.
+    if (options.headers !== false) writeHeaders(out, options.headers ?? {}, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
+    // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
+    // route): their links look like the base's own. Before the redirects' old paths join the routes below.
+    for (const clash of baseClashes(builder.config.base, [...pageRoutes, ...server.map((x) => x.route)], publicFiles(builder.config.publicDir), Object.keys(options.redirects ?? {}))) {
+      builder.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
+    }
+    if (options.redirects) {
+      writeRedirects(out, options.redirects, basePath(builder.config.base).replace(/\/$/, ''), routes)
+      const moved = Object.keys(options.redirects).map((from) => (from.length > 1 ? from.replace(/\/+$/, '') : from))
+      pageRoutes.push(...moved)
+      clientRoutes.push(...moved)
+    }
+    const issues = checkLinks({
+      outDir: out,
+      routes: pageRoutes,
+      serverRoutes: server.map((x) => x.route),
+      clientRoutes,
+      base: builder.config.base,
+      site: options.site?.url,
+    })
+    // a same-origin link outside the base: a warning (GitHub Pages' sibling sites share the origin)
+    const levels = { pages: options.links?.pages ?? 'error', anchors: options.links?.anchors ?? 'warn', outside: options.links?.outside ?? 'warn' }
+    // Each problem names the page's source file, and the line where the link is written literally.
+    const sourceOf = new Map(files.pages(builder.config.root).map((f) => [routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`), f]))
+    // Literal segments escaped; only whole [param] segments match any one segment (as the handler's routes do).
+    const pattern = (route: string) => new RegExp(`^${route.split('/').map((seg) => (/^\[[^\]]+\]$/.test(seg) ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`)
+    const fileOf = (page: string) => sourceOf.get(page) ?? [...sourceOf].find(([route]) => pattern(route).test(page))?.[1]
+    const locate = (page: string, href: string) => {
+      const file = fileOf(page)
+      if (!file) return page
+      const rel = relative(builder.config.root, file).split(sep).join('/')
+      // the source has the link without the base the build gave it
+      const written = href.startsWith(builder.config.base) ? href.slice(builder.config.base.length - 1) : href
+      // The link as a whole value: quoted ("/x", '/x') or a Markdown link's target ((/x)); else, for a longer path, a
+      // substring (the base root's written form, '/', is in almost every line).
+      // Every line for the complete value first: '/docs/' is also inside '/docs/logo.svg' on an earlier line.
+      const whole = (l: string, x: string) => ['"', "'"].some((q) => l.includes(q + x + q)) || l.includes(`](${x})`) || l.includes(`](${x} `)
+      const lines = readFileSync(file, 'utf8').split('\n')
+      let line = lines.findIndex((l) => whole(l, href) || whole(l, written))
+      if (line === -1) line = lines.findIndex((l) => (href.length > 1 && l.includes(href)) || (written.length > 1 && l.includes(written)))
+      return line === -1 ? `${rel} (${page})` : `${rel}:${line + 1}`
+    }
+    const errors: string[] = []
+    for (const issue of issues) {
+      const level = levels[issue.kind]
+      if (level === 'off') continue
+      const text = `${locate(issue.page, issue.href)}: ${issue.message}`
+      if (level === 'error' || options.links?.strict) errors.push(text)
+      else builder.config.logger.warn(`clarusjs: ${text}`)
+    }
+    if (errors.length) throw new Error(`clarusjs: broken links:\n  ${errors.join('\n  ')}`)
+    // sitemap.xml: static pages (not client shells, not noindex), dated by their source file's last commit.
+    if (options.site && options.sitemap !== false) {
+      const dates = gitDates(builder.config.root, 'src/pages')
+      const epoch = process.env.SOURCE_DATE_EPOCH ? Number(process.env.SOURCE_DATE_EPOCH) : undefined
+      const exclude = (typeof options.sitemap === 'object' ? options.sitemap.exclude ?? [] : [])
+        .map((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*\*|\*/g, (s) => (s === '**' ? '.*' : '[^/]+'))}$`))
+      // Pages that opted out (markers, read above) or are noindex aren't listed.
+      const images = typeof options.sitemap !== 'object' || options.sitemap.images !== false
+      const sitemapMeta = (page: string): { out: boolean; lastmod?: number; images: string[]; alternates: { hreflang: string; href: string }[] } => {
+        const file = resolve(out, routeToFile(page))
+        const html = readFileSync(file, 'utf8')
+        const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
+        const attr = metaAttr
+        const { out: optOut, lastmod } = markers.get(page) ?? { out: false }
+        // The page's images, as written (sitemapXml resolves them): not decorative ones (alt=""), not data: URLs.
+        const decode = (v: string) => v.replace(/&(amp|quot|#39|lt|gt);/g, (_, e: string) => ({ amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>' })[e]!)
+        const pics = images ? [...new Set([...html.matchAll(/<img\b[^>]*>/gi)].map(([tag]) => tag)
+          .filter((tag) => attr(tag, 'alt') !== '')
+          .map((tag) => decode(attr(tag, 'src') ?? ''))
+          .filter((src) => src && !/^data:/i.test(src)))].slice(0, 1000) : [] // ponytail: the extension's 1,000 per page
+        // Its translations: <link rel="alternate" hreflang="…" href="…"> in its head (kept there; they belong in both).
+        const alternates = [...html.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => tag)
+          .filter((tag) => /(^|\s)alternate(\s|$)/i.test(attr(tag, 'rel') ?? '') && attr(tag, 'hreflang') && attr(tag, 'href'))
+          .map((tag) => ({ hreflang: attr(tag, 'hreflang')!, href: decode(attr(tag, 'href')!) }))
+        return { out: optOut || tags.some((tag) => attr(tag, 'name')?.toLowerCase() === 'robots' && /\bnoindex\b/i.test(attr(tag, 'content') ?? '')), ...(lastmod === undefined ? {} : { lastmod }), images: pics, alternates }
+      }
+      const pages = pageRoutes.filter((page) => page !== '/404' && page !== '/500' && !clientRoutes.includes(page))
+        .map((path) => ({ path, meta: sitemapMeta(path) }))
+      // Pages kept out (exclude, their own opt-out, noindex): include doesn't bring them back.
+      const keptOut = new Set(pages.filter(({ path, meta }) => meta.out || exclude.some((re) => re.test(path))).map((p) => p.path))
+      const listedPages = pages.filter(({ path }) => !keptOut.has(path))
+      const entries = listedPages.map(({ path, meta }) => ({ path, lastmod: meta.lastmod ?? dates.get(fileOf(path) ?? '') ?? epoch, images: meta.images, alternates: meta.alternates }))
+      // URLs the build can't list (server routes, client routes): from the config, an array or a function.
+      const include = typeof options.sitemap === 'object' ? options.sitemap.include : undefined
+      const extra = typeof include === 'function' ? await include() : include ?? []
+      const listed = new Set(entries.map((p) => p.path))
+      for (const path of extra) {
+        if (typeof path !== 'string' || !path.startsWith('/')) throw new Error(`clarusjs: sitemap.include: '${String(path)}' isn't a path (start it with /)`)
+        if (listed.has(path) || keptOut.has(path) || exclude.some((re) => re.test(path))) continue
+        entries.push({ path, lastmod: undefined, images: [], alternates: [] })
+        listed.add(path)
+      }
+      for (const { file, xml } of sitemapFiles(options.site.url, builder.config.base, entries)) writeFileSync(resolve(out, file), xml)
+    }
+    // robots.txt: allow everything, and point at the sitemap. A robots.txt in public/ (already copied) wins.
+    if (options.site && options.robots !== false && !existsSync(resolve(out, 'robots.txt'))) {
+      const sitemap = options.sitemap !== false ? `\nSitemap: ${new URL('sitemap.xml', new URL(builder.config.base, options.site.url.replace(/\/?$/, '/'))).href}\n` : ''
+      writeFileSync(resolve(out, 'robots.txt'), `User-agent: *\nAllow: /\n${sitemap}`)
+    }
+    if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
+    // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
+    rmSync(resolve(out, '.vite'), { recursive: true, force: true })
+    if (options.compress) precompress(out)
+    // Adapters last: they copy dist/client as it ships (no .vite manifest). The base's path: an absolute base
+    // (https://cdn.example/docs/) is served at /docs/.
+    if (options.adapter === 'vercel') writeVercelOutput(builder.config.root, out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
+    if (options.adapter === 'cloudflare') writeCloudflareWorker(out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
+  }
+  await once()
+  if (watching) watchApp(builder, once)
+}

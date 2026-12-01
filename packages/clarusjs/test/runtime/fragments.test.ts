@@ -62,6 +62,16 @@ test('#40: stylesheets the new page needs are added once to <head> before the sw
   expect(document.querySelector('main link')).toBeNull()
 })
 
+test('dev: a stylesheet Vite has hot-updated (href?t=…) counts as loaded: no stale copy is added after it', async () => {
+  // A second link to the same sheet, later in <head>, would win the cascade with the old CSS on every later update
+  // Vite writes the relinked sheet's href as an absolute URL; the page's own links are relative
+  document.head.innerHTML = `<link rel="stylesheet" href="${new URL('/.clarusjs/styles.css?t=1796152012885', location.href).href}"><link rel="stylesheet" href="/src/app.css?direct&t=17">`
+  document.body.innerHTML = '<main data-cl-swap>old</main>'
+  await swap(new URL('http://x/n'), async () => new Response('<title>N</title><link rel="stylesheet" href="/.clarusjs/styles.css"><link rel="stylesheet" href="/src/app.css?direct"><main data-cl-swap>new</main>'))
+  expect(document.head.querySelectorAll('link')).toHaveLength(2)
+  expect(document.querySelector('main')!.textContent).toBe('new')
+})
+
 test('#192: a redirected fragment request is an error: the page then loads normally, so the redirect lands on its URL', async () => {
   document.body.innerHTML = '<p>old</p>'
   const redirected = { ok: true, status: 200, redirected: true, text: async () => '<html><body><p>moved</p></body></html>' } as unknown as Response
