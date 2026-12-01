@@ -1,6 +1,11 @@
 {{-- Spinner, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as spinner.tscl.
      Copy it into src/components/ui/ as spinner.tscl. --}}
-@input label: string = 'Loading'
+<script lang="ts">
+  const props = props<{
+    /** What screen readers announce; it is not shown. */
+    label?: string
+  }>(() => ({ label: 'Loading' }))
+</script>
 
 <span
   role="status"
@@ -12,5 +17,5 @@
     [&>[data-part=spinner-label]]:absolute [&>[data-part=spinner-label]]:w-px [&>[data-part=spinner-label]]:h-px [&>[data-part=spinner-label]]:overflow-hidden [&>[data-part=spinner-label]]:[clip-path:inset(50%)] [&>[data-part=spinner-label]]:whitespace-nowrap
   "
 >
-  <span aria-hidden="true" data-part="spinner-mark"></span><span data-part="spinner-label">{{ label }}</span>
+  <span aria-hidden="true" data-part="spinner-mark"></span><span data-part="spinner-label">{{ props.label }}</span>
 </span>

@@ -2,50 +2,91 @@
 title: "Context"
 group: "Templates"
 order: 8
-description: "A component provides values with provide(); components inside it read them with @context, without props on every one."
+description: "A component provides values with provide(); components inside it read them with context(), without props on every one."
 ---
 
 # Context
 
 <p class="lead">A component can hand values to every component rendered inside it, at any depth, without the page passing props to each one. Tabs, menus and radio groups use it so their parts know the selection.</p>
 
-```tscl
-{{-- components/tabs.tscl --}}
+```ts [src/context.ts]
+import { contextKey } from 'clarusjs/runtime'
+export const tabsKey = contextKey<{ value: string }>('tabs')
+```
+
+::: code-group
+```tscl [TypeScript]
+{{-- components/tab-group.tscl --}}
+<script lang="ts">
+  import { tabsKey } from '../context.ts'
+  const { value } = props<{ value: string }>()
+  provide(tabsKey, { value })
+</script>
+<div class="tabs"><slot /></div>
+
+{{-- components/tab-panel.tscl --}}
+<script lang="ts">
+  import { tabsKey } from '../context.ts'
+  const { value } = props<{ value: string }>()
+  const tabs = context(tabsKey)
+</script>
+<section [hidden]="value !== tabs.value"><slot /></section>
+
+{{-- a page --}}
+<tab-group value="npm">
+  <tab-panel value="npm">npm i clarusjs</tab-panel>
+  <tab-panel value="pnpm">pnpm add clarusjs</tab-panel>
+</tab-group>
+```
+```tscl [Without a script]
+{{-- components/tab-group.tscl: a string key --}}
 @input value: string
 <script>
   provide('tabs', { value })
 </script>
 <div class="tabs"><slot /></div>
 
-{{-- components/tab-panel.tscl --}}
+{{-- components/tab-panel.tscl: @context reads it by name --}}
 @context tabs: { value: string }
 @input value: string
 <section [hidden]="value !== tabs.value"><slot /></section>
 
 {{-- a page --}}
-<tabs value="npm">
+<tab-group value="npm">
   <tab-panel value="npm">npm i clarusjs</tab-panel>
   <tab-panel value="pnpm">pnpm add clarusjs</tab-panel>
-</tabs>
+</tab-group>
 ```
+:::
 
-The server renders the panels with `hidden` already right: context is there while the page renders, not only once JavaScript runs.
+The server renders the panels with `hidden` already right: context is there while the page renders, not only once JavaScript runs. The panel's script only declares (an import, its props, its context), so it ships no JavaScript.
+
+The key, from [`contextKey()`](/reference/runtime#contextkey), gives the provider and the readers one name and one type: providing a value of another type is a type error, and `context(tabsKey)` is typed `{ value: string }`.
 
 ## Providing
 
-- **`provide('key', value)`** in a component's `<script>`. The key is a string; a later `provide` with the same key replaces the earlier one.
+- **`provide(key, value)`** in a component's `<script>`. A later `provide` with the same key replaces the earlier one.
 - **Nearest wins.** Inside a nested provider with the same key, its value is used; after it, the outer one is back.
 - **The value is read when a child renders.** In an island, children it renders again in the browser see the current value, as with props.
 
 ## Reading
 
+- **`context(key)`** in a component's script reads the value the nearest provider of `key` gave.
+- **`context(key, () => fallback)`** uses the fallback outside any provider. Without one, rendering outside a provider is an error that names the component and the key.
+- **Content passed through other components** still sees the context where it lands: a wrapper that places your content inside `<tab-group>` hands it the group's context.
+
+### Without a script
+
+A component without a script reads a context by its key's name with `@context`, and a provider can use a plain string as the key (the second tab at the top of this page):
+
 - **`@context name: Type`** declares `name` for the template, typed for `clarusjs check`.
-- **`@context name: Type = fallback`** uses the fallback outside any provider. Without one, rendering outside a provider is an error that names the component and the key.
-- **Content passed through other components** still sees the context where it lands: a wrapper that places your content inside `<tabs>` hands it the tabs' context.
+- **`@context name: Type = fallback`** uses the fallback outside any provider.
+
+A string key lets the provider and the reader disagree about the value's type; a typed key doesn't.
 
 ## In islands {since=0.20.0}
 
-An island's context is written into the page's HTML, like its props, so islands read context only through a [typed key](#typed-keys) made public for that: the key says the value may be in the page. Reading a context by name (`@context`) in an island is a build error that says how to fix it; a component without a script reads any context, since nothing of it reaches the browser.
+An island's context is written into the page's HTML, like its props, so islands read context only through a [typed key](#public-keys) made public for that: the key says the value may be in the page. Reading a context by name (`@context`) in an island is a build error that says how to fix it; a component without a script reads any context, since nothing of it reaches the browser.
 
 - An island can provide (Tabs does), and read through a public key: it gets the value it was rendered with, sent with its props. That's a snapshot: if a providing island changes the value later in the browser, a reading island keeps the one it started with. So the value must be one the page can carry (no functions).
 - A component without a script that an island re-renders in the browser (inside its `@if` or `@for`) sees what the island provides and the context the island itself reads.
@@ -54,14 +95,14 @@ An island's context is written into the page's HTML, like its props, so islands 
 Make a key public only for values anyone may see in the page source: a theme, a locale, which tab is open. Not a session, a whole user record, or secrets from a `<script server>`: provide those through a key that isn't public, and read them in components without a script.
 :::
 
-## Typed keys {since=0.20.0}
+## Public keys {since=0.20.0}
 
-A string key lets the provider and the reader disagree about the value's type. A typed key, from [`contextKey()`](/reference/runtime#contextkey), gives both one name and one type. Export it from a `.ts` module:
+A key is private unless it says otherwise. Make it public, for islands to read, when the value may be in the page:
 
 ```ts [src/context.ts]
 import { contextKey } from 'clarusjs/runtime'
 export const themeKey = contextKey<'light' | 'dark'>('theme', { public: true }) // islands may read it
-export const sessionKey = contextKey<Session>('session') // only components without a script
+export const sessionKey = contextKey<Session>('session') // not islands: components that ship no JavaScript
 ```
 
 ```tscl
@@ -96,7 +137,7 @@ The component that provides a value owns it. Readers never assign to a context; 
   </script>
   <div>
     <button (click)="theme = theme === 'light' ? 'dark' : 'light'">Toggle</button>
-    <themedNote />
+    <themed-note />
   </div>
   ```
 

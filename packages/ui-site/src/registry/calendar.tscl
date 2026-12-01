@@ -5,25 +5,36 @@
   id prefixes its days' ids (two calendars on a page need different ones). min and max bound it ('today' for the visitor's day) (days outside stay reachable, and say they're unavailable). locale names the months and days
   (en-US unless you say); firstDay is the week's first day (0 Sunday … 6 Saturday). Its dates are calendar-dates.ts.
 --}}
-@input id: string = 'calendar'
-@input label: string = 'Calendar'
-@input range: boolean = false
-@input min: string = ''
-@input max: string = ''
-@input locale: string = 'en-US'
-@input firstDay: number = 0
-@model value: string = ''
-@model end: string = ''
-@event select: string
 
-<script>
+<script lang="ts">
   import { effect } from 'clarusjs/runtime'
   import { addDays, addMonths, clamp, inRange, monthGrid, parseIso, today, weekStart } from './calendar-dates.ts'
+  const props = props<{
+    /** Prefixes its days' ids: unique on the page. */
+    id?: string
+    /** Names the calendar for screen readers, with the month shown. */
+    label?: string
+    /** Picks a start (value) and an end (end) instead of one day. */
+    range?: boolean
+    /** The earliest day ('YYYY-MM-DD', or 'today'); earlier days are unavailable. */
+    min?: string
+    /** The latest day ('YYYY-MM-DD', or 'today'); later days are unavailable. */
+    max?: string
+    /** The language and region for its months and days, as a BCP 47 tag (en-US). */
+    locale?: string
+    /** The first day of the week: 0 is Sunday … 6 is Saturday. */
+    firstDay?: number
+  }>(() => ({ id: 'calendar', label: 'Calendar', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
+  /** The chosen day ('YYYY-MM-DD'), or the start of a range, bound two ways with [(value)]. */
+  let value = model<string>(() => '')
+  /** The end of a range ('YYYY-MM-DD'), bound two ways with [(end)]. */
+  let end = model<string>(() => '')
+  const emit = events<{ select: string }>()
   // The day the keyboard is on; its month is the one shown. Today is known in the browser only (a static page's
   // "today" would be the day it was built), so it's set once the calendar is live.
   // min and max may be 'today': the visitor's day, worked out in the browser (a static page's build day goes stale).
-  const lo = () => (min === 'today' ? today() : min)
-  const hi = () => (max === 'today' ? today() : max)
+  const lo = () => (props.min === 'today' ? today() : props.min)
+  const hi = () => (props.max === 'today' ? today() : props.max)
   let focus = state(clamp(value || today(), lo(), hi()))
   let now = state('')
   let hovered = state('')
@@ -35,14 +46,14 @@
     if (value) focus = clamp(value, lo(), hi())
   })
   const date = (iso, options) =>
-    new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options }).format(parseIso(iso) ?? undefined)
-  const weeks = () => monthGrid(focus, firstDay)
+    new Intl.DateTimeFormat(props.locale, { timeZone: 'UTC', ...options }).format(parseIso(iso) ?? undefined)
+  const weeks = () => monthGrid(focus, props.firstDay)
   const days = () =>
     weeks()[0].map((d) => ({ short: date(d.iso, { weekday: 'short' }), long: date(d.iso, { weekday: 'long' }) }))
   const off = (iso) => (lo() !== '' && iso < lo()) || (hi() !== '' && iso > hi())
-  const picked = (iso) => (range ? iso === value || iso === end : iso === value)
+  const picked = (iso) => (props.range ? iso === value || iso === end : iso === value)
   // Between a start and an end (or, while choosing the end, the day under the pointer).
-  const between = (iso) => range && value !== '' && inRange(iso, value, end || hovered || value) && !picked(iso)
+  const between = (iso) => props.range && value !== '' && inRange(iso, value, end || hovered || value) && !picked(iso)
   // The month and year lists: months by short name in the locale (the title, read out, has the whole name); years within min and max, else a century back and
   // twenty years on (from this year, or the shown one if it's outside that).
   const months = () =>
@@ -63,11 +74,11 @@
   }
   function show(iso) {
     focus = iso
-    requestAnimationFrame(() => document.getElementById(`${id}-${iso}`)?.focus())
+    requestAnimationFrame(() => document.getElementById(`${props.id}-${iso}`)?.focus())
   }
   function pick(iso) {
     if (off(iso)) return
-    if (!range) value = iso
+    if (!props.range) value = iso
     else if (!value || end) {
       value = iso
       end = ''
@@ -86,8 +97,8 @@
       ArrowDown: () => addDays(focus, 7),
       PageUp: () => addMonths(focus, event.shiftKey ? -12 : -1),
       PageDown: () => addMonths(focus, event.shiftKey ? 12 : 1),
-      Home: () => weekStart(focus, firstDay),
-      End: () => addDays(weekStart(focus, firstDay), 6),
+      Home: () => weekStart(focus, props.firstDay),
+      End: () => addDays(weekStart(focus, props.firstDay), 6),
     }
     const move = moves[event.key]
     if (!move) return
@@ -99,7 +110,7 @@
   }
 </script>
 
-<div data-part="calendar" [data-range]="range ? 'true' : false" [use]="wire">
+<div data-part="calendar" [data-range]="props.range ? 'true' : false" [use]="wire">
   <div data-part="calendar-head">
     <button
       type="button"
@@ -155,7 +166,7 @@
   </div>
   <table
     data-part="calendar-grid"
-    [aria-label]="label + ', ' + date(focus, { month: 'long', year: 'numeric' })"
+    [aria-label]="props.label + ', ' + date(focus, { month: 'long', year: 'numeric' })"
     (keydown)="key($event)"
   >
     <thead>
@@ -172,7 +183,7 @@
             <td>
               <button
                 type="button"
-                [id]="id + '-' + d.iso"
+                [id]="props.id + '-' + d.iso"
                 data-part="calendar-day"
                 [tabindex]="d.iso === focus ? 0 : -1"
                 [aria-label]="

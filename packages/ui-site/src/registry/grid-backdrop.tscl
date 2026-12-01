@@ -3,10 +3,15 @@
   inside a positioned section; it fills it and ignores the pointer. [corners]="true" adds "+" marks at two crossings.
   No JavaScript: for lines that react to the pointer, add <grid-effect> beside it. The cell is --ui-grid-cell (48px).
 --}}
-@input corners: boolean = false
+<script lang="ts">
+  const props = props<{
+    /** Adds '+' marks at two crossings. */
+    corners?: boolean
+  }>(() => ({ corners: false }))
+</script>
 
 <div data-part="grid-backdrop" aria-hidden="true">
-  @if (corners) {
+  @if (props.corners) {
     <span data-corner="start">+</span>
     <span data-corner="end">+</span>
   }

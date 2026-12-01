@@ -4,17 +4,28 @@
   button each, and checks: accept (as the input's: "image/*,.pdf"), maxSize in bytes, maxFiles. The input always holds
   exactly the listed files, so the form sends what you see. (change) sends the File[] after each change.
 --}}
-@input id: string
-@input label: string = 'Upload files'
-@input name: string = 'files'
-@input accept: string = ''
-@input multiple: boolean = true
-@input maxSize: number = 0
-@input maxFiles: number = 0
-@input description: string = ''
-@event change: File[]
 
-<script>
+<script lang="ts">
+  const props = props<{
+    /** Its file input's id, unique on the page. */
+    id: string
+    /** The drop zone's label. */
+    label?: string
+    /** Sends the files with a form, under this name. */
+    name?: string
+    /** The file types allowed, as an input's accept: 'image/*,.pdf' */
+    accept?: string
+    /** Allows more than one file. */
+    multiple?: boolean
+    /** The largest file allowed, in bytes (0 for no limit). */
+    maxSize?: number
+    /** The most files allowed (0 for no limit). */
+    maxFiles?: number
+    /** Help text in the drop zone, under its prompt (file types, size limits). */
+    description?: string
+  }>(() => ({ label: 'Upload files', name: 'files', accept: '', multiple: true, maxSize: 0, maxFiles: 0, description: '' }))
+  const emit = events<{ change: File[] }>()
+
   let files = state([])
   let problem = state('')
   let dragging = state(false)
@@ -25,8 +36,8 @@
       : `${Math.max(1, Math.round(bytes / 1024))} KB`
   // As the input's accept: a type ("image/png"), a family ("image/*") or an extension (".pdf").
   const accepted = (file) =>
-    !accept ||
-    accept
+    !props.accept ||
+    props.accept
       .split(',')
       .map((a) => a.trim().toLowerCase())
       .some((a) =>
@@ -39,7 +50,7 @@
 
   // The input holds exactly the listed files (what its form sends).
   const field = () => {
-    const el = document.getElementById(id)
+    const el = document.getElementById(props.id)
     return el instanceof HTMLInputElement ? el : null
   }
   function sync() {
@@ -54,21 +65,21 @@
     )
   }
   function add(list) {
-    const next = multiple ? [...files] : []
-    if (!multiple) for (const f of files) if (f.url) URL.revokeObjectURL(f.url)
+    const next = props.multiple ? [...files] : []
+    if (!props.multiple) for (const f of files) if (f.url) URL.revokeObjectURL(f.url)
     const problems = ['']
     problems.length = 0 // ponytail: a typed empty list (this checker infers [] as never[])
     for (const file of list) {
       if (!accepted(file)) problems.push(`${file.name} isn't an accepted type`)
-      else if (maxSize && file.size > maxSize) problems.push(`${file.name} is over ${units(maxSize)}`)
-      else if (maxFiles && next.length >= maxFiles) {
-        problems.push(`Up to ${maxFiles} ${maxFiles === 1 ? 'file' : 'files'}`)
+      else if (props.maxSize && file.size > props.maxSize) problems.push(`${file.name} is over ${units(props.maxSize)}`)
+      else if (props.maxFiles && next.length >= props.maxFiles) {
+        problems.push(`Up to ${props.maxFiles} ${props.maxFiles === 1 ? 'file' : 'files'}`)
         break
       } else {
         const url = file.type.startsWith('image/') ? URL.createObjectURL(file) : ''
         next.push({ key: `${file.name}:${file.size}:${file.lastModified}:${Math.random()}`, file, url })
       }
-      if (!multiple && next.length) break
+      if (!props.multiple && next.length) break
     }
     files = next
     problem = problems.join('. ') + (problems.length ? '.' : '')
@@ -103,25 +114,25 @@
 
 <div data-part="file-upload" [data-dragging]="dragging ? 'true' : false" [use]="wire">
   <label
-    [for]="id"
+    [for]="props.id"
     data-part="file-drop"
     (dragover)="over($event)"
     (dragleave)="dragging = false"
     (drop)="dropped($event)"
   >
     <icon name="lucide:upload" />
-    <span data-part="file-label">{{ label }}</span>
-    <span data-part="file-hint">Drop {{ multiple ? 'files' : 'a file' }} here, or <u>browse</u></span>
-    @if (description) {
-      <span data-part="file-hint">{{ description }}</span>
+    <span data-part="file-label">{{ props.label }}</span>
+    <span data-part="file-hint">Drop {{ props.multiple ? 'files' : 'a file' }} here, or <u>browse</u></span>
+    @if (props.description) {
+      <span data-part="file-hint">{{ props.description }}</span>
     }
   </label>
   <input
     type="file"
-    [id]="id"
-    [name]="name"
-    [accept]="accept || false"
-    [multiple]="multiple"
+    [id]="props.id"
+    [name]="props.name"
+    [accept]="props.accept || false"
+    [multiple]="props.multiple"
     data-part="file-input"
     (change)="picked($event)"
   />

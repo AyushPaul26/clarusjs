@@ -1,9 +1,15 @@
 {{-- Accordion item: a native <details>, exclusive by group (opening one closes the others in it). --}}
 @import uiAccordionItem from '@clarusjs/ui-primitives/accordion-item.tscl'
-@input group: string = ''
-@input open: boolean = false
+<script lang="ts">
+  const props = props<{
+    /** Items with the same group are exclusive: opening one closes the others. */
+    group?: string
+    /** Opens it to start with. */
+    open?: boolean
+  }>(() => ({ group: '', open: false }))
+</script>
 
-<uiAccordionItem [group]="group" [open]="open">
+<uiAccordionItem [group]="props.group" [open]="props.open">
   @slot('trigger') {
     <slot name="trigger" />
   }

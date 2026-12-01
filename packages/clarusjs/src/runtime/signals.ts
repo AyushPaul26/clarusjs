@@ -1,16 +1,18 @@
 // Fine-grained reactivity used by compiled attach() functions. Browser only.
 
+// Signal and ReadSignal are interfaces, not type aliases: editors show them by name (Signal<string[]>), as Vue's Ref,
+// rather than spelling out their members.
 /**
  * A value that can change, and the code that reads it runs again: `get()`, `set(value)`, and the value it started with.
  * In an island's script you read and write a `state()` as a plain variable; in a `.ts` module, through these.
  * @see https://clarusjs.com/reference/runtime#state
  */
-export type Signal<T> = { get(): T; set(v: T): void; readonly initial: T }
+export interface Signal<T> { get(): T; set(v: T): void; readonly initial: T }
 /**
  * A value to read, not write: what `derived()` gives.
  * @see https://clarusjs.com/reference/runtime#derived
  */
-export type ReadSignal<T> = { get(): T }
+export interface ReadSignal<T> { get(): T }
 
 type Effect = { run(): void; deps: Set<Set<Effect>>; active: boolean }
 
@@ -160,30 +162,38 @@ export function state<T>(initial: T): Signal<T> {
 
 /**
  * Run `fn` now and again whenever a signal it read changes. Returns a function that stops it; in an island it stops
- * when the island leaves the page.
+ * when the island leaves the page. A function `fn` returns is its cleanup: it runs before the next run and when the
+ * effect stops (a timer cleared, a listener removed), without subscribing to what it reads.
  * @example
  * ```ts
  * effect(() => {
  *   document.title = `${count.get()} new messages`
  * })
+ * effect(() => {
+ *   const timer = setInterval(tick, delay.get())
+ *   return () => clearInterval(timer)
+ * })
  * ```
  * @see https://clarusjs.com/reference/runtime#effect
  */
-export function effect(fn: () => void): () => void {
+export function effect(fn: () => void | (() => void)): () => void {
+  let cleanup: unknown
+  const clean = () => { if (typeof cleanup == 'function') untrack(cleanup as () => void); cleanup = undefined }
   const e: Effect = {
     deps: new Set(),
     active: true,
     run() {
       if (!e.active) return
+      clean()
       for (const subs of e.deps) subs.delete(e)
       e.deps.clear()
       const prev = current
       current = e
-      try { fn() } finally { current = prev }
+      try { cleanup = fn() } finally { current = prev }
     },
   }
   e.run()
-  const stop = () => { e.active = false; for (const subs of e.deps) subs.delete(e); e.deps.clear() }
+  const stop = () => { e.active = false; for (const subs of e.deps) subs.delete(e); e.deps.clear(); clean() }
   onDispose(stop)
   return stop
 }

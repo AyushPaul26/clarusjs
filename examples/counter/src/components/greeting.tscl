@@ -1,3 +1,7 @@
-@input name: string
+<script lang="ts">
+  const props = props<{
+    name: string
+  }>()
+</script>
 
-<p>Hello, {{ name }}!</p>
+<p>Hello, {{ props.name }}!</p>

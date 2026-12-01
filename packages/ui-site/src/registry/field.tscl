@@ -2,31 +2,47 @@
      error shows once the field has been left, or with [show] (after a submit). For (blur), use field.tscl from
      @clarusjs/ui-primitives directly: the styles apply the same. --}}
 @import uiField from '@clarusjs/ui-primitives/field.tscl'
-@input id: string
-@input label: string
-@input description: string = ''
-@input error: string = ''
-@input show: boolean = false
-@input type: string = 'text'
-@input name: string = ''
-@input placeholder: string = ''
-@input required: boolean = false
-@input autocomplete: string = ''
-@input inputmode: string = ''
-@model value: string = ''
+<script lang="ts">
+  const props = props<{
+    /** Its input's id, unique on the page: the label, description and error are linked to it. */
+    id: string
+    /** The field's label. */
+    label: string
+    /** Help text under the field, linked to it (aria-describedby). */
+    description?: string
+    /** The error message, shown once the field has been left (or with show). */
+    error?: string
+    /** Shows the error now, e.g. after a submit. */
+    show?: boolean
+    /** The input's type attribute (text, email, password…). */
+    type?: string
+    /** Sends the value with a form, under this name. */
+    name?: string
+    /** Shown while it's empty: an example of what goes in. */
+    placeholder?: string
+    /** Must be filled in before the form is sent. */
+    required?: boolean
+    /** The input's autocomplete hint (email, current-password…). */
+    autocomplete?: string
+    /** The input's virtual keyboard hint (numeric, email…). */
+    inputmode?: string
+  }>(() => ({ description: '', error: '', show: false, type: 'text', name: '', placeholder: '', required: false, autocomplete: '', inputmode: '' }))
+  /** The field's text, bound two ways with [(value)]. */
+  let value = model<string>(() => '')
+</script>
 
 <uiField
-  [id]="id"
-  [label]="label"
-  [description]="description"
-  [error]="error"
-  [show]="show"
-  [type]="type"
-  [name]="name"
-  [placeholder]="placeholder"
-  [required]="required"
-  [autocomplete]="autocomplete"
-  [inputmode]="inputmode"
+  [id]="props.id"
+  [label]="props.label"
+  [description]="props.description"
+  [error]="props.error"
+  [show]="props.show"
+  [type]="props.type"
+  [name]="props.name"
+  [placeholder]="props.placeholder"
+  [required]="props.required"
+  [autocomplete]="props.autocomplete"
+  [inputmode]="props.inputmode"
   [(value)]="value"
 />
 

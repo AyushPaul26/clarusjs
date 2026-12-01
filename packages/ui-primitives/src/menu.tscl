@@ -14,12 +14,15 @@
 
   Give each one its own id: its trigger and list are named after it.
 --}}
-@input id: string
-@event select: string
 
-<script>
+<script lang="ts">
   import { rovingFocus, typeahead } from '@clarusjs/ui-primitives'
-  provide('menu', { id })
+  const props = props<{
+    /** Its id, unique on the page: its trigger and list ids are made from it. */
+    id: string
+  }>()
+  const emit = events<{ select: string }>()
+  provide('menu', { id: props.id })
   // The trigger, list and items are the page's server HTML: wired here, this menu's only (not a menu nested in it).
   function wire(el) {
     const own = (node) => node.closest('[data-part="menu"]') === el
@@ -27,7 +30,7 @@
     const trigger = [...el.querySelectorAll('[aria-haspopup="menu"]')].find(own)
     if (!list) return
     // Its own items (each names its menu), not those of a menu nested in its list.
-    const items = `[role="menuitem"][data-menu="${CSS.escape(id)}"]:not([aria-disabled="true"])`
+    const items = `[role="menuitem"][data-menu="${CSS.escape(props.id)}"]:not([aria-disabled="true"])`
     // Keys typed in a nested menu are that menu's: typeahead here doesn't move focus for them.
     let nested = false
     const mark = (event) => (nested = !own(event.target))

@@ -1,9 +1,16 @@
 {{-- Progress: a native <progress>. Without a value it is indeterminate (still working, amount unknown). --}}
-@input value: number | null = null
-@input max: number = 100
-@input label: string = ''
+<script lang="ts">
+  const props = props<{
+    /** How much is done, from 0 to max; null shows it as indeterminate (amount unknown). */
+    value?: number | null
+    /** The value that means done. */
+    max?: number
+    /** Names the bar for screen readers (aria-label). */
+    label?: string
+  }>(() => ({ value: null, max: 100, label: '' }))
+</script>
 
-<progress [max]="max" [value]="value" [aria-label]="label || null" data-part="progress"></progress>
+<progress [max]="props.max" [value]="props.value" [aria-label]="props.label || null" data-part="progress"></progress>
 
 <style scoped>
   @layer theme, base, components, utilities;

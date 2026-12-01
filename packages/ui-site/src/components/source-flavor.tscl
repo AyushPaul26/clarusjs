@@ -3,10 +3,12 @@
   Tailwind one). Which shows follows <html data-flavor>, set before the first paint from the saved choice
   (FLAVOR_SCRIPT), so the switch only flips that and saves it; every page follows.
 --}}
-@input name: string
 
-<script>
+<script lang="ts">
   import { FLAVOR_KEY } from '~/theme/apply.ts'
+  const props = props<{
+    name: string
+  }>()
   let flavor = state('css')
   function wire() {
     flavor = document.documentElement.dataset.flavor === 'tailwind' ? 'tailwind' : 'css'
@@ -21,7 +23,7 @@
   }
 </script>
 
-<div class="source-flavor" [data-name]="name" [use]="wire">
+<div class="source-flavor" [data-name]="props.name" [use]="wire">
   <div class="source-flavor-switch" role="group" aria-label="Styles">
     <button type="button" [aria-pressed]="flavor === 'css' ? 'true' : 'false'" (click)="pick('css')">CSS</button>
     <button type="button" [aria-pressed]="flavor === 'tailwind' ? 'true' : 'false'" (click)="pick('tailwind')">

@@ -1,12 +1,19 @@
 {{-- Table, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as table.tscl.
      Copy it into src/components/ui/ as table.tscl. --}}
-@input caption: string = ''
-@input label: string = ''
-@input parts: { table?: Record<string, string | boolean> } = {}
+<script lang="ts">
+  const props = props<{
+    /** A visible caption; also names the scrolling region for screen readers. */
+    caption?: string
+    /** Names the scrolling region for screen readers when there's no caption. */
+    label?: string
+    /** Attributes for the inner <table>, under table (attributes on the tag go to the scrolling region). */
+    parts?: { table?: Record<string, string | boolean> }
+  }>(() => ({ caption: '', label: '', parts: {} }))
+</script>
 
 <div
-  [role]="label || caption ? 'region' : null"
-  [aria-label]="label || caption || null"
+  [role]="props.label || props.caption ? 'region' : null"
+  [aria-label]="props.label || props.caption || null"
   tabindex="0"
   data-part="table-scroll"
   class="
@@ -18,11 +25,11 @@
     [&_th]:font-semibold [&_tr:last-child>td]:border-b-0
   "
 >
-  <table [...]="parts.table ?? {}" data-part="table">
-    @if (caption) {
+  <table [...]="props.parts.table ?? {}" data-part="table">
+    @if (props.caption) {
       <caption>
         {{
-          caption
+          props.caption
         }}
       </caption>
     }

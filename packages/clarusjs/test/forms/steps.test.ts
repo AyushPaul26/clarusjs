@@ -166,3 +166,25 @@ test('next() after a schema error is fixed moves on (a sync schema, fields bound
   expect(f.step).toBe('pay')
   dispose()
 })
+
+test('#722: moving to a step focuses its legend (or heading), so a screen reader says which step it is', async () => {
+  document.body.innerHTML = `<form data-cl-form="0">
+    <fieldset id="details" data-cl-step><legend>Step 1 of 2: Details</legend><label>Name <input data-cl-path="name"></label></fieldset>
+    <section id="plan" data-cl-step><h2>Step 2 of 2: Plan</h2><label>Plan <input data-cl-path="plan"></label></section>
+  </form>`
+  const f = form(state({ name: '', plan: '' }))
+  scope(() => connect(document.body, 0, () => f))
+  expect(await f.next()).toBe(true)
+  const heading = document.querySelector('#plan h2') as HTMLElement
+  expect(document.activeElement).toBe(heading)
+  expect(heading.tabIndex).toBe(-1) // focusable from code, not a Tab stop
+  f.back()
+  expect(document.activeElement).toBe(document.querySelector('#details legend'))
+})
+
+test('#722: a step without a legend or heading focuses its first control, as before', async () => {
+  const { f, input } = mount()
+  fill(input('name'), 'Ada')
+  expect(await f.next()).toBe(true)
+  expect(document.activeElement).toBe(input('plan'))
+})

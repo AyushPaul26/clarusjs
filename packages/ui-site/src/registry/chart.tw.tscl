@@ -1,16 +1,25 @@
 {{-- Chart, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as chart.tscl.
      Copy it into src/components/ui/ as chart.tscl. --}}
-@import { chartLayout } from './chart-geometry.ts'
-@import type { Series } from './chart-geometry.ts'
-@input label: string
-@input labels: string[]
-@input series: Series[]
-@input type: 'area' | 'line' | 'bar' = 'area'
-@input height: number = 240
+<script lang="ts">
+  import { chartLayout } from './chart-geometry.ts'
+  import type { Series } from './chart-geometry.ts'
+  const props = props<{
+    /** Names the chart for screen readers. */
+    label: string
+    /** The x-axis labels, one per point. */
+    labels: string[]
+    /** The data: each a name and one value per label. */
+    series: Series[]
+    /** How it's drawn: area, line or bar. */
+    type?: 'area' | 'line' | 'bar'
+    /** Its height in px. */
+    height?: number
+  }>(() => ({ type: 'area', height: 240 }))
+</script>
 
 <figure
   data-part="chart"
-  [data-type]="type"
+  [data-type]="props.type"
   class="
     grid gap-2 m-0 text-foreground font-sans text-(length:--ui-font-size) leading-[normal]
     [&_[data-part=chart-frame]]:relative [&_[data-part=chart-plot]]:block [&_[data-part=chart-plot]]:w-full [&_[data-part=chart-plot]]:overflow-visible
@@ -29,11 +38,11 @@
   {{-- One layout, computed once. --}}
   {{-- One layout, computed once. Shapes are SVG stretched to the width (lines keep their stroke); text is HTML placed
        by percent, so it stays the page's size however wide the chart is. --}}
-  @for (c of [chartLayout(labels, series, type, height)]; track c.width) {
+  @for (c of [chartLayout(props.labels, props.series, props.type, props.height)]; track c.width) {
     <div data-part="chart-frame">
       <svg
         role="img"
-        [aria-label]="label"
+        [aria-label]="props.label"
         [viewBox]="'0 0 ' + c.width + ' ' + c.height"
         preserveAspectRatio="none"
         [style]="'height: ' + c.height + 'px'"
@@ -76,7 +85,7 @@
         <span
           data-part="chart-label"
           [data-align]="
-            type !== 'bar' && l.i === 0 ? 'start' : type !== 'bar' && l.i === labels.length - 1 ? 'end' : 'middle'
+            props.type !== 'bar' && l.i === 0 ? 'start' : props.type !== 'bar' && l.i === props.labels.length - 1 ? 'end' : 'middle'
           "
           [style]="'left: ' + (l.x / c.width) * 100 + '%'"
           >{{ l.text }}</span
@@ -84,9 +93,9 @@
       }
     </div>
   }
-  @if (series.length > 1) {
+  @if (props.series.length > 1) {
     <ul data-part="chart-legend" aria-hidden="true">
-      @for (s of series; track s.name) {
+      @for (s of props.series; track s.name) {
         <li [style]="'--ui-series: var(--ui-chart-' + (($index % 5) + 1) + ')'">{{ s.name }}</li>
       }
     </ul>
@@ -95,23 +104,23 @@
     <table data-part="chart-table">
       <caption>
         {{
-          label
+          props.label
         }}
       </caption>
       <thead>
         <tr>
           <td></td>
-          @for (s of series; track s.name) {
+          @for (s of props.series; track s.name) {
             <th scope="col">{{ s.name }}</th>
           }
         </tr>
       </thead>
       <tbody>
         {{-- Each row keeps its index (an inner @for has its own $index). --}}
-        @for (row of labels.map((text, i) => ({ text, i })); track row.i) {
+        @for (row of props.labels.map((text, i) => ({ text, i })); track row.i) {
           <tr>
             <th scope="row">{{ row.text }}</th>
-            @for (s of series; track s.name) {
+            @for (s of props.series; track s.name) {
               <td>{{ s.values[row.i] ?? '' }}</td>
             }
           </tr>

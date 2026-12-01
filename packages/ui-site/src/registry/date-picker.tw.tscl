@@ -1,41 +1,54 @@
 {{-- Date picker, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as date-picker.tscl.
      Copy it into src/components/ui/ as date-picker.tscl. --}}
 @import uiCalendar from './calendar.tscl'
-@input id: string
-@input label: string
-@input name: string = 'date'
-@input placeholder: string = 'Pick a date'
-@input range: boolean = false
-@input min: string = ''
-@input max: string = ''
-@input locale: string = 'en-US'
-@input firstDay: number = 0
-@model value: string = ''
-@model end: string = ''
 
-<script>
+<script lang="ts">
   import { parseIso } from './calendar-dates.ts'
-  const format = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
+  const props = props<{
+    /** Its id, unique on the page: its parts' ids are made from it. */
+    id: string
+    /** The field's label, shown on its button. */
+    label: string
+    /** Sends the date ('YYYY-MM-DD') with a form, under this name (a range adds name-end). */
+    name?: string
+    /** Shown on the button until a date is picked. */
+    placeholder?: string
+    /** Picks a start and an end instead of one day. */
+    range?: boolean
+    /** The earliest day ('YYYY-MM-DD', or 'today'); earlier days are unavailable. */
+    min?: string
+    /** The latest day ('YYYY-MM-DD', or 'today'); later days are unavailable. */
+    max?: string
+    /** The language and region for its months and days, as a BCP 47 tag (en-US). */
+    locale?: string
+    /** The first day of the week: 0 is Sunday … 6 is Saturday. */
+    firstDay?: number
+  }>(() => ({ name: 'date', placeholder: 'Pick a date', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
+  /** The chosen day ('YYYY-MM-DD'), or the start of a range, bound two ways with [(value)]. */
+  let value = model<string>(() => '')
+  /** The end of a range ('YYYY-MM-DD'), bound two ways with [(end)]. */
+  let end = model<string>(() => '')
+  const format = new Intl.DateTimeFormat(props.locale, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
   const text = () => {
     const a = parseIso(value)
     const b = parseIso(end)
-    if (range && a && b) return format.formatRange(a, b)
-    if (a) return range ? format.format(a) + ' – …' : format.format(a)
-    return placeholder
+    if (props.range && a && b) return format.formatRange(a, b)
+    if (a) return props.range ? format.format(a) + ' – …' : format.format(a)
+    return props.placeholder
   }
-  const popover = () => document.getElementById(`${id}-popover`)
+  const popover = () => document.getElementById(`${props.id}-popover`)
   // A day picked: done once there's a date (both, for a range); the focus goes back to the button.
   function chosen() {
-    if (range && !(value && end)) return
+    if (props.range && !(value && end)) return
     popover()?.hidePopover()
-    document.getElementById(`${id}-trigger`)?.focus()
+    document.getElementById(`${props.id}-trigger`)?.focus()
   }
   // Clear: no date (nor end), the popover closes and the focus goes back to the button.
   function clear() {
     value = ''
     end = ''
     popover()?.hidePopover()
-    document.getElementById(`${id}-trigger`)?.focus()
+    document.getElementById(`${props.id}-trigger`)?.focus()
   }
   // Opened: the keyboard starts on the chosen day (or today).
   function toggled(event) {
@@ -61,36 +74,36 @@
     [&_[data-part=date-picker-clear]:disabled]:opacity-50 [&_[data-part=date-picker-clear]:disabled]:cursor-not-allowed [&_[data-part=date-picker-clear]:focus-visible]:outline-2 [&_[data-part=date-picker-clear]:focus-visible]:outline-ring [&_[data-part=date-picker-clear]:focus-visible]:outline-offset-1
   "
 >
-  <span [id]="id + '-label'" data-part="date-picker-label">{{ label }}</span>
+  <span [id]="props.id + '-label'" data-part="date-picker-label">{{ props.label }}</span>
   <button
     type="button"
-    [id]="id + '-trigger'"
-    [popovertarget]="id + '-popover'"
+    [id]="props.id + '-trigger'"
+    [popovertarget]="props.id + '-popover'"
     aria-haspopup="dialog"
-    [aria-labelledby]="id + '-label ' + id + '-text'"
-    [style]="'anchor-name: --' + id"
+    [aria-labelledby]="props.id + '-label ' + props.id + '-text'"
+    [style]="'anchor-name: --' + props.id"
     data-part="date-picker-trigger"
   >
     <icon name="lucide:calendar" />
-    <span [id]="id + '-text'">{{ text() }}</span>
+    <span [id]="props.id + '-text'">{{ text() }}</span>
   </button>
   <div
-    [id]="id + '-popover'"
+    [id]="props.id + '-popover'"
     popover="auto"
     role="dialog"
-    [aria-label]="label"
-    [style]="'position-anchor: --' + id"
+    [aria-label]="props.label"
+    [style]="'position-anchor: --' + props.id"
     data-part="date-picker-popover"
     (toggle)="toggled($event)"
   >
     <uiCalendar
-      [id]="id + '-calendar'"
-      [label]="label"
-      [range]="range"
-      [min]="min"
-      [max]="max"
-      [locale]="locale"
-      [firstDay]="firstDay"
+      [id]="props.id + '-calendar'"
+      [label]="props.label"
+      [range]="props.range"
+      [min]="props.min"
+      [max]="props.max"
+      [locale]="props.locale"
+      [firstDay]="props.firstDay"
       [(value)]="value"
       [(end)]="end"
       (select)="chosen()"
@@ -99,8 +112,8 @@
       <button type="button" data-part="date-picker-clear" [disabled]="!value && !end" (click)="clear()">Clear</button>
     </div>
   </div>
-  <input type="hidden" [name]="name" [value]="value" />
-  @if (range) {
-    <input type="hidden" [name]="name + '-end'" [value]="end" />
+  <input type="hidden" [name]="props.name" [value]="value" />
+  @if (props.range) {
+    <input type="hidden" [name]="props.name + '-end'" [value]="end" />
   }
 </div>

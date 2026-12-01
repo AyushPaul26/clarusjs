@@ -240,7 +240,10 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
   const go = (id: string) => {
     showStep(id, true)
     const step = steps().find((s) => s.id === id)
-    step?.querySelector<HTMLElement>('input, select, textarea, button, [tabindex]')?.focus()
+    // Its legend or heading, so a screen reader names the step (else its first control)
+    const title = step?.querySelector<HTMLElement>('legend, h1, h2, h3, h4, h5, h6')
+    if (title && !title.hasAttribute('tabindex')) title.tabIndex = -1
+    ;(title ?? step?.querySelector<HTMLElement>('input, select, textarea, button, [tabindex]'))?.focus()
   }
   const errorsIn = (step: Element) => new Set(fields().filter((f) => step.contains(f.el) && shown(f.path) && errorsNow[f.path]).map((f) => f.path)).size
   /** One refresh on the next microtask, for every change until then (a keystroke's input and its value write). */
@@ -280,7 +283,19 @@ export function form<T extends object>(values: Signal<T> | T, options: FormOptio
     refresh()
     check()
   }
-  const onSubmit = (e: Event) => { e.preventDefault(); void engine.submit() } // never a page reload
+  // Checked first, never reloading with errors. Valid and without a submit option, it posts natively (requestSubmit:
+  // its button, and other listeners), past this listener.
+  let native = false
+  const onSubmit = (e: Event) => {
+    if (native) return
+    e.preventDefault()
+    const form = e.currentTarget, by = (e as SubmitEvent).submitter
+    void engine.submit().then((ok) => {
+      if (!ok || options.submit || !(form instanceof HTMLFormElement) || !form.isConnected) return
+      native = true
+      try { form.requestSubmit(by?.isConnected ? by : null) } finally { native = false }
+    })
+  }
   const listeners = [['input', onInput], ['change', onInput], ['focusout', onLeave], ['submit', onSubmit]] as const
   /** Go to the first error (document order): its step, its field. */
   const toFirstError = () => {

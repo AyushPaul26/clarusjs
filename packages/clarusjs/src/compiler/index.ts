@@ -88,7 +88,7 @@ function compileParsed(parsed: ReturnType<typeof parse>, source: string, options
   // Every component's top-level elements carry its scope class, styled or not: a parent's scope then takes in a
   // child's top-level element and stops inside it.
   const id = options.scope ?? scopeId(options.file)
-  if (!fragmentRoot) fallThrough(parsed) // a <fragment> root renders no element for them
+  if (!fragmentRoot) fallThrough(parsed, isIsland(parsed, options.file, source)) // a <fragment> root renders no element for them
   foldClass(parsed.nodes, new Set(parsed.imports.map((imp) => imp.name)))
   // Slot content is marked only when this component has scoped styles to reach it (#418): no class on every
   // paragraph of every Markdown page otherwise.
@@ -229,7 +229,7 @@ function unwrapFragments(parsed: ReturnType<typeof parse>, file: string, source:
  * The root's own attributes win (the spread's rule), except style (the fold merges it) and ARIA id lists (joined here).
  * ponytail: nothing falls through with several top-level elements, or text or blocks beside one; Vue warns there.
  */
-function fallThrough(parsed: ReturnType<typeof parse>): void {
+function fallThrough(parsed: ReturnType<typeof parse>, island: boolean): void {
   const meaningfulOf = (nodes: typeof parsed.nodes) => nodes.filter((n) => !(n.type === 'text' && !n.value.replace(/<!--[\s\S]*?-->/g, '').trim()) && !(n.type === 'element' && UNMARKED.has(n.tag)))
   const meaningful = meaningfulOf(parsed.nodes)
   if (meaningful.length !== 1) return
@@ -237,22 +237,22 @@ function fallThrough(parsed: ReturnType<typeof parse>): void {
   // @if … @else, one element per branch: each is the root (not in an island: its browser render lacks them).
   if (top.type === 'if') {
     const roots = top.branches.map((b) => meaningfulOf(b.children))
-    if (parsed.script || parsed.inputs.some((i) => i.model) || top.branches.at(-1)!.cond !== null || roots.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
-    for (const [r] of roots) fallOnto(parsed, r as El)
+    // An island, not any script: a script that only declares (props(), imports, types) ships nothing (#720).
+    if (island || top.branches.at(-1)!.cond !== null || roots.some((r) => r.length !== 1 || r[0]!.type !== 'element')) return
+    for (const [r] of roots) fallOnto(parsed, r as El, island)
     return
   }
-  if (top.type === 'element') fallOnto(parsed, top)
+  if (top.type === 'element') fallOnto(parsed, top, island)
 }
 
 type El = Extract<ReturnType<typeof parse>['nodes'][number], { type: 'element' }>
-function fallOnto(parsed: ReturnType<typeof parse>, root: El): void {
+function fallOnto(parsed: ReturnType<typeof parse>, root: El, island: boolean): void {
   // Not onto elements that load something (iframe, embed…): a spread could set what they load.
   if (SPREAD_REFUSED.has(root.tag.toLowerCase())) return
   // ponytail: a root with its own [...] takes none (in an island its spread is wired in the browser, which doesn't have
   // the passed attributes); merge them into it when a part needs both.
   if (root.attrs.some((a) => a.kind === 'prop' && a.name === '...')) return
   // ponytail: an island whose root is a component re-renders it in the browser, which doesn't have the passed attributes.
-  const island = !!parsed.script || parsed.inputs.some((i) => i.model)
   if (island && parsed.imports.some((i) => i.name === root.tag)) return
   root.attrs.push({ kind: 'prop', name: '...', expr: '__cl_attrs', start: root.start })
   for (const [i, a] of root.attrs.entries()) {

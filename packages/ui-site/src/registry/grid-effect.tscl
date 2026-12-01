@@ -6,14 +6,17 @@
   itself, so what's on top still works. With prefers-reduced-motion, or before its script loads, the grid stays still.
   The behaviour is grid-effect.ts beside it.
 --}}
-@input effect: 'spotlight' | 'trail' | 'lean' = 'spotlight'
 
-<script>
+<script lang="ts">
   import { gridEffect } from './grid-effect.ts'
-  const wire = (el) => gridEffect(el, { effect })
+  const props = props<{
+    /** How the grid reacts to the pointer: spotlight, trail or lean. */
+    effect?: 'spotlight' | 'trail' | 'lean'
+  }>(() => ({ effect: 'spotlight' }))
+  const wire = (el) => gridEffect(el, { effect: props.effect })
 </script>
 
-<div data-part="grid-effect" [data-effect]="effect" aria-hidden="true" [use]="wire"></div>
+<div data-part="grid-effect" [data-effect]="props.effect" aria-hidden="true" [use]="wire"></div>
 
 <style global>
   @layer theme, base, components, utilities;

@@ -12,6 +12,7 @@
   import { untrack } from 'clarusjs/runtime'
   import { dateOrder, daysIn, step, typeDigit } from './date-segments.js'
   const { id, label, name = '', locale = 'en-US', min = '', max = '', disabled = false } = props<{
+    /** Its id, unique on the page: its label and segment ids are made from it. */
     id: string
     /** The field's name, for the group and its segments. */
     label: string
@@ -23,6 +24,7 @@
     min?: string
     /** The latest date ('YYYY-MM-DD'). */
     max?: string
+    /** Can't be edited or focused. */
     disabled?: boolean
   }>()
   /** 'YYYY-MM-DD', or '' while a segment is empty. */

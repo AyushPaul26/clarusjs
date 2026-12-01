@@ -7,10 +7,16 @@
     Yes.
   </accordion-item>
 --}}
-@input group: string = ''
-@input open: boolean = false
+<script lang="ts">
+  const props = props<{
+    /** Items with the same group are exclusive: opening one closes the others. */
+    group?: string
+    /** Opens it. */
+    open?: boolean
+  }>(() => ({ group: '', open: false }))
+</script>
 
-<details [name]="group || false" [open]="open" data-part="accordion-item">
+<details [name]="props.group || false" [open]="props.open" data-part="accordion-item">
   <summary data-part="trigger"><slot name="trigger" /></summary>
   <div data-part="panel"><slot /></div>
 </details>

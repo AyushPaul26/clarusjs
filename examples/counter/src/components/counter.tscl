@@ -1,8 +1,11 @@
 {{-- components/counter.tscl --}}
-@input start: number = 0
 
-<script>
-  let count = state(start)
+<script lang="ts">
+  const props = props<{
+    start?: number
+  }>(() => ({ start: 0 }))
+
+  let count = state(props.start)
   const double = derived(() => count * 2)
   function add() { count++ }
 </script>

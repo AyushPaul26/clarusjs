@@ -1,13 +1,20 @@
 {{-- Alert, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as alert.tscl; the root
      styles its title, so a class in parts adds to it. Copy it into src/components/ui/ as alert.tscl. --}}
-@input variant: 'default' | 'destructive' | 'success' | 'warning' = 'default'
-@input live: boolean = false
-@input parts: { title?: Record<string, string | boolean>; description?: Record<string, string | boolean> } = {}
+<script lang="ts">
+  const props = props<{
+    /** Its look: default, destructive, success or warning. */
+    variant?: 'default' | 'destructive' | 'success' | 'warning'
+    /** Makes it role="alert", for a message that appears after the page loads. */
+    live?: boolean
+    /** Attributes (class, style, data-*) for its title and description */
+    parts?: { title?: Record<string, string | boolean>; description?: Record<string, string | boolean> }
+  }>(() => ({ variant: 'default', live: false, parts: {} }))
+</script>
 
 <div
-  [role]="live ? 'alert' : null"
+  [role]="props.live ? 'alert' : null"
   data-part="alert"
-  [data-variant]="variant"
+  [data-variant]="props.variant"
   class="
     grid gap-1 py-3 px-4 border border-border rounded-lg bg-background text-foreground font-sans text-(length:--ui-font-size) leading-[1.5]
     data-[variant=destructive]:border-destructive data-[variant=destructive]:text-destructive
@@ -16,6 +23,6 @@
     [&>[data-part=alert-title]]:m-0 [&>[data-part=alert-title]]:font-semibold [&>[data-part=alert-title]:empty]:hidden
   "
 >
-  <p [...]="parts.title ?? {}" data-part="alert-title"><slot name="title" /></p>
-  <div [...]="parts.description ?? {}" data-part="alert-description"><slot /></div>
+  <p [...]="props.parts.title ?? {}" data-part="alert-title"><slot name="title" /></p>
+  <div [...]="props.parts.description ?? {}" data-part="alert-description"><slot /></div>
 </div>

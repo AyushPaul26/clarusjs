@@ -164,3 +164,47 @@ test('review #233 (2): a server error for a value changed during submit is dropp
   expect(f.error('email')).toBe('')
   expect(f.error('name')).toBe('Bad.')
 })
+
+test('#722: without a submit option, a valid form submits natively (its action), with the button that sent it', async () => {
+  document.body.innerHTML = `<form data-cl-form="0" action="/subscribe" method="post">
+    <label>Email <input required data-cl-path="email" name="email" value="ada@example.com"></label>
+    <button name="plan" value="pro">Subscribe</button>
+  </form>`
+  const f = form(state({ email: 'ada@example.com' }))
+  scope(() => connect(document.body, 0, () => f))
+  const formEl = document.querySelector('form')!
+  const sent: { prevented: boolean; submitter: string | null }[] = []
+  // Last in line: what the browser would act on
+  formEl.addEventListener('submit', (e) => sent.push({ prevented: e.defaultPrevented, submitter: (e as SubmitEvent).submitter?.getAttribute('value') ?? null }))
+  const button = document.querySelector('button')!
+  formEl.requestSubmit(button)
+  await vi.waitFor(() => expect(sent).toHaveLength(2))
+  expect(sent[0]).toEqual({ prevented: true, submitter: 'pro' }) // the engine's check first
+  expect(sent[1]).toEqual({ prevented: false, submitter: 'pro' }) // then the real submission
+})
+
+test('#722: without a submit option, an invalid form is not submitted', async () => {
+  document.body.innerHTML = `<form data-cl-form="0" action="/subscribe"><label>Email <input required data-cl-path="email" name="email"><small data-cl-message></small></label><button>Go</button></form>`
+  const f = form(state({ email: '' }))
+  scope(() => connect(document.body, 0, () => f))
+  const formEl = document.querySelector('form')!
+  const sent: boolean[] = []
+  formEl.addEventListener('submit', (e) => sent.push(e.defaultPrevented))
+  formEl.requestSubmit()
+  await new Promise((r) => setTimeout(r, 50))
+  expect(sent).toEqual([true])
+})
+
+test('#722: with a submit option, the form is never submitted natively', async () => {
+  document.body.innerHTML = `<form data-cl-form="0" action="/subscribe"><input data-cl-path="email" name="email" value="a@b.c"><button>Go</button></form>`
+  const submit = vi.fn()
+  const f = form(state({ email: 'a@b.c' }), { submit })
+  scope(() => connect(document.body, 0, () => f))
+  const formEl = document.querySelector('form')!
+  const sent: boolean[] = []
+  formEl.addEventListener('submit', (e) => sent.push(e.defaultPrevented))
+  formEl.requestSubmit()
+  await vi.waitFor(() => expect(submit).toHaveBeenCalled())
+  await new Promise((r) => setTimeout(r, 20))
+  expect(sent).toEqual([true])
+})

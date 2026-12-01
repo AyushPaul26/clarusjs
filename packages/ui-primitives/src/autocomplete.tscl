@@ -12,7 +12,9 @@
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
   const { id, label, name = '', placeholder = '', suggestions = [], inline = false } = props<{
+    /** Its id, unique on the page: its input and list ids are made from it. */
     id: string
+    /** The field's label. */
     label: string
     /** Sends the text with a form. */
     name?: string

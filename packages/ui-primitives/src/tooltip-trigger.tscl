@@ -3,12 +3,16 @@
   (interestfor) show and hide the tooltip themselves; elsewhere this small island does: on hover (after a short delay)
   and focus, kept open while the pointer is on the tooltip, closed on Escape, blur or leaving.
 --}}
-@input target: string
 
-<script>
+<script lang="ts">
+  const props = props<{
+    /** The id of the tooltip it describes. */
+    target: string
+  }>()
+
   function wire(el) {
     if ('interestForElement' in el) return // the browser does it
-    const tip = () => document.getElementById(target)
+    const tip = () => document.getElementById(props.target)
     let timer
     const later = (fn, ms) => {
       clearTimeout(timer)
@@ -49,9 +53,9 @@
 
 <button
   type="button"
-  [interestfor]="target"
-  [aria-describedby]="target"
-  [style]="'anchor-name: --' + target"
+  [interestfor]="props.target"
+  [aria-describedby]="props.target"
+  [style]="'anchor-name: --' + props.target"
   data-part="trigger"
   [use]="wire"
 >

@@ -1,17 +1,27 @@
 {{-- Resizable, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as resizable.tscl.
      Copy it into src/components/ui/ as resizable.tscl. --}}
-@input id: string
-@input label: string = 'Resize'
-@input orientation: 'horizontal' | 'vertical' = 'horizontal'
-@input min: number = 10
-@input max: number = 90
-@input step: number = 5
-@model size: number = 50
 
-<script>
+<script lang="ts">
+  const props = props<{
+    /** Its id, unique on the page: the first panel's id is made from it. */
+    id: string
+    /** Names the drag handle for screen readers. */
+    label?: string
+    /** Side by side (horizontal) or stacked (vertical); the handle follows the matching arrow keys. */
+    orientation?: 'horizontal' | 'vertical'
+    /** The smallest share of the first panel, in percent. */
+    min?: number
+    /** The largest share of the first panel, in percent. */
+    max?: number
+    /** How far an arrow key moves the handle, in percent. */
+    step?: number
+  }>(() => ({ label: 'Resize', orientation: 'horizontal', min: 10, max: 90, step: 5 }))
+  /** The first panel's share, in percent, bound two ways with [(size)]. */
+  let size = model<number>(() => 50)
+
   let dragging = state(false)
-  const fit = (n) => Math.round(Math.min(max, Math.max(min, n)))
-  const across = () => orientation === 'horizontal'
+  const fit = (n) => Math.round(Math.min(props.max, Math.max(props.min, n)))
+  const across = () => props.orientation === 'horizontal'
   function down(event) {
     event.target.closest('[data-part="resizable-handle"]').setPointerCapture(event.pointerId)
     dragging = true
@@ -29,7 +39,7 @@
   function key(event) {
     const back = across() ? 'ArrowLeft' : 'ArrowUp'
     const forth = across() ? 'ArrowRight' : 'ArrowDown'
-    const moves = { [back]: size - step, [forth]: size + step, Home: min, End: max }
+    const moves = { [back]: size - props.step, [forth]: size + props.step, Home: props.min, End: props.max }
     if (!(event.key in moves)) return
     event.preventDefault()
     size = fit(moves[event.key])
@@ -48,21 +58,21 @@
     [&>[data-part=resizable-handle]:hover]:bg-primary [&[data-dragging=true]>[data-part=resizable-handle]]:bg-primary
     [&>[data-part=resizable-handle]:focus-visible]:outline-2 [&>[data-part=resizable-handle]:focus-visible]:outline-ring [&>[data-part=resizable-handle]:focus-visible]:outline-offset-1
   "
-  [data-orientation]="orientation"
+  [data-orientation]="props.orientation"
   [data-dragging]="dragging ? 'true' : false"
   [style]="'--ui-split: ' + size + '%'"
 >
-  <div [id]="id + '-start'" data-part="resizable-panel"><slot name="start" /></div>
+  <div [id]="props.id + '-start'" data-part="resizable-panel"><slot name="start" /></div>
   <div
     data-part="resizable-handle"
     role="separator"
     tabindex="0"
-    [aria-label]="label"
-    [aria-controls]="id + '-start'"
+    [aria-label]="props.label"
+    [aria-controls]="props.id + '-start'"
     [aria-orientation]="across() ? 'vertical' : 'horizontal'"
     [aria-valuenow]="size"
-    [aria-valuemin]="min"
-    [aria-valuemax]="max"
+    [aria-valuemin]="props.min"
+    [aria-valuemax]="props.max"
     (pointerdown)="down($event)"
     (pointermove)="move($event)"
     (pointerup)="up()"

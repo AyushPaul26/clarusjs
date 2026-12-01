@@ -9,15 +9,24 @@
   (change) first, with the value and whether it's now in; $info.reason is 'add' or 'remove', and $info.cancel() keeps it
   from happening: <chip-input … (change)="if ($event.added && !valid($event.value)) $info.cancel()" />
 --}}
-@input id: string = 'chips'
-@input label: string = 'Tags'
-@input name: string = ''
-@input placeholder: string = 'Add…'
-@input hint: string = 'Enter or comma adds; Backspace removes the last.'
-@model values: string[] = []
-@event change: { value: string; added: boolean }
 
-<script>
+<script lang="ts">
+  const props = props<{
+    /** Its id, unique on the page: its parts' ids are made from it. */
+    id?: string
+    /** The field's label. */
+    label?: string
+    /** Sends each chip with a form, under this name. */
+    name?: string
+    /** Shown while the input is empty: an example of what goes in. */
+    placeholder?: string
+    /** Help text under the field, linked to the input (aria-describedby). */
+    hint?: string
+  }>(() => ({ id: 'chips', label: 'Tags', name: '', placeholder: 'Add…', hint: 'Enter or comma adds; Backspace removes the last.' }))
+  /** The chips' values, bound two ways with [(values)]. */
+  let values = model<string[]>(() => [])
+  const emit = events<{ change: { value: string; added: boolean } }>()
+
   let text = state('')
 
   function add(raw) {
@@ -49,7 +58,7 @@
 </script>
 
 <div data-part="chip-input">
-  <label [for]="id + '-input'" data-part="label">{{ label }}</label>
+  <label [for]="props.id + '-input'" data-part="label">{{ props.label }}</label>
   <div data-part="control">
     @for (v of values; track v) {
       <span data-part="chip"
@@ -57,21 +66,21 @@
       >
     }
     <input
-      [id]="id + '-input'"
+      [id]="props.id + '-input'"
       data-part="input"
       autocomplete="off"
-      [aria-describedby]="id + '-hint'"
-      [placeholder]="placeholder"
+      [aria-describedby]="props.id + '-hint'"
+      [placeholder]="props.placeholder"
       [value]="text"
       (input)="type($event.target.value)"
       (keydown)="key($event)"
       (blur)="add(text)"
     />
   </div>
-  <p [id]="id + '-hint'" data-part="hint">{{ hint }}</p>
-  @if (name) {
+  <p [id]="props.id + '-hint'" data-part="hint">{{ props.hint }}</p>
+  @if (props.name) {
     @for (v of values; track v) {
-      <input type="hidden" [name]="name" [value]="v" />
+      <input type="hidden" [name]="props.name" [value]="v" />
     }
   }
 </div>

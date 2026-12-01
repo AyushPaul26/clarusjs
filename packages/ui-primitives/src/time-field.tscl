@@ -11,6 +11,7 @@
   import { untrack } from 'clarusjs/runtime'
   import { step, timeOrder, typeDigit } from './date-segments.js'
   const { id, label, name = '', locale = 'en-US', seconds = false, disabled = false } = props<{
+    /** Its id, unique on the page: its label and segment ids are made from it. */
     id: string
     /** The field's name, for the group and its segments. */
     label: string
@@ -20,6 +21,7 @@
     locale?: string
     /** A seconds segment; the value is then 'HH:MM:SS'. */
     seconds?: boolean
+    /** Can't be edited or focused. */
     disabled?: boolean
   }>()
   /** 'HH:MM' or 'HH:MM:SS' (24-hour), or '' while a segment is empty. */
