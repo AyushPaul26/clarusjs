@@ -540,3 +540,27 @@ test('navigation menu (#683): links stay links; a click or hover opens a panel u
   await page.keyboard.press('Escape')
   await expect(page.locator('#demo-nav-learn')).toBeHidden()
 })
+
+test('drag and drop (#684): the pointer drags a card to another column; the keyboard picks one up, moves and drops it, announced', async ({ page }) => {
+  await page.goto('/components/drag-drop')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('.board') }).first().waitFor({ state: 'attached' })
+  const column = (name: string) => page.locator(`[data-drop][aria-label="${name}"]`)
+  // Pointer: "Fix the build" from To do onto Done
+  const card = page.locator('[data-drag="Fix the build"]')
+  const target = (await column('Done').boundingBox())!
+  await card.hover()
+  await page.mouse.down()
+  await page.mouse.move(target.x + 20, target.y + target.height - 10, { steps: 8 })
+  await page.mouse.up()
+  await expect(column('Done').locator('[data-drag]')).toHaveText(['Ship 0.20', 'Fix the build'])
+  // Keyboard: "Write the docs" picked up, → to Doing, dropped there; focus stays on it
+  await page.locator('[data-drag="Write the docs"]').focus()
+  await page.keyboard.press('Space')
+  await expect(page.locator('.board [role="status"]')).toContainText('Picked up Write the docs')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.board [role="status"]')).toHaveText('Doing, position 1 of 2')
+  await page.keyboard.press('Space')
+  await expect(column('Doing').locator('[data-drag]')).toHaveText(['Write the docs', 'Review the pull request'])
+  await expect(page.locator('[data-drag="Write the docs"]')).toBeFocused()
+  await expect(page.locator('.board [role="status"]')).toHaveText('Dropped Write the docs in Doing, position 1 of 2')
+})

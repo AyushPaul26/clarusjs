@@ -1,0 +1,60 @@
+// @vitest-environment happy-dom
+// #684: drag and drop with the keyboard (the pointer is in the site's e2e): pick up with Space, move with the arrows
+// within a zone and between zones that accept the item, drop with Space, cancel with Escape; each step announced.
+import { afterEach, expect, test, vi } from 'vitest'
+import { dragDrop } from '../src/drag-drop.js'
+
+afterEach(() => { document.body.innerHTML = '' })
+const board = () => {
+  document.body.innerHTML = `<div id="board">
+    <ul data-drop="todo" aria-label="To do"><li data-drag="a" tabindex="0">A</li><li data-drag="b" tabindex="0">B</li></ul>
+    <ul data-drop="doing" aria-label="Doing"><li data-drag="c" tabindex="0">C</li></ul>
+    <ul data-drop="done" aria-label="Done" data-accept="none"></ul>
+  </div>`
+  return document.getElementById('board')!
+}
+const key = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+const item = (v: string) => document.querySelector<HTMLElement>(`[data-drag="${v}"]`)!
+
+test('Space picks up; ↓ moves the place within the zone; → to the next zone that accepts; Space drops there', () => {
+  const onDrop = vi.fn()
+  const said: string[] = []
+  dragDrop(board(), { onDrop, accept: (_i, zone) => zone.dataset.accept !== 'none', announce: (m) => said.push(m) })
+  key(item('a'), ' ')
+  expect(item('a').hasAttribute('data-grabbed')).toBe(true)
+  expect(said.at(-1)).toMatch(/^Picked up A\./)
+  key(item('a'), 'ArrowDown') // after B in To do
+  expect(said.at(-1)).toBe('To do, position 2 of 2')
+  key(item('a'), 'ArrowRight') // Doing, keeping its place (after C)
+  expect(document.querySelector('[data-drop="doing"]')!.hasAttribute('data-over')).toBe(true)
+  expect(said.at(-1)).toBe('Doing, position 2 of 2')
+  key(item('a'), 'ArrowRight') // Done doesn't accept it: Doing is the last zone that does
+  expect(said.at(-1)).toBe('Doing, position 2 of 2')
+  key(item('a'), 'ArrowUp') // before C
+  key(item('a'), ' ')
+  expect(onDrop).toHaveBeenCalledWith({ item: item('a'), from: document.querySelector('[data-drop="todo"]'), to: document.querySelector('[data-drop="doing"]'), index: 0 })
+  expect(said.at(-1)).toBe('Dropped A in Doing, position 1 of 2')
+  expect(item('a').hasAttribute('data-grabbed')).toBe(false)
+})
+
+test('Escape cancels: nothing dropped, said so', () => {
+  const onDrop = vi.fn()
+  const said: string[] = []
+  dragDrop(board(), { onDrop, announce: (m) => said.push(m) })
+  key(item('b'), 'Enter')
+  key(item('b'), 'ArrowUp')
+  key(item('b'), 'Escape')
+  expect(onDrop).not.toHaveBeenCalled()
+  expect(said.at(-1)).toBe('Cancelled. B is back where it was.')
+  expect(document.querySelector('[data-over], [data-drop-before], [data-grabbed]')).toBeNull()
+})
+
+test('without announce, a polite status region inside the root says it; stopping removes it', () => {
+  const root = board()
+  const stop = dragDrop(root, { onDrop: () => {} })
+  key(item('a'), ' ')
+  const status = root.querySelector('[role="status"]')!
+  expect(status.textContent).toMatch(/^Picked up A\./)
+  stop()
+  expect(root.querySelector('[role="status"]')).toBeNull()
+})

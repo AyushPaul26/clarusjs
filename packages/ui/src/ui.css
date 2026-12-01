@@ -1036,6 +1036,27 @@
     font-variant-numeric: tabular-nums;
   }
   /* end part */
+  /* part: drag-drop */
+  /* Drag and drop: items show they can be grabbed (and keep a touch drag from scrolling the page); the grabbed one
+     lifts; the zone under it is outlined, and a line marks where it would land. */
+  :where([data-drag]) {
+    cursor: grab;
+    touch-action: none;
+  }
+  :where([data-drag][data-grabbed]) {
+    position: relative;
+    z-index: 1;
+    cursor: grabbing;
+    box-shadow: var(--ui-shadow);
+  }
+  :where([data-drop][data-over]) {
+    outline: 2px dashed var(--ui-ring);
+    outline-offset: 2px;
+  }
+  :where([data-drop-before]) {
+    box-shadow: inset 0 2px 0 var(--ui-accent);
+  }
+  /* end part */
   /* part: sidebar */
   /* Sidebar: inline beside the page on wide screens (hidden when collapsed: its data-state, or data-sidebar on <html>
      from the remembered choice); on phones a popover panel from the left. */

@@ -26,6 +26,10 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   sites most people build, so under a base got its own, 7.5 KB. Set aside: splitting `srcset` on commas instead of
   parsing it, estimated (not measured) at about 100 B saved, too little on its own, and wrong for URLs with commas.
 
+- **Drag and drop in 1 KB** (#684). `drag-drop.js` (pointer and keyboard dragging between zones, live announcements, a
+  default status region for them) measured 1,438 B gzip; a tighter rewrite (one listener table) saved 15 B. Under 1 KB
+  only by dropping the default announcer, so every app would have to add one to be accessible. It got its own budget,
+  1.5 KB, and stays outside the package's index (like `resize-column.js`), so the 3 KB for the index is unchanged.
 
 ## TypeScript in scripts
 

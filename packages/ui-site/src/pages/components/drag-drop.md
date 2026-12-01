@@ -1,0 +1,54 @@
+---
+title: "Drag and drop"
+group: "Misc"
+order: 40
+description: "Move items between zones with the pointer, touch or the keyboard, with each step announced: a kanban board."
+---
+
+# Drag and drop
+
+<p class="lead">Move items between zones with the pointer, touch or the keyboard, with each step announced: a kanban board.</p>
+
+<dragDropDemo />
+
+## Usage
+
+`dragDrop(root, options)` from `@clarusjs/ui-primitives/drag-drop.js` (not the package's index, to keep that small) is a behaviour for `[use]`: inside `root`, items marked `data-drag` move between zones marked `data-drop`. It moves nothing itself: `onDrop` says where an item went (its zone before and after, and its index among the zone's other items), and your state, rendered with `@for`, puts it there.
+
+- **Pointer and touch:** an item drags once the pointer moves 4 px; it follows the pointer, the zone under it gets `data-over` and the item it would land before `data-drop-before`. Escape cancels.
+- **Keyboard:** make items focusable (`tabindex="0"`). Space or Enter picks one up, ↑ and ↓ move its place, ← and → move it to the previous or next zone, Space drops it, Escape puts it back.
+- **Announced:** each step is spoken ("Picked up…", "Doing, position 2 of 3", "Dropped…"), through a status region it adds inside `root`, or your own `announce`. A zone's name is its `aria-label`.
+- **Pointer Events,** not the HTML drag-and-drop API, which has no touch or keyboard.
+
+<<< ../../registry/drag-drop-demo.tscl
+
+## Options
+
+| Option | What it does |
+|---|---|
+| `onDrop({ item, from, to, index })` | where an item went; move it in your state |
+| `accept(item, zone)` | whether a zone takes an item (default: all) |
+| `items`, `zones` | the selectors (default `[data-drag]`, `[data-drop]`) |
+| `announce(message)` | says each step (default: a status region inside `root`) |
+
+## Source
+
+Copy it into `src/components/ui/` as `drag-drop.css`. It's the same as `@clarusjs/ui`'s rules for these parts, so using both looks the same. Or the Tailwind version (switch below): the same look in Tailwind utilities, `drag-drop.tw.css`, imported where Tailwind runs.
+
+<sourceFlavor name="drag-drop">
+
+<<< ../../registry/drag-drop.css
+
+<<< ../../registry/drag-drop.tw.css
+
+</sourceFlavor>
+
+## Styling
+
+- **On the parts:** `class`, `style`, `id`, `aria-*` and `data-*` written on a part's tag (from `@clarusjs/ui-primitives`) land on its root element, merged with its own.
+- **Selectors:** items have `data-drag`, and `data-grabbed` while dragged; zones have `data-drop`, and `data-over` while it's over them; the item it would land before has `data-drop-before`.
+- **Your rules win:** every rule here has zero specificity (`:where()`) and sits in `@layer components`, so your own CSS and Tailwind utilities override it.
+
+## Needs
+
+<needs name="drag-drop" />
