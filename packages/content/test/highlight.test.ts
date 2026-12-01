@@ -41,7 +41,7 @@ test('an unknown language is plain escaped text; a title and :line-numbers are s
 
 test('::: code-group: radio tabs labelled from the titles, the first checked; no JavaScript needed', () => {
   const out = md('::: code-group\n```sh [pnpm]\npnpm add x\n```\n```sh [npm]\nnpm install x\n```\n:::\n')
-  expect(out).toMatch(/^<div class="code-group"><input type="radio" name="cl-group-0" id="cl-group-0-0" checked><label for="cl-group-0-0">pnpm<\/label><div class="code-block language-sh">/)
+  expect(out).toMatch(/^<div class="code-group" style="--tabs: 2"><input type="radio" name="cl-group-0" id="cl-group-0-0" checked><label for="cl-group-0-0">pnpm<\/label><div class="code-block language-sh">/)
   expect(out).toContain('<input type="radio" name="cl-group-0" id="cl-group-0-1"><label for="cl-group-0-1">npm</label>')
   expect(out.trimEnd()).toMatch(/<\/div>\n?<\/div>$/)
 })
@@ -124,12 +124,12 @@ test('a language Shiki doesn\'t have stays plain text, and a name that isn\'t on
 test('::: code-group NAME: a named group is marked to sync (data-sync), and with codeGroups: { tag, from } gets your sync component', () => {
   const src = '::: code-group sdk\n```ts [TypeScript]\na()\n```\n```py [Python]\na()\n```\n:::\n\n::: code-group\n```sh [pnpm]\nx\n```\n:::\n'
   const plain = md(src)
-  expect(plain).toContain('<div class="code-group" data-sync="sdk"><input type="radio" name="cl-group-0" id="cl-group-0-0" checked>')
-  expect(plain).toContain('<div class="code-group"><input type="radio" name="cl-group-1"') // unnamed: as before
+  expect(plain).toContain('<div class="code-group" style="--tabs: 2" data-sync="sdk"><input type="radio" name="cl-group-0" id="cl-group-0-0" checked>')
+  expect(plain).toContain('<div class="code-group" style="--tabs: 1"><input type="radio" name="cl-group-1"') // unnamed: as before
   const synced = md(src, { codeGroups: { tag: 'codeTabs', from: '@clarusjs/theme-docs/code-tabs.tscl' } })
   expect(synced.split('\n')[0]).toBe("@import codeTabs from '@clarusjs/theme-docs/code-tabs.tscl'")
   expect(synced.match(/<codeTabs \/>/g)).toHaveLength(1) // in the named group only
-  expect(synced).toMatch(/<div class="code-group" data-sync="sdk">[\s\S]*<codeTabs \/><\/div>/)
+  expect(synced).toMatch(/<div class="code-group" style="--tabs: 2" data-sync="sdk">[\s\S]*<codeTabs \/><\/div>/)
   expect(md('::: code-group\n```sh [a]\nx\n```\n:::\n', { codeGroups: { tag: 'codeTabs', from: '/x.tscl' } })).not.toContain('@import codeTabs')
   expect(md('::: code-group a"b\n```sh [a]\nx\n```\n:::\n')).toContain('data-sync="a&quot;b"')
 })
@@ -154,4 +154,13 @@ test('C and C++ by their file extensions (.h, .hpp, .cc…), as <<< snippets nam
     expect(out, lang).toContain('--shiki-light:')
     expect(out, lang).toMatch(/>int</)
   }
+})
+
+test('::: code-group :scroll or :wrap: one tab row that scrolls, or tabs that wrap; the sync name is the rest', () => {
+  const group = (head: string) => md(`${head}\n\`\`\`sh [a]\nx\n\`\`\`\n\`\`\`sh [b]\ny\n\`\`\`\n\`\`\`sh [c]\nz\n\`\`\`\n:::\n`)
+  expect(group('::: code-group :scroll')).toContain('<div class="code-group scroll" style="--tabs: 3">')
+  expect(group('::: code-group pm :wrap')).toContain('<div class="code-group wrap" style="--tabs: 3" data-sync="pm">')
+  expect(group('::: code-group :scroll pm')).toContain('<div class="code-group scroll" style="--tabs: 3" data-sync="pm">')
+  // A tab count from the group's own blocks, not a nested group's or another group's
+  expect(group('::: code-group')).toContain('<div class="code-group" style="--tabs: 3">')
 })
