@@ -201,7 +201,7 @@ export const config: ThemeConfig = {
 
 ### Split or stacked
 
-From 1024px wide, a lesson shows a step in one of two ways, set for the whole site:
+From 1024px wide, a lesson shows a step in one of four ways. Set one for the whole site:
 
 ```ts
 learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' }, // 'split' is the default
@@ -211,9 +211,29 @@ learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' }, // 
 
 - **Pick `'split'` when steps are "read this, then type that":** short text about one block of code, its result beside it. The reader keeps the explanation in view while copying, without scrolling back. This site's [Learn](/learn/first-page) lessons are split.
 - **Pick `'stacked'` when the text walks through the code:** several blocks per step with a paragraph between each, prose that refers to "the line above", or wide code (tables, long commands) that would wrap in half the width.
-- **On a phone both are stacked:** below 1024px there's no room for two columns, so the choice only changes wider screens.
-- **How split works:** in the browser, each step's code blocks, samples and results (`.code-block`, `.sample`, `pre`, `.result`) move to a column beside the rest, in their order. A step with none stays one column. Without JavaScript a lesson is stacked.
-- **Variants:** the setting is site-wide; a lesson can't choose for itself yet ([#658](https://github.com/forinda/clarusjs/issues/658)).
+- **The `-reverse` variants lead with the code:** `'split-reverse'` puts the code column on the left, for steps where the code is the point and the text explains it; `'stacked-reverse'` puts each step's code right under its heading, then the text, at every width.
+- **On a phone, split is stacked:** below 1024px there's no room for two columns, so `'split'` and `'split-reverse'` both show the text, then the code. Screen readers and the Tab key meet the text first in both split layouts; in `'stacked-reverse'` they meet the code first, as you see it.
+- **How it works:** in the browser, each step's code blocks, code groups (whole, tabs and all), samples and results (`.code-block`, `.code-group`, `.sample`, `pre`, `.result`) move to a column beside the rest, in their order. A step with none stays one column. Without JavaScript a lesson is stacked.
+
+#### One lesson, its own layout
+
+A lesson's frontmatter picks its layout, over the site's:
+
+```md
+---
+layout: /src/layouts/lesson.tscl
+steps: true
+lessonLayout: split-reverse
+---
+```
+
+On this site, [Templates](/learn/templates) is `split-reverse` and [Pages and data](/learn/pages-and-data) is `stacked-reverse`; the other lessons follow the site's `'split'`. A value that isn't one of the four is ignored.
+
+`@clarusjs/content` passes a page's frontmatter to its layout as `frontmatter`. If your site wraps the theme's lesson layout in its own (as this site's `src/layouts/lesson.tscl` does), declare it and pass it on:
+
+```tscl
+<lessonTheme [config]="theme" [title]="props.title" [path]="props.path" [frontmatter]="props.frontmatter"><slot /></lessonTheme>
+```
 
 ## Regions at every width
 

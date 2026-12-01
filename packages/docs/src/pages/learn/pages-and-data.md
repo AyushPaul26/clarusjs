@@ -5,6 +5,7 @@ group: "Your first site"
 order: 4
 layout: /src/layouts/lesson.tscl
 steps: true
+lessonLayout: stacked-reverse
 minutes: 6
 ---
 
@@ -53,9 +54,17 @@ The page declares what `load()` returns as its inputs:
 
 Build, and each post has its own page: `dist/client/posts/hello/index.html`, and one per entry. A dynamic route without `entries()` fails the build and names the file to add.
 
-```sh
+::: code-group pm
+```sh [pnpm]
 pnpm vite build
 ```
+```sh [npm]
+npx vite build
+```
+```sh [yarn]
+yarn vite build
+```
+:::
 
 Check the types too: `clarusjs check` compares what `load()` returns with the page's inputs and reports mistakes as `file.tscl:line:col`.
 

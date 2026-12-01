@@ -10,7 +10,7 @@
 @import learnPath from './learn-path.tscl'
 @import pageHead from './page-head.tscl'
 <script lang="ts">
-  import { lessonOf, lessonsOf } from './nav.ts'
+  import { lessonOf, lessonsOf, lessonLayoutOf } from './nav.ts'
   import type { ThemeConfig, Heading } from './nav.ts'
   const props = props<{
     config: ThemeConfig
@@ -18,7 +18,9 @@
     description?: string
     path?: string
     headings?: Heading[]
-  }>(() => ({ description: '', path: '/', headings: [] }))
+    /** The page's frontmatter (from @clarusjs/content): `lessonLayout` picks this lesson's layout. */
+    frontmatter?: Record<string, unknown>
+  }>(() => ({ description: '', path: '/', headings: [], frontmatter: {} }))
 </script>
 
 @import './theme.css'
@@ -88,7 +90,7 @@
         [prev]="lessonOf(props.config, props.path).prev"
         [next]="lessonOf(props.config, props.path).next"
         [leave]="lessonOf(props.config, props.path).leave"
-        [layout]="props.config.learn?.layout ?? 'split'"
+        [layout]="lessonLayoutOf(props.config, props.frontmatter)"
       />
     </div>
   </body>

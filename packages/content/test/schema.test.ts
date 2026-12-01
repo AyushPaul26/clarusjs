@@ -43,3 +43,13 @@ test('an asynchronous schema is a clear error (pages are converted synchronously
   const later: StandardSchema = { '~standard': { version: 1, vendor: 'test', validate: async (value) => ({ value }) } }
   expect(() => page({ schema: later }, 'a.md', '---\ntitle: x\n---\n')).toThrow('src/pages/a.md: the frontmatter schema validated asynchronously; markdown({ schema }) needs a synchronous schema')
 })
+
+test('#658 review: a schema output JSON can\'t hold (a BigInt) still builds; one it can\'t serialise at all names the page', () => {
+  const withBig: StandardSchema<Record<string, unknown>> = { '~standard': { version: 1, vendor: 'test', validate: (v) => ({ value: { ...(v as object), id: 12n } }) } }
+  const out = page({ schema: withBig, layout: '/src/layouts/docs.tscl' }, 'guide/big.md', '---\ntitle: Big\n---\n\nBody\n')
+  expect(out).toContain('\\u0022id\\u0022:\\u002212\\u0022') // the BigInt as a string
+  const loop: Record<string, unknown> = { title: 'Loop' }
+  loop.self = loop
+  const circular: StandardSchema<Record<string, unknown>> = { '~standard': { version: 1, vendor: 'test', validate: () => ({ value: loop }) } }
+  expect(() => page({ schema: circular, layout: '/src/layouts/docs.tscl' }, 'guide/loop.md', '---\ntitle: Loop\n---\n\nBody\n')).toThrow(/^src\/pages\/guide\/loop\.md: frontmatter/)
+})

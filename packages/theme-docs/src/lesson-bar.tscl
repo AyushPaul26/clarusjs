@@ -7,12 +7,14 @@
 <script lang="ts">
   import { answer, finish, load, save, step, type Progress } from './progress.ts'
   import { browser } from 'clarusjs/runtime'
+  import { withBase } from 'clarusjs/navigation'
+  import type { LessonLayout } from './nav.ts'
   const props = props<{
     lesson?: string
     prev?: string
     next?: string
     leave?: string
-    layout?: 'split' | 'stacked'
+    layout?: LessonLayout
   }>(() => ({ lesson: '', prev: '', next: '', leave: '/', layout: 'split' }))
   // Progress lives in this browser; the XP chip and the progress page listen for learn:progress.
   function record(update: (p: Progress) => Progress): void {
@@ -71,7 +73,7 @@
   }
   function back() {
     if (current > 0) show(current - 1, true)
-    else if (props.prev) location.href = props.prev
+    else if (props.prev) location.href = withBase(props.prev)
   }
   function forward() {
     if (checking) {
@@ -86,12 +88,13 @@
       show(current + 1, true)
     } else {
       record((p) => finish(id ? step(p, props.lesson, id) : p, props.lesson))
-      location.href = props.next || props.leave
+      location.href = withBase(props.next || props.leave)
     }
   }
-  // Each step's code and results (code blocks, .result) go in a side column, its text in the main one ('split').
+  // Each step's code and results (code blocks, whole code groups, .result) go in a side column, its text in the main one (every layout
+  // but 'stacked'); CSS places the two by the step's classes.
   function split(step: Element): void {
-    const side = [...step.children].filter((el) => el.matches('.code-block, .sample, pre, .result'))
+    const side = [...step.children].filter((el) => el.matches('.code-block, .code-group, .sample, pre, .result'))
     if (!side.length || step.classList.contains('split')) return
     const text = document.createElement('div')
     text.className = 'step-text'
@@ -100,9 +103,16 @@
     for (const el of [...step.children]) (side.includes(el) ? aside : text).append(el)
     step.append(text, aside)
     step.classList.add('split')
+    if (props.layout === 'split-reverse') step.classList.add('reverse') // code column on the left (CSS only)
+    // stacked-reverse: the heading, then the code, then the text, in the document too (reading order = what you see)
+    if (props.layout === 'stacked-reverse') {
+      step.classList.add('stacked')
+      const h2 = text.firstElementChild?.matches('h2') ? text.firstElementChild : null
+      step.prepend(...(h2 ? [h2] : []), aside)
+    }
   }
   if (browser && steps().length) {
-    if (props.layout === 'split') steps().forEach(split)
+    if (props.layout !== 'stacked') steps().forEach(split)
     document.body.classList.add('one-step')
     const lessonBar = document.querySelector('.lesson-bar')
     if (lessonBar instanceof HTMLElement) lessonBar.hidden = false

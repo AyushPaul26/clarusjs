@@ -37,8 +37,11 @@
 /* Wide screens: what the step says on the left, its code and results on the right (the bar island groups them into
    .step-text and .step-side; without JavaScript a step is one column). */
 @media (min-width: 1024px) {
-  .lesson .step.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
-  .step-side { position: sticky; top: calc(var(--header-height) + 16px); padding-top: 24px; }
+  .lesson .step.split:not(.stacked) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+  .step.split:not(.stacked) > .step-side { position: sticky; top: calc(var(--header-height) + 16px); padding-top: 24px; }
+  /* split-reverse: code on the left, text on the right; the document keeps the text first. */
+  .lesson .step.split.reverse > .step-side { grid-column: 1; grid-row: 1; }
+  .lesson .step.split.reverse > .step-text { grid-column: 2; grid-row: 1; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

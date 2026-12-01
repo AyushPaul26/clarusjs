@@ -1,4 +1,4 @@
-{{-- A picture of the two lesson layouts (guide/docs-theme): a step's text and code beside each other, or in reading order.
+{{-- A picture of the four lesson layouts (guide/docs-theme): a step's text and code beside each other, or in reading order.
   Drawn with boxes, so it can't fall behind the theme the way a screenshot would. Static. --}}
 <div class="lesson-layouts">
   <figure class="ll-split">
@@ -8,6 +8,13 @@
     </div>
     <figcaption><code>'split'</code>: text on the left, its code and results beside it</figcaption>
   </figure>
+  <figure class="ll-split ll-split-reverse">
+    <div class="ll-page">
+      <div class="ll-side"><span class="ll-code">code</span><span class="ll-result">result</span></div>
+      <div class="ll-text"><b>Step text</b><i></i><i></i><i></i><i></i></div>
+    </div>
+    <figcaption><code>'split-reverse'</code>: code and results on the left, the text beside them</figcaption>
+  </figure>
   <figure class="ll-stacked">
     <div class="ll-page">
       <div class="ll-text"><b>Step text</b><i></i><i></i></div>
@@ -16,6 +23,15 @@
       <span class="ll-result">result</span>
     </div>
     <figcaption><code>'stacked'</code>: everything in reading order, as on a phone</figcaption>
+  </figure>
+  <figure class="ll-stacked ll-stacked-reverse">
+    <div class="ll-page">
+      <div class="ll-text"><b>Step heading</b></div>
+      <span class="ll-code">code</span>
+      <span class="ll-result">result</span>
+      <div class="ll-text"><i></i><i></i><i></i></div>
+    </div>
+    <figcaption><code>'stacked-reverse'</code>: under the heading, the code and results first, then the text</figcaption>
   </figure>
 </div>
 
