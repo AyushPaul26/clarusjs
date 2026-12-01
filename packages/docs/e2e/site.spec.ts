@@ -2916,6 +2916,10 @@ test('#373: the version menu (a slot of the theme): the current version, release
   await expect(menu.getByRole('link', { name: 'Release notes' })).toBeHidden()
   await menu.locator('summary').click()
   await expect(menu.getByRole('link', { name: `v${version} (latest)` })).toHaveAttribute('aria-current', 'true')
+  // #129: each archived version, at the same page
+  for (const { version: v } of JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8'))) {
+    await expect(menu.getByRole('link', { name: `v${v}`, exact: true })).toHaveAttribute('href', `/v${v}/guide/lists`)
+  }
   await menu.getByRole('link', { name: 'Release notes' }).click()
   await expect(page).toHaveURL(/\/releases$/)
   await context.close()

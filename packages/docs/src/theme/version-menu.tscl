@@ -1,13 +1,19 @@
 {{--
   The version menu (#373), at the top of the sidebar through the theme's sidebar-top slot: the version these docs are
-  for, and where the others and the release notes are. A <details>: it opens without JavaScript.
+  for, the same page in the others (#129), and the release notes. A <details>: it opens without JavaScript.
 --}}
-@import { version, versions } from './links.ts'
+<script lang="ts">
+  import { version, versions } from './links.ts'
+  const { path } = props<{
+    /** The page being read: each version's link goes to it. */
+    path: string
+  }>()
+</script>
 
 <details class="version-menu">
   <summary>{{ version }}</summary>
   <ul>
-    @for (v of versions; track v.href) {
+    @for (v of versions(path); track v.href) {
       <li><a [href]="v.href" [aria-current]="v.current ? 'true' : false">{{ v.label }}</a></li>
     }
     <li><a href="/releases">Release notes</a></li>

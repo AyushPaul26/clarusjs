@@ -128,9 +128,11 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       return line === -1 ? `${rel} (${page})` : `${rel}:${line + 1}`
     }
     const errors: string[] = []
+    const base = builder.config.base
+    const ignored = (href: string) => options.links?.ignore?.some((p) => (href.startsWith(base) ? href.slice(base.length - 1) : href).startsWith(p))
     for (const issue of issues) {
       const level = levels[issue.kind]
-      if (level === 'off') continue
+      if (level === 'off' || ignored(issue.href)) continue
       const text = `${locate(issue.page, issue.href)}: ${issue.message}`
       if (level === 'error' || options.links?.strict) errors.push(text)
       else builder.config.logger.warn(`clarusjs: ${text}`)

@@ -42,8 +42,9 @@ export type ClarusOptions = {
   /**
    * Build-time link checking, after every page is built. `pages`: links to pages or files that don't exist (default
    * 'error'). `anchors`: links to a #id the target page doesn't have (default 'warn'). `strict`: warnings fail too.
+   * `ignore`: path prefixes another build serves, left unchecked (archived docs: `['/v1/']`), written without the base.
    */
-  links?: { pages?: LinkLevel; anchors?: LinkLevel; outside?: LinkLevel; strict?: boolean }
+  links?: { pages?: LinkLevel; anchors?: LinkLevel; outside?: LinkLevel; strict?: boolean; ignore?: string[] }
   /**
    * Template lint levels for `clarusjs check`: `{ 'img-alt': 'off', 'accessible-name': 'error' }`. Rules warn by default.
    * @see https://clarusjs.com/guide/lint
