@@ -12,7 +12,7 @@ import { StripError } from './strip-types.ts'
 type N = { type: string; start: number; end: number; [k: string]: any }
 const TS = Parser.extend(tsPlugin() as never)
 
-export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; default?: string; defaultStart?: number; model?: true; doc?: string; start: number }
+export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; default?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
 export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number }
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
 export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[] }; blank: [number, number][] }
@@ -28,14 +28,18 @@ export function factories(code: string): Factories {
   }
   const out: Factories = { inputs: [], events: [], contexts: [], blank: [] }
   const body = ast.body as N[]
+  const imported = new Set(body.filter((s) => s.type === 'ImportDeclaration').flatMap((s) => (s.specifiers as N[]).map((x) => x.local.name as string)))
   const fail = (message: string, at: number): never => { throw new StripError(message, at) }
   // The members of a type the compiler can read: written inline, or an interface / object type alias in this script.
   const members = (t: N | undefined, what: string): N[] => {
     if (!t) return fail(`${what}<T>() needs its type: ${what}<{ … }>(), or the name of an interface in this script`, 0)
     if (t.type === 'TSTypeLiteral') return t.members
     if (t.type === 'TSTypeReference' && t.typeName.type === 'Identifier') {
+      const generic = () => fail(`${what}<${t.typeName.name}<…>>(): a generic type isn't read (its members would name its parameters); write the members here, or declare a non-generic interface`, t.start)
+      if (t.typeArguments?.params?.length || t.typeParameters?.params?.length) generic()
       for (const s of body) {
         const d = s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s
+        if ((d.type === 'TSInterfaceDeclaration' || d.type === 'TSTypeAliasDeclaration') && d.id.name === t.typeName.name && d.typeParameters?.params?.length) generic()
         if (d.type === 'TSInterfaceDeclaration' && d.id.name === t.typeName.name) {
           if (d.extends?.length) fail(`${what}<${d.id.name}>(): an interface that extends another isn't read (write its members here)`, d.start)
           return d.body.body
@@ -82,7 +86,7 @@ export function factories(code: string): Factories {
         if (value && !m.optional) fail(`props(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
         given.delete(decl.name)
         const doc = docBefore(m.start)
-        out.inputs.push({ ...decl, start: m.start, ...(value ? { default: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+        out.inputs.push({ ...decl, start: m.start, ...(value ? { default: code.slice(value.start, value.end), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })
       }
       for (const [name, value] of given) fail(`props(): "${name}" isn't a prop`, value.start)
       out.props = { name: d.id.name, keys: list.map((m) => named(m, 'props').name) }
@@ -97,6 +101,9 @@ export function factories(code: string): Factories {
       const [first, second] = call.arguments as N[]
       const keyed = first && (first.type === 'Identifier' || first.type === 'MemberExpression')
       // A script makes an island, whose context is written into the page: only through a key made public for that.
+      // An imported key (or a.b on an imported namespace): the lookup runs before the script, where a local isn't set yet.
+      const root = (n: N): N => (n.type === 'MemberExpression' ? root(n.object) : n)
+      if (keyed && !imported.has(root(first).name)) fail(`context(${code.slice(first.start, first.end)}): the key is imported from a .ts module (it's read before this script runs), e.g. import { themeKey } from './context.ts'`, first.start)
       if (!keyed) fail("context() reads through a typed key: context(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
       const value = returned(keyed ? second : first, 'context()')
       const doc = docBefore(stmt.start)

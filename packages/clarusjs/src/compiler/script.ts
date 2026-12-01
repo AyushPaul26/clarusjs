@@ -296,9 +296,15 @@ export function scriptAnnotations(code: string): { at: number; text: string }[] 
   // ponytail: a top-level name shadowed inside a nested scope is still taken as the script's own; resolve scopes if
   // that ever matters.
   const own = new Map<string, N[]>()
+  // …and which of their parameters JSDoc types: a callback passed there takes that type from context (no fallback any)
+  const typedParam = new Map<string, (i: number) => boolean>()
+  const typedBy = (doc: string | undefined, params: N[]) => {
+    const named = doc ? tags(doc).filter((t) => t.tag === 'param' && t.type && t.name && !t.name.includes('.')) : []
+    return (i: number) => { const p = params[i]; const id = p?.type === 'AssignmentPattern' ? p.left : p; return id?.type === 'Identifier' ? named.some((t) => t.name === id.name) : !!named[i] }
+  }
   for (const stmt of ast.body as N[]) {
-    if (stmt.type === 'FunctionDeclaration' && stmt.id) own.set(stmt.id.name, stmt.params)
-    if (stmt.type === 'VariableDeclaration') for (const d of stmt.declarations as N[]) if (d.id.type === 'Identifier' && isFn(d.init)) own.set(d.id.name, d.init.params)
+    if (stmt.type === 'FunctionDeclaration' && stmt.id) { own.set(stmt.id.name, stmt.params); typedParam.set(stmt.id.name, typedBy(docBefore(stmt.start), stmt.params)) }
+    if (stmt.type === 'VariableDeclaration') for (const d of stmt.declarations as N[]) if (d.id.type === 'Identifier' && isFn(d.init)) { own.set(d.id.name, d.init.params); typedParam.set(d.id.name, typedBy(docBefore(stmt.start), d.init.params)) }
   }
   const edits: { at: number; text: string }[] = []
   const targets = new Set<N>() // untyped: `: any`
@@ -322,7 +328,7 @@ export function scriptAnnotations(code: string): { at: number; text: string }[] 
     if (node.type === 'FunctionDeclaration' || (isFn(node) && ((parent?.type === 'VariableDeclarator' && key === 'init') || parent?.type === 'MethodDefinition'))) targets.add(node)
     const params = node.type === 'CallExpression' && node.callee.type === 'Identifier' ? own.get(node.callee.name) : undefined
     // A callback for a parameter with a default is typed by that default: only the others have no type.
-    if (params) (node.arguments as N[]).forEach((arg, i) => { if (isFn(arg) && params[i]?.type !== 'AssignmentPattern') targets.add(arg) })
+    if (params) (node.arguments as N[]).forEach((arg, i) => { if (isFn(arg) && params[i]?.type !== 'AssignmentPattern' && !typedParam.get(node.callee.name)?.(i)) targets.add(arg) })
     return undefined
   })
   for (const fn of new Set([...targets, ...docs.keys()])) {

@@ -35,6 +35,15 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
   const out = code.split('')
   const blank = (from: number, to: number) => { for (let i = from; i < to; i++) if (out[i] !== '\n') out[i] = ' ' }
   const typeImports: { text: string; start: number }[] = []
+  // Specifiers removed with a comma each: the one after them, or for the last one, the one before (still JavaScript).
+  const blankSpecifiers = (specs: N[]) => {
+    for (const s of specs) {
+      const after = /^\s*,/.exec(code.slice(s.end))
+      if (after) { blank(s.start, s.end + after[0].length); continue }
+      const before = /,\s*$/.exec(code.slice(0, s.start))
+      blank(before && out[before.index] === ',' ? before.index : s.start, s.end)
+    }
+  }
   const visit = (node: N, parent?: N): void => {
     if (NEEDS_CODE[node.type] && !node.declare) throw new StripError(`TypeScript that needs generated code isn't supported in a <script lang="ts">: ${NEEDS_CODE[node.type]}`, node.start)
     if (node.abstract || node.accessibility || node.override || (node.readonly && parent?.type === 'ClassBody') || node.decorators?.length) {
@@ -51,9 +60,11 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
       }
       const types = (node.specifiers as N[]).filter((s) => s.importKind === 'type')
       if (types.length) typeImports.push({ text: `import type { ${types.map((s) => code.slice(s.start, s.end).replace(/^type\s+/, '')).join(', ')} } from ${code.slice(node.source.start, node.source.end)}`, start: node.start })
-      for (const s of types) blank(s.start, s.end)
+      blankSpecifiers(types)
       return
     }
+    // export { type A, a }: the type specifiers go, with their commas
+    if (node.type === 'ExportNamedDeclaration' && node.specifiers?.length) blankSpecifiers((node.specifiers as N[]).filter((s) => s.exportKind === 'type'))
     if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') blank(node.expression.end, node.end)
     else if (node.type === 'TSNonNullExpression') blank(node.end - 1, node.end)
     else if (node.type === 'TSTypeAssertion') blank(node.start, node.expression.start)

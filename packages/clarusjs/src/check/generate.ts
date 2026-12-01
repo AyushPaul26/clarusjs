@@ -142,7 +142,14 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // <script server> (#430): its imports at the top too (node: allowed: it runs on the server only).
   const serverScript = parsed.serverScript ? splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true) : null
   if (parsed.serverScript && serverScript) {
-    for (const line of scriptTypeImports(parsed.serverScript.code)) emit(`${line}\n`) // JSDoc @import
+    if (parsed.serverScript.ts) {
+      // lang="ts": its type-only imports and top-level types at the top, as for <script lang="ts">
+      for (const t of [...(parsed.serverScript.typeImports ?? []), ...(parsed.serverScript.typeDecls ?? [])]) {
+        if (parsed.serverScript.ts.startsWith(t.text, t.start)) copy(t.text, parsed.serverScript.start + t.start)
+        else emit(t.text)
+        emit('\n')
+      }
+    } else for (const line of scriptTypeImports(parsed.serverScript.code)) emit(`${line}\n`) // JSDoc @import
     for (const imp of serverScript.imports) {
       copy(imp.text, parsed.serverScript.start + imp.start)
       emit('\n')
@@ -165,7 +172,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     if (input.doc) emit(`  ${input.doc}\n`)
     emit('  ')
     copy(input.name, input.nameStart)
-    emit(input.default !== undefined ? '?: ' : ': ')
+    emit(input.default !== undefined || input.optional ? '?: ' : ': ')
     copy(input.type, input.typeStart)
     emit('\n')
   }
@@ -278,7 +285,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     const moved = from.ts ? [...(from.typeImports ?? []), ...(from.typeDecls ?? [])].filter((t) => from.ts!.startsWith(t.text, t.start)) : []
     // props()/model()/events() statements: declared above, from what they stand for
     for (const [s, e] of from.factories ?? []) moved.push({ text: from.ts!.slice(s, e), start: s })
-    if (from.ts) body = [...body].map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('')
+    if (from.ts) body = body.split('').map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('') // UTF-16 code units, as positions are
     const cuts = [
       ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),
       ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: body.slice(imp.start, imp.start + imp.text.length) })),
@@ -653,7 +660,7 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
-    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${input.name}${input.default !== undefined ? '?' : ''}: ${input.type}`)
+    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${input.name}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
     body.push('  }')
     lines.push(`declare namespace ${ns} {`, ...body, '}')
     entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs`)

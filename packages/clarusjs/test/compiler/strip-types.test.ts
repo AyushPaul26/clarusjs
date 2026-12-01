@@ -24,7 +24,7 @@ test('type-only syntax becomes spaces; the rest, and every position, stays', () 
 
 test('type imports go (and are kept for type checking); value imports stay', () => {
   const out = stripTypes("import type { A } from './a'\nimport { b, type C } from './b'\nexport type { A }\n")
-  expect(out.code.split('\n').map((l) => l.trimEnd())).toEqual(['', "import { b,        } from './b'", '', ''])
+  expect(out.code.split('\n').map((l) => l.trimEnd())).toEqual(['', "import { b         } from './b'", '', ''])
   expect(out.typeImports.map((i) => i.text)).toEqual(["import type { A } from './a'", "import type { C } from './b'"])
 })
 

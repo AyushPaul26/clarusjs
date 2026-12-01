@@ -1,0 +1,52 @@
+// Review of #670 (second round): one test per finding.
+import { expect, test } from 'vitest'
+import { compile, parse } from '../../src/compiler/index.ts'
+import { stripTypes } from '../../src/compiler/strip-types.ts'
+import { scriptAnnotations } from '../../src/compiler/script.ts'
+import { generateTs } from '../../src/check/generate.ts'
+
+const annotate = (code: string) => {
+  let out = code
+  for (const e of [...scriptAnnotations(code)].reverse()) out = out.slice(0, e.at) + e.text + out.slice(e.at)
+  return out
+}
+const error = (src: string) => { try { compile(src, { file: 'a.tscl', target: 'client' }); return 'compiled' } catch (e) { return (e as Error).message } }
+
+test('an emoji before a typed declaration: the checker restores the TypeScript at the right place (UTF-16)', () => {
+  const src = '<script lang="ts">\n  const icon = "😀"; let count: number = 1\n</script>\n<p>{{ icon }}{{ count }}</p>\n'
+  expect(generateTs(src, '/app/a.tscl').code).toContain('const icon = "😀"; let count: number = 1')
+})
+
+test('props<T>() with a generic local interface is a located error (its members would name T)', () => {
+  expect(error('<script lang="ts">\n  interface Box<T> { value: T }\n  const props = props<Box<string>>()\n</script>\n<p></p>')).toMatch(/a\.tscl:3:\d+ .*generic/)
+})
+
+test('an optional prop without a default stays optional (a parent may leave it out)', () => {
+  const p = parse('<script lang="ts">\n  const props = props<{ label?: string; name: string }>()\n</script>\n<p></p>', 'a.tscl')
+  expect(p.inputs.map((i) => [i.name, i.optional ?? false])).toEqual([['label', true], ['name', false]])
+  expect(generateTs('<script lang="ts">\n  const props = props<{ label?: string; name: string }>()\n</script>\n<p>{{ props.name }}</p>\n', '/app/a.tscl').code).toMatch(/label\?: string\n\s+name: string/)
+})
+
+test('a <script server lang="ts">\'s type imports and types reach the checker', () => {
+  const code = generateTs("<script server lang=\"ts\">\n  import type { Item } from './types.ts'\n  interface Row { item: Item }\n  const rows: Row[] = []\n</script>\n<p></p>\n", '/app/a.tscl').code
+  expect(code).toContain("import type { Item } from './types.ts'")
+  expect(code).toContain('interface Row { item: Item }')
+})
+
+test('a callback passed to a parameter JSDoc types keeps its contextual type (no fallback any)', () => {
+  const out = annotate('/** @param {(n: number) => void} cb */\nfunction run(cb) { cb(1) }\nrun(n => n.missing)')
+  expect(out).toContain('run(n => n.missing)')
+})
+
+test('context() takes an imported key (or a member of one): a key declared in the script is a located error', () => {
+  expect(error("<script lang=\"ts\">\n  const localKey = { name: 'x', public: true }\n  const v = context(localKey)\n</script>\n<p></p>")).toMatch(/a\.tscl:3:\d+ context\(localKey\).*imported/)
+  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const v = context(keys.themeKey)\n</script>\n<p></p>")).toBe('compiled')
+})
+
+test('export { type A } and import { type A, b }: type specifiers go with their commas, the rest stays valid JavaScript', () => {
+  const js = (ts: string) => stripTypes(ts).code
+  expect(js("import { type A, b } from './b'\n").replace(/\s+/g, ' ').trim()).toBe("import { b } from './b'")
+  expect(js("import { type A, type B, c, type D } from './b'\n").replace(/\s+/g, ' ').trim()).toBe("import { c } from './b'")
+  expect(js("type A = 1\nconst a = 1\nexport { type A, a }\n").replace(/\s+/g, ' ').trim()).toBe('const a = 1 export { a }')
+  for (const ts of ["import { type A, b } from './b'\n", "type A = 1\ntype B = 2\nconst a = 1\nexport { type A, a, type B }\n"]) expect(js(ts)).toHaveLength(ts.length)
+})
