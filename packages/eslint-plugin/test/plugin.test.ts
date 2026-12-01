@@ -33,6 +33,8 @@ test('a script rule is reported at its line and column in the .tscl file', () =>
 test("the file's inputs, imported data and state()/derived()/shared() are known; other names aren't", () => {
   expect(run(counter, { 'no-undef': 'error' })).toEqual([])
   expect(where(run(counter.replace('count * 2', 'count * missing'), { 'no-undef': 'error' }))).toEqual(['6:40 no-undef'])
+  // effect() is used without an import too
+  expect(run('<script>\n  let n = state(0)\n  effect(() => { n = n + 1 })\n</script>\n<p>{{ n }}</p>\n', { 'no-undef': 'error' })).toEqual([])
 })
 
 test('a script name the template reads is used; one nothing reads is not', () => {

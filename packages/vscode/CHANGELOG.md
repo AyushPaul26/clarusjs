@@ -1,5 +1,9 @@
 # clarusjs for VS Code
 
+## Unreleased
+
+- `effect()` in a component's script needs no import, like `state()` and `derived()`: no more "Cannot find name 'effect'".
+
 ## 0.5.0
 
 - Components that declare their API in `<script lang="ts">` work in the editor: `props()` (also destructured, `const { label, size = 'sm' } = props<Props>()`), `model()`, `events()` and `context()`. 0.4.0 reported their TypeScript as an error.

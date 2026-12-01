@@ -7,7 +7,7 @@ import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
 import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, referencesNames, scriptNames, serverScriptParts, splitImports, type Signals } from './script.ts'
+import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, referencesNames, scriptNames, serverScriptParts, splitImports, usesRuntime, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -51,6 +51,8 @@ export type ComponentIR = {
   imports: ImportDecl[]
   script?: string // without its import statements, which are in scriptImports
   scriptImports: string[]
+  /** The script calls effect() without importing it. */
+  effect?: true
   /** <script server> (#430): its hoisted imports, its body (run at the top of render), and whether it awaits. */
   server?: { imports: string[]; body: string; awaits: boolean }
   dataImports: DataImport[]
@@ -652,6 +654,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     imports: parsed.imports,
     script: parsed.script ? split.body : undefined,
     scriptImports: split.imports.map((imp) => imp.text),
+    // effect() without an import (like state() and derived()): the client imports it, the server makes it a no-op
+    ...(parsed.script && usesRuntime(split.body, split.imports.map((imp) => imp.text), 'effect') ? { effect: true as const } : {}),
     ...(server ? { server } : {}),
     dataImports: parsed.dataImports,
     signals,

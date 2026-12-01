@@ -20,6 +20,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
     (kinds.has('state') || kinds.has('input')) && 'state',
     kinds.has('derived') && 'derived',
     kinds.has('shared') && 'shared',
+    ir.effect && 'effect',
     hasHoles && 'holes as __cl_holes',
     hasHoles && 'text as __cl_text',
     ir.events.length > 0 && 'on as __cl_on',

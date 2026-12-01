@@ -22,7 +22,7 @@ const fromEslint = createRequire(createRequire(import.meta.url).resolve('eslint'
 const espree = fromEslint('espree') as Required<Pick<Parser, 'parse'>>
 const eslintScope = fromEslint('eslint-scope') as { analyze(ast: unknown, options: object): ScopeManager }
 
-const RUNTIME = ['state', 'derived', 'shared'] // what a script uses without importing (see the compiler's script.ts)
+const RUNTIME = ['state', 'derived', 'shared', 'effect'] // what a script uses without importing (see the compiler's script.ts)
 
 /** Every expression a template reads, as text. */
 function* expressions(nodes: TemplateNode[]): Generator<string> {
