@@ -1,0 +1,50 @@
+{{--
+  Sortable list (#685): reorder a list by dragging (pointer or touch) or with the keyboard: Space picks an item up, ↑ ↓
+  move it, Space drops it, Escape puts it back, each step announced (drag-drop.js). Bind the order with [(value)], a
+  list of values; [labels] gives each one its text (the value itself otherwise). Items slide to their new places (FLIP),
+  except for visitors who ask for less motion.
+
+  <sortable-list label="Priorities" [labels]="names" [(value)]="order" />
+--}}
+<script lang="ts">
+  import { dragDrop } from './drag-drop.js'
+  const { label, labels = {} } = props<{
+    /** What the list is, as its accessible name (and the zone's name in announcements). */
+    label: string
+    /** Each value's text. */
+    labels?: Record<string, string>
+  }>()
+  /** The values, in their order. */
+  let value = model<string[]>(() => [])
+
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+  function wire(el: HTMLElement): () => void {
+    return dragDrop(el, {
+      onDrop: ({ item, index }) => {
+        const moved = item.dataset.drag!
+        const rows = () => [...el.querySelectorAll<HTMLElement>('[data-drag]')]
+        const before = new Map(rows().map((r) => [r, r.getBoundingClientRect().top]))
+        const next = value.filter((v) => v !== moved)
+        next.splice(index, 0, moved)
+        value = next
+        // FLIP: each row from where it was to where it is now
+        if (still()) return
+        queueMicrotask(() => {
+          for (const r of rows()) {
+            const from = before.get(r)
+            const dy = from === undefined ? 0 : from - r.getBoundingClientRect().top
+            if (dy) r.animate?.([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease' })
+          }
+        })
+      },
+    })
+  }
+</script>
+
+<div data-part="sortable-list" [use]="wire">
+  <ul data-drop="list" [aria-label]="label" data-part="sortable-items">
+    @for (v of value; track v) {
+      <li data-part="sortable-item" [data-drag]="v" tabindex="0">{{ labels[v] ?? v }}</li>
+    }
+  </ul>
+</div>

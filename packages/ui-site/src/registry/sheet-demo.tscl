@@ -3,7 +3,13 @@
 @import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
 @import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
 
-<div class="demo">
+<script lang="ts">
+  import { swipeToClose } from '@clarusjs/ui-primitives/swipe.js'
+  // Dragged toward its side, the sheet closes (Escape and Done still do)
+  const drag = (el: HTMLElement): (() => void) => swipeToClose(el.querySelector('dialog')!)
+</script>
+
+<div class="demo" [use]="drag">
   <uiDialogTrigger target="demo-sheet">Open filters</uiDialogTrigger>
   <uiDialog id="demo-sheet" data-side="right">
     @slot('title') {

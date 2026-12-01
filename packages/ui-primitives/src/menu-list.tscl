@@ -6,7 +6,7 @@
   popover="auto"
   role="menu"
   [aria-labelledby]="menu.id + '-trigger'"
-  [style]="'position-anchor: --' + menu.id + '; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline'"
+  [style]="'position-anchor: --' + menu.id + '; position-area: bottom span-x-end; position-try-fallbacks: flip-block, flip-inline'"
   data-part="menu-list"
 >
   <slot />

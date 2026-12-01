@@ -158,3 +158,17 @@ test('#review: rovingFocus keeps the tab stop on a pressed item (aria-pressed) w
   expect([a!.tabIndex, b!.tabIndex]).toEqual([-1, 0])
   stop()
 })
+
+test('#689 position, right to left: align start lines the floating element up with the anchor\'s right edge', () => {
+  document.body.innerHTML = '<div dir="rtl"><button id="a">a</button><div id="f">f</div></div>'
+  const anchor = document.getElementById('a')!
+  const floating = document.getElementById('f')!
+  const rect = (x: number, y: number, w: number, h: number) => () => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h, toJSON() {} }) as DOMRect
+  Object.defineProperty(window, 'innerHeight', { value: 600, configurable: true })
+  Object.defineProperty(window, 'innerWidth', { value: 800, configurable: true })
+  anchor.getBoundingClientRect = rect(300, 100, 80, 20)
+  floating.getBoundingClientRect = rect(0, 0, 120, 50)
+  position(floating, anchor, { align: 'start' })()
+  expect(floating.style.left).toBe('260px') // 380 − 120: right edges together
+  expect(floating.style.getPropertyValue('--transform-origin')).toBe('right top')
+})

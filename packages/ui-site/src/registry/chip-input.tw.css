@@ -65,7 +65,7 @@
     @apply flex-1 min-w-[6ch] min-h-[26px] py-0 px-(--ui-space-1) border-0 border-none bg-transparent text-(color:--ui-fg) [font:inherit] outline-none;
   }
   :where([data-part='chip']) {
-    @apply inline-flex items-center gap-[calc(var(--ui-space)_*_0.5)] pt-0 pr-[calc(var(--ui-space)_*_0.5)] pb-0 pl-(--ui-space-2) rounded-full bg-(color:--ui-accent-soft) text-[calc(var(--ui-font-size)_-_1px)];
+    @apply inline-flex items-center gap-[calc(var(--ui-space)_*_0.5)] py-0 ps-(--ui-space-2) pe-[calc(var(--ui-space)_*_0.5)] rounded-full bg-(color:--ui-accent-soft) text-[calc(var(--ui-font-size)_-_1px)];
   }
   :where([data-part='chip']) button {
     @apply min-w-[24px] min-h-[24px] border-0 border-none rounded-full bg-transparent text-(color:--ui-muted) cursor-pointer;

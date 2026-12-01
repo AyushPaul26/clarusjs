@@ -14,6 +14,7 @@ import { writeCloudflareWorker } from './cloudflare.ts'
 import { checkLinks } from './links.ts'
 import { checkRedirects, writeRedirects } from './redirects.ts'
 import { checkHeaders, writeHeaders } from './headers.ts'
+import { baseClashes, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
 import { routeParts, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
@@ -85,16 +86,16 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     // Redirect pages exist (links to old paths stay valid); their anchors are the target's, so they go unchecked.
     if (options.headers !== false) writeHeaders(out, options.headers ?? {}, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
+    // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
+    // route): their links look like the base's own. Before the redirects' old paths join the routes below.
+    for (const clash of baseClashes(builder.config.base, [...pageRoutes, ...server.map((x) => x.route)], publicFiles(builder.config.publicDir), Object.keys(options.redirects ?? {}))) {
+      builder.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
+    }
     if (options.redirects) {
       writeRedirects(out, options.redirects, basePath(builder.config.base).replace(/\/$/, ''), routes)
       const moved = Object.keys(options.redirects).map((from) => (from.length > 1 ? from.replace(/\/+$/, '') : from))
       pageRoutes.push(...moved)
       clientRoutes.push(...moved)
-    }
-    // A route starting with the base itself (/about/ base, /about route): its links look like the base's own.
-    const prefix = basePath(builder.config.base).replace(/\/$/, '')
-    if (prefix) for (const r of [...pageRoutes, ...server.map((x) => x.route)]) {
-      if (r === prefix || r.startsWith(prefix + '/')) builder.config.logger.warn(`clarusjs: route ${r} starts with the base ${builder.config.base}: links to it can't be told from links under the base; rename the route or the base`)
     }
     const issues = checkLinks({
       outDir: out,
@@ -117,7 +118,13 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       const rel = relative(builder.config.root, file).split(sep).join('/')
       // the source has the link without the base the build gave it
       const written = href.startsWith(builder.config.base) ? href.slice(builder.config.base.length - 1) : href
-      const line = readFileSync(file, 'utf8').split('\n').findIndex((l) => l.includes(href) || l.includes(written))
+      // The link as a whole value: quoted ("/x", '/x') or a Markdown link's target ((/x)); else, for a longer path, a
+      // substring (the base root's written form, '/', is in almost every line).
+      // Every line for the complete value first: '/docs/' is also inside '/docs/logo.svg' on an earlier line.
+      const whole = (l: string, x: string) => ['"', "'"].some((q) => l.includes(q + x + q)) || l.includes(`](${x})`) || l.includes(`](${x} `)
+      const lines = readFileSync(file, 'utf8').split('\n')
+      let line = lines.findIndex((l) => whole(l, href) || whole(l, written))
+      if (line === -1) line = lines.findIndex((l) => (href.length > 1 && l.includes(href)) || (written.length > 1 && l.includes(written)))
       return line === -1 ? `${rel} (${page})` : `${rel}:${line + 1}`
     }
     const errors: string[] = []

@@ -26,6 +26,17 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   sites most people build, so under a base got its own, 7.5 KB. Set aside: splitting `srcset` on commas instead of
   parsing it, estimated (not measured) at about 100 B saved, too little on its own, and wrong for URLs with commas.
 
+- **Drag and drop in 1 KB** (#684). `drag-drop.js` (pointer and keyboard dragging between zones, live announcements, a
+  default status region for them) measured 1,438 B gzip; a tighter rewrite (one listener table) saved 15 B. Under 1 KB
+  only by dropping the default announcer, so every app would have to add one to be accessible. It got its own budget,
+  1.5 KB, and stays outside the package's index (like `resize-column.js`), so the 3 KB for the index is unchanged.
+- **Counting clarusjs's runtime in a behaviour's size** (#687). `virtual-list.js` imports `effect` from
+  `clarusjs/runtime`; bundled into the measurement it read 1,142 B, of which the signal code is every island's already.
+  The size test now leaves `clarusjs` external: a behaviour's budget is what it adds to a page that has islands.
+- **Virtual grid in 1 KB** (#688, #689). `virtual-grid.js` (rows and columns, WAI-ARIA grid keys, right to left)
+  measured 1,058 B gzip. Tighter key handling (a delta table) came out larger; dropping the range dedupe (an `onRange`
+  per scroll event) still left 1,025 B. Under 1 KB only by also dropping PageUp/PageDown. It got its own budget,
+  1.25 KB, outside the index like drag-drop's.
 
 ## TypeScript in scripts
 

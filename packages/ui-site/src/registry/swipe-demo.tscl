@@ -1,0 +1,76 @@
+@import './swipe.css'
+
+<script lang="ts">
+  import { swipe } from '@clarusjs/ui-primitives/swipe.js'
+  let messages = state(['Invoice #1042 is due', 'Team lunch on Friday', 'Your build passed'])
+  /** The message whose actions are showing. */
+  let open = state('')
+  // Swiped left, a row shows its actions; right, it hides them
+  function row(el: HTMLElement): () => void {
+    return swipe(el, { onSwipe: (way) => { open = way === 'left' ? el.dataset.id! : '' } })
+  }
+  const archive = (m: string) => { messages = messages.filter((x) => x !== m) }
+</script>
+
+<div class="demo">
+  <ul class="rows" aria-label="Messages">
+    @for (m of messages; track m) {
+      <li class="row" [data-open]="open === m ? '' : false">
+        <div class="actions"><button type="button" (click)="archive(m)">Archive</button></div>
+        <div class="content" [data-id]="m" [use]="row">{{ m }}</div>
+      </li>
+    } @empty {
+      <li class="done">All caught up.</li>
+    }
+  </ul>
+</div>
+
+<style scoped>
+  :scope {
+    max-width: 360px;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  .rows {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .row {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--ui-border);
+    border-radius: calc(var(--ui-radius) - 2px);
+  }
+  .actions {
+    position: absolute;
+    inset: 0 0 0 auto;
+    display: flex;
+  }
+  .actions button {
+    width: 6rem;
+    border: 0;
+    background: var(--ui-accent);
+    color: var(--ui-accent-fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .content {
+    position: relative;
+    padding: var(--ui-space-3);
+    background: var(--ui-bg);
+  }
+  /* Swiped open, or the action focused (the keyboard's way to it): the row slides aside */
+  .row[data-open] .content,
+  .row:focus-within .content {
+    translate: -6rem;
+  }
+  .done {
+    color: var(--ui-muted-fg);
+  }
+</style>

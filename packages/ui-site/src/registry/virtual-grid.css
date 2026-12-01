@@ -1,0 +1,66 @@
+/*
+  Virtual grid: the same rules as @clarusjs/ui's ui.css for virtual-grid.js from @clarusjs/ui-primitives.
+  Copy it into src/components/ui/, @import it once, and change it to change the look.
+*/
+
+@layer theme, base, components, utilities;
+@layer components {
+  /* Focus is always visible, on every part and what's inside it. */
+  :where([data-part]):focus-visible,
+  :where([data-part]) :focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
+  }
+  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+    outline: none;
+  }
+
+  /* Virtual grid: a scrolling box of rows of cells, one height (36px: the behaviour's rowSize); the header row
+     stays at the top; a focused cell is outlined inside itself. */
+  :where([data-part='virtual-grid']) {
+    max-height: 24rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='virtual-grid']) :where([role='row']) {
+    display: flex;
+    width: max-content;
+  }
+  :where([data-part='virtual-grid']) :where([role='gridcell'], [role='columnheader']) {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 36px;
+    padding: 0 var(--ui-space-2);
+    border-inline-end: 1px solid var(--ui-border);
+    border-bottom: 1px solid var(--ui-border);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  :where([data-part='grid-header']) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ui-muted-bg);
+    font-weight: 600;
+  }
+  :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part]),
+    :where([data-part]) * {
+      transition: none !important;
+    }
+  }
+}

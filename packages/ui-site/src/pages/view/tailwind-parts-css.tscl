@@ -8,6 +8,19 @@
 @import '~/registry/number-field.css'
 @import '~/registry/checkbox-group.css'
 @import '~/registry/fieldset.css'
+@import '~/registry/toolbar.css'
+@import '~/registry/date-field.css'
+@import '~/registry/autocomplete.css'
+@import '~/registry/preview-card.css'
+@import '~/registry/menubar.css'
+@import '~/registry/nav-menu.css'
+@import '~/registry/drag-drop.css'
+@import '~/registry/sortable-list.css'
+@import '~/registry/swipe.css'
+@import '~/registry/virtual-list.css'
+@import '~/registry/virtual-grid.css'
+@import '~/registry/form.css'
+@import '~/registry/context-menu.css'
 @import '~/registry/editor.css'
 @import uiCheckbox from '~/registry/checkbox.tscl'
 @import uiSwitch from '~/registry/switch.tscl'
@@ -20,6 +33,19 @@
 @import uiCheckboxGroup from '@clarusjs/ui-primitives/checkbox-group.tscl'
 @import uiCheckboxItem from '@clarusjs/ui-primitives/checkbox-item.tscl'
 @import uiFieldset from '@clarusjs/ui-primitives/fieldset.tscl'
+@import uiToolbar from '@clarusjs/ui-primitives/toolbar.tscl'
+@import uiToolbarSeparator from '@clarusjs/ui-primitives/toolbar-separator.tscl'
+@import uiDateField from '@clarusjs/ui-primitives/date-field.tscl'
+@import uiTimeField from '@clarusjs/ui-primitives/time-field.tscl'
+@import uiAutocomplete from '@clarusjs/ui-primitives/autocomplete.tscl'
+@import uiPreviewCard from '@clarusjs/ui-primitives/preview-card.tscl'
+@import uiPreviewCardTrigger from '@clarusjs/ui-primitives/preview-card-trigger.tscl'
+@import uiMenubar from '@clarusjs/ui-primitives/menubar.tscl'
+@import uiFormErrors from '@clarusjs/ui-primitives/form-errors.tscl'
+@import uiSortableList from '@clarusjs/ui-primitives/sortable-list.tscl'
+@import uiNavMenu from '@clarusjs/ui-primitives/nav-menu.tscl'
+@import uiNavMenuTrigger from '@clarusjs/ui-primitives/nav-menu-trigger.tscl'
+@import uiNavMenuPanel from '@clarusjs/ui-primitives/nav-menu-panel.tscl'
 @import editorField from '@clarusjs/editor/components/field.tscl'
 @import editorToolbar from '@clarusjs/editor/components/toolbar.tscl'
 @import editorTool from '@clarusjs/editor/components/tool.tscl'
@@ -92,6 +118,19 @@
     <uiCombobox [id]="'p-many'" [label]="'Fruits'" [options]="fruits" [multiple]="true" [values]="['apple', 'pear']" />
   </div>
   <div data-sample="chip-input"><uiChipInput id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
+  <div data-sample="form"><uiFormErrors [errors]="[{ path: 'a', message: 'Enter a' }]" /></div>
+  <div data-sample="virtual-grid"><div data-part="virtual-grid" role="grid" aria-label="Sample" tabindex="0"><div role="rowgroup" data-part="grid-header"><div role="row"><div role="columnheader" style="width: 96px">A</div></div></div><div role="rowgroup"><div role="row"><div role="gridcell" data-row="0" data-col="0" tabindex="-1" style="width: 96px">1</div></div></div></div></div>
+  <div data-sample="virtual-list"><div data-part="virtual-list" role="region" aria-label="Sample" tabindex="0"><ul><li data-index="0" tabindex="-1">One</li><li data-index="1" tabindex="-1">Two</li></ul></div></div>
+  <div data-sample="swipe"><div data-swipe="x">Row</div><div data-swipe="y" data-swiping="">Sheet</div></div>
+  <div data-sample="sortable-list"><uiSortableList label="Sample" [value]="['a', 'b']" /></div>
+  <div data-sample="drag-drop"><ul data-drop="a" data-over="" aria-label="Zone"><li data-drag="x" tabindex="0" data-grabbed="">Grabbed</li><li data-drag="y" tabindex="0" data-drop-before="">Next</li></ul></div>
+  <div data-sample="nav-menu"><uiNavMenu id="p-nav" label="Sample"><li><uiNavMenuTrigger target="p-nav-a">A</uiNavMenuTrigger><uiNavMenuPanel id="p-nav-a"><a href="#a">Link</a></uiNavMenuPanel></li><li><a href="#b">B</a></li></uiNavMenu></div>
+  <div data-sample="menubar"><uiMenubar label="Bar"><uiMenu id="p-mb"><uiMenuTrigger role="menuitem">File</uiMenuTrigger><uiMenuList><uiMenuItem value="a">A</uiMenuItem></uiMenuList></uiMenu></uiMenubar></div>
+  <div data-sample="preview-card"><uiPreviewCardTrigger target="p-card" href="#x">link</uiPreviewCardTrigger><uiPreviewCard id="p-card">Card</uiPreviewCard></div>
+  <div data-sample="autocomplete"><uiAutocomplete id="p-ac" label="City" placeholder="Berlin" value="Ber" /></div>
+  <div data-sample="date-field"><uiDateField id="p-date" label="Date" value="2024-03-09" /><uiDateField id="p-date2" label="Too early" min="2030-01-01" value="2024-01-01" /></div>
+  <div data-sample="time-field"><uiTimeField id="p-time" label="Time" value="14:05" /></div>
+  <div data-sample="toolbar"><uiToolbar label="Tools"><button type="button">Undo</button><uiToolbarSeparator /><a href="#x">Help</a></uiToolbar><uiToolbar label="Side" orientation="vertical"><button type="button">A</button><uiToolbarSeparator orientation="horizontal" /><button type="button">B</button></uiToolbar></div>
   <div data-sample="fieldset"><uiFieldset id="p-fs" legend="Address" description="Where it goes." [disabled]="true"><div data-invalid=""><input aria-label="Street"></div></uiFieldset></div>
   <div data-sample="checkbox-group"><uiCheckboxGroup name="p-top" label="Toppings" all="All" [allValues]="['a', 'b']" [value]="['a']"><uiCheckboxItem value="a" label="A" /><uiCheckboxItem value="b" label="B" /><uiCheckboxItem value="c" label="C" [disabled]="true" /></uiCheckboxGroup></div>
   <div data-sample="number-field"><uiNumberField id="p-qty" label="Quantity" [min]="0" [value]="0" [format]="{ style: 'percent' }" /></div>

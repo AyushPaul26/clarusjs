@@ -25,7 +25,13 @@ export default defineConfig({
 })
 ```
 
-**2. Links as if the site were at the root.** In templates and Markdown, `href="/guide"`, `src="/logo.svg"` and `[href]="link"` get the base when the page is built: the page has `/my-lib/guide`.
+**2. Links as if the site were at the root.** In templates and Markdown, `href="/guide"`, `src="/logo.svg"` and `[href]="link"` get the base when the page is built: the page has `/my-lib/guide`. So do `action`, `poster` and each image in a `srcset`:
+
+```html
+<img src="/logo.svg" srcset="/logo.svg 1x, /logo.svg 2x" alt="clarusjs" width="40" height="40">
+```
+
+<img class="base-srcset" src="/logo.svg" srcset="/logo.svg 1x, /logo.svg 2x" alt="clarusjs" width="40" height="40">
 
 **3. URLs built in code go through `withBase()`.** A `fetch()` URL is only a string to the compiler, so the island adds the base itself. This one loads a file from `public/` (`public/recipes/changelog.json`):
 

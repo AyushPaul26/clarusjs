@@ -17,7 +17,7 @@ const clarus = (path: string) => pathToFileURL(resolve(import.meta.dirname, '../
 const runtime = clarus('runtime/server.ts')
 async function render(name: string, props: Record<string, unknown>, slots?: Record<string, string>): Promise<string> {
   const { code, stateful } = compile(part(name), { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js`, collapseWhitespace: true })
-  const mod = await import(`data:text/javascript,${encodeURIComponent(code.replaceAll("'clarusjs/runtime/server'", `'${runtime}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.js')).href}'`))}`)
+  const mod = await import(`data:text/javascript,${encodeURIComponent(code.replaceAll("'clarusjs/runtime/server'", `'${runtime}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.js')).href}'`).replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${pathToFileURL(resolve(import.meta.dirname, '../src', `${f}.js`)).href}'`))}`)
   void stateful
   return unscoped(await mod.render(props, slots))
 }
@@ -34,7 +34,7 @@ test('dialog: a native <dialog>, labelled by its title; its trigger and close ar
 
 test('popover: the popover attribute, anchored to its trigger with CSS anchor positioning; side and align as data-', async () => {
   const pop = await render('popover', { id: 'p', side: 'top', align: 'start' }, { default: 'Hi' })
-  expect(pop).toBe('<div id="p" popover="auto" data-part="popover" data-side="top" data-align="start" style="position-anchor: --p; position-area: top span-right; position-try-fallbacks: flip-block, flip-inline">Hi</div>')
+  expect(pop).toBe('<div id="p" popover="auto" data-part="popover" data-side="top" data-align="start" style="position-anchor: --p; position-area: top span-x-end; position-try-fallbacks: flip-block, flip-inline">Hi</div>')
   expect(await render('popover-trigger', { target: 'p' }, { default: 'Open' })).toBe('<button type="button" popovertarget="p" style="anchor-name: --p" data-part="trigger">Open</button>')
   expect(await render('popover', { id: 'p' }, { default: 'x' })).toContain('position-area: bottom;')
   expect(statefulOf('popover')).toBe(false)
@@ -84,8 +84,8 @@ test('every part type-checks and lints clean (clarusjs check --strict, as a proj
   symlinkSync(resolve(import.meta.dirname, '../node_modules/clarusjs'), resolve(root, 'node_modules/clarusjs'), 'junction') // the combobox imports clarusjs/fetch
   mkdirSync(resolve(root, 'node_modules/@clarusjs'))
   symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/@clarusjs/ui-primitives'), 'junction') // tabs import its behaviours
-  // The parts, and the modules they import beside them (context keys: checkbox-group-key.js and its types)
-  for (const f of readdirSync(resolve(import.meta.dirname, '../src')).filter((f: string) => f.endsWith('.tscl') || f.endsWith('-key.js') || f.endsWith('-key.d.ts'))) {
+  // The parts, and the modules they import beside them (context keys, date-segments.js) with their types
+  for (const f of readdirSync(resolve(import.meta.dirname, '../src')).filter((f: string) => /\.(tscl|js|d\.ts)$/.test(f))) {
     cpSync(resolve(import.meta.dirname, '../src', f), resolve(root, 'src/components', f))
   }
   const typescript = resolve(import.meta.dirname, '../node_modules/typescript')
@@ -178,7 +178,7 @@ test('menu: a popover list of menu items opened by its trigger, named from conte
 `
   expect(await renderPage(page, ['menu', 'menu-trigger', 'menu-list', 'menu-item'])).toBe('<div data-part="menu">'
     + '<button type="button" id="file-trigger" popovertarget="file-list" aria-haspopup="menu" aria-controls="file-list" aria-expanded="false" style="anchor-name: --file" data-part="trigger">File</button>'
-    + '<div id="file-list" popover="auto" role="menu" aria-labelledby="file-trigger" style="position-anchor: --file; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline" data-part="menu-list">'
+    + '<div id="file-list" popover="auto" role="menu" aria-labelledby="file-trigger" style="position-anchor: --file; position-area: bottom span-x-end; position-try-fallbacks: flip-block, flip-inline" data-part="menu-list">'
     + '<button type="button" role="menuitem" tabindex="-1" data-value="new" data-menu="file" data-part="menu-item">New</button>'
     + '<button type="button" role="menuitem" tabindex="-1" data-value="open" data-menu="file" aria-disabled="true" data-part="menu-item">Open…</button>'
     + '</div></div>')
@@ -307,4 +307,121 @@ test('#675 fieldset: a native fieldset and legend (disabled disables every contr
   expect(off).toBe('<fieldset data-part="fieldset" id="bill" disabled data-disabled="" aria-describedby="bill-description"><legend data-part="legend">Billing</legend>'
     + '<p id="bill-description" data-part="description">As on your card.</p><input></fieldset>')
   expect(statefulOf('fieldset')).toBe(false) // validity rolls up in CSS (:has([data-invalid])), disabling is the browser's
+})
+
+test('#676 toolbar: role toolbar, named and oriented, its controls one Tab stop (an island); a separator across it', async () => {
+  expect(await render('toolbar', { label: 'Formatting' }, { default: '<button>B</button>' })).toBe(
+    '<div role="toolbar" data-part="toolbar" aria-label="Formatting" aria-orientation="horizontal" data-orientation="horizontal"><button>B</button></div>')
+  expect(await render('toolbar', { label: 'Tools', orientation: 'vertical' }, { default: '' })).toContain('aria-orientation="vertical"')
+  expect(statefulOf('toolbar')).toBe(true)
+  // A separator runs across the toolbar: vertical in a row of buttons
+  expect(await render('toolbar-separator', {})).toBe('<div role="separator" data-part="toolbar-separator" aria-orientation="vertical"></div>')
+  expect(await render('toolbar-separator', { orientation: 'horizontal' })).toContain('aria-orientation="horizontal"')
+  expect(statefulOf('toolbar-separator')).toBe(false)
+})
+
+test('#677 context menu: a region holding its content and a menu list (the menu parts, by context); an island', async () => {
+  const page = `@import contextMenu from './context-menu.tscl'
+@import menuList from './menu-list.tscl'
+@import menuItem from './menu-item.tscl'
+<contextMenu id="files">
+  <p tabindex="0">report.pdf</p>
+  <menuList><menuItem value="open">Open</menuItem><menuItem value="delete">Delete</menuItem></menuList>
+</contextMenu>
+`
+  const html = await renderPage(page, ['context-menu', 'menu-list', 'menu-item'])
+  expect(html).toMatch(/^<div data-part="context-menu"><p tabindex="0">report\.pdf<\/p><div id="files-list" popover="auto" role="menu"/)
+  expect(html).toContain('<button type="button" role="menuitem" tabindex="-1" data-value="open" data-menu="files" data-part="menu-item">Open</button>')
+  expect(statefulOf('context-menu')).toBe(true)
+})
+
+test('#678 date field: a group of spinbutton segments in the locale\'s order, values from [value]; a hidden input for forms', async () => {
+  const html = await render('date-field', { id: 'dob', label: 'Date of birth', name: 'dob', value: '2024-03-09' })
+  expect(html).toMatch(/^<div data-part="date-field" role="group" aria-labelledby="dob-label" data-filled="">/)
+  expect(html).toContain('<span id="dob-label" data-part="label">Date of birth</span>')
+  const segs = [...html.matchAll(/role="spinbutton"[^>]*data-segment="(\w+)"[^>]*aria-valuenow="(\d+)"[^>]*aria-valuetext="([^"]*)"[^>]*>([^<]*)</g)].map((m) => `${m[1]}=${m[2]}:${m[3]}:${m[4]}`)
+  expect(segs).toEqual(['month=3:March:03', 'day=9:9:09', 'year=2024:2024:2024'])
+  expect(html).toContain('<span data-part="literal" aria-hidden="true">/</span>')
+  expect(html).toContain('<input type="hidden" name="dob" value="2024-03-09">')
+  // German order; an empty field shows placeholders, read as "Empty"
+  const de = await render('date-field', { id: 'd', label: 'Datum', locale: 'de-DE' })
+  expect([...de.matchAll(/data-segment="(\w+)"/g)].map((m) => m[1])).toEqual(['day', 'month', 'year'])
+  expect(de).toMatch(/data-segment="day"[^>]*aria-valuetext="Empty"[^>]*data-placeholder=""[^>]*>dd</)
+  expect(statefulOf('date-field')).toBe(true)
+})
+
+test('#679 time field: hour and minute segments (and AM/PM where the locale uses it), seconds on request; 24-hour value', async () => {
+  const us = await render('time-field', { id: 't', label: 'Start', name: 'start', value: '14:05' })
+  const segs = (html: string) => [...html.matchAll(/data-segment="(\w+)"[^>]*>([^<]*)</g)].map((m) => `${m[1]}=${m[2]}`)
+  expect(segs(us)).toEqual(['hour=02', 'minute=05', 'dayPeriod=PM'])
+  expect(us).toContain('<input type="hidden" name="start" value="14:05">')
+  expect(segs(await render('time-field', { id: 't', label: 'Start', locale: 'en-GB', seconds: true, value: '09:30:15' }))).toEqual(['hour=09', 'minute=30', 'second=15'])
+  expect(segs(await render('time-field', { id: 't', label: 'Start' }))).toEqual(['hour=hh', 'minute=mm', 'dayPeriod=AM'].map((s) => s.replace('AM', '--')))
+  expect(statefulOf('time-field')).toBe(true)
+})
+
+test('#680 autocomplete: a text input with the combobox role (list autocomplete), its suggestions listbox closed; an island', async () => {
+  const html = await render('autocomplete', { id: 'city', label: 'City', name: 'city', suggestions: ['Berlin', 'Bern'], value: 'Be' })
+  expect(html).toContain('<label for="city" data-part="label">City</label>')
+  expect(html).toMatch(/<input id="city" type="text" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="city-listbox"[^>]* name="city"[^>]* value="Be"/)
+  expect(html).toMatch(/<ul id="city-listbox" role="listbox" aria-label="City" data-part="listbox" hidden>/)
+  expect(await render('autocomplete', { id: 'c', label: 'C', inline: true })).toContain('aria-autocomplete="both"')
+  expect(statefulOf('autocomplete')).toBe(true)
+})
+
+test('#681 preview card: a hint popover anchored to its trigger link (interestfor); the trigger is the small island', async () => {
+  expect(await render('preview-card', { id: 'p' }, { default: '<b>clarusjs</b>' })).toBe(
+    '<div id="p" popover="hint" data-part="preview-card" data-side="bottom" style="position-anchor: --p; position-area: bottom; position-try-fallbacks: flip-block, flip-inline"><b>clarusjs</b></div>')
+  expect(await render('preview-card-trigger', { target: 'p', href: '/x' }, { default: 'clarusjs' })).toBe(
+    '<a href="/x" interestfor="p" data-part="preview-card-trigger" style="anchor-name: --p; interest-delay: 600ms 300ms">clarusjs</a>')
+  expect(statefulOf('preview-card')).toBe(false)
+  expect(statefulOf('preview-card-trigger')).toBe(true)
+})
+
+test('#682 menubar: role menubar, named, around menus whose triggers are menu items; an island', async () => {
+  const page = `@import menubar from './menubar.tscl'
+@import menu from './menu.tscl'
+@import menuTrigger from './menu-trigger.tscl'
+@import menuList from './menu-list.tscl'
+@import menuItem from './menu-item.tscl'
+<menubar label="Editor">
+  <menu id="file"><menuTrigger role="menuitem">File</menuTrigger><menuList><menuItem value="new">New</menuItem></menuList></menu>
+</menubar>
+`
+  const html = await renderPage(page, ['menubar', 'menu', 'menu-trigger', 'menu-list', 'menu-item'])
+  expect(html).toMatch(/^<div role="menubar" data-part="menubar" aria-label="Editor"><div data-part="menu"><button type="button" id="file-trigger" popovertarget="file-list"[^>]*role="menuitem"/)
+  expect(statefulOf('menubar')).toBe(true)
+})
+
+test('#683 navigation menu: a nav list of links and triggers; each trigger a popovertarget button for a panel anchored to the bar', async () => {
+  const page = `@import navMenu from './nav-menu.tscl'
+@import navMenuTrigger from './nav-menu-trigger.tscl'
+@import navMenuPanel from './nav-menu-panel.tscl'
+<navMenu id="main" label="Main">
+  <li><navMenuTrigger target="products">Products</navMenuTrigger><navMenuPanel id="products"><a href="/a">A</a></navMenuPanel></li>
+  <li><a href="/pricing">Pricing</a></li>
+</navMenu>
+`
+  const html = await renderPage(page, ['nav-menu', 'nav-menu-trigger', 'nav-menu-panel'])
+  expect(html).toMatch(/^<nav data-part="nav-menu" aria-label="Main" style="anchor-name: --main"><ul data-part="nav-list">/)
+  expect(html).toContain('<button type="button" popovertarget="products" aria-controls="products" aria-expanded="false" data-part="nav-trigger">Products</button>')
+  expect(html).toContain('<div id="products" popover="auto" data-part="nav-panel" style="position-anchor: --main; position-area: bottom span-all; width: anchor-size(width)"><a href="/a">A</a></div>')
+  expect(html).toContain('<span data-part="nav-indicator" aria-hidden="true"></span></nav>')
+  expect(statefulOf('nav-menu')).toBe(true)
+  expect(statefulOf('nav-menu-trigger')).toBe(false)
+  expect(statefulOf('nav-menu-panel')).toBe(false)
+})
+
+test('#685 sortable list: a named list (one drop zone) of draggable, focusable items in [value]\'s order; an island', async () => {
+  const html = await render('sortable-list', { label: 'Priorities', value: ['b', 'a'], labels: { a: 'Alpha', b: 'Beta' } })
+  expect(html).toMatch(/^<div data-part="sortable-list"><ul data-drop="list" aria-label="Priorities" data-part="sortable-items">/)
+  expect([...html.matchAll(/<li data-part="sortable-item" data-drag="(\w)" tabindex="0">(\w+)</g)].map((m) => `${m[1]}=${m[2]}`)).toEqual(['b=Beta', 'a=Alpha'])
+  expect(statefulOf('sortable-list')).toBe(true)
+})
+
+test('#691 form errors: hidden without errors; with them an alert listing each message as a link to its field', async () => {
+  expect(await render('form-errors', { errors: [] })).toBe('<div data-part="form-errors" role="alert" tabindex="-1" hidden></div>')
+  expect(statefulOf('form-errors')).toBe(true) // its links focus their fields
+  const html = await render('form-errors', { errors: [{ path: 'email', message: 'Enter an email' }, { path: 'name', message: 'Enter your name' }], ids: { email: 'acct-email' } })
+  expect(html).toContain('<p data-part="form-errors-title">There is a problem</p><ul><li><a href="#acct-email">Enter an email</a></li><li><a href="#name">Enter your name</a></li></ul>')
 })

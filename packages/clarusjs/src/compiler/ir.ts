@@ -24,7 +24,7 @@ export type IRNode =
   // name '...': a spread (#405); skip: the names written on the element (lowercase), where: its place, for warnings.
   // content: a textarea's value, written as its text in HTML (a value attribute means nothing there); the browser
   // still sets the property.
-  // base: under Vite's base, a spread's (or passed attributes') URL attributes get it.
+  // base: under Vite's base, a URL attribute's value gets it, or a spread's (or passed attributes') URL attributes.
   | { kind: 'attr'; name: string; value: { expr: string } | { parts: (string | { expr: string })[] }; reactive: boolean; index: number; tag: string; skip?: string[]; where?: string; content?: true; base?: string }
   // [engine]="f": an element connected to a form from clarusjs/forms (marked data-cl-form="index").
   | { kind: 'connect'; expr: string; index: number }
@@ -596,12 +596,10 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         for (const e of exprs) checkExpr(e.expr, file, source, e.start)
         const reactive = stateful && exprs.some((e) => referencesNames(e.expr, scriptScope) || referencesNames(e.expr, loopNames))
         const written = a.kind === 'prop' ? { expr: a.expr } : { parts: a.parts.map((p) => (typeof p === 'string' ? p : { expr: p.expr })) }
-        // Under a base, a URL attribute's value goes through baseUrl(): the base once, for a root-relative URL.
-        const value = base && isBaseAttr(a.name)
-          ? { expr: `__cl_baseUrl(${JSON.stringify(base)}, ${JSON.stringify(a.name)}, ${a.kind === 'prop' ? `(${a.expr})` : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`})` }
-          : written
+        // Under a base, a URL attribute carries it (the emitters pass its value through baseUrl(): the base once, for a
+        // root-relative URL); the value keeps the shape it has without one.
         const content = node.tag === 'textarea' && a.name === 'value'
-        const node_ = { kind: 'attr' as const, name: a.name, value, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}) }
+        const node_ = { kind: 'attr' as const, name: a.name, value: written, reactive, index: -1, tag: node.tag, ...(content ? { content: true as const } : {}), ...(base && isBaseAttr(a.name) ? { base } : {}) }
         if (content) textareaValue = a.kind === 'prop' ? a.expr : `[${a.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${p.expr})`)).join(', ')}].join('')`
         if (reactive) dynamic.push(node_)
         out.push(node_)

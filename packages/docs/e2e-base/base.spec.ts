@@ -3,18 +3,17 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const BASE = '/clarusjs/'
-/** Every same-origin URL a page refers to (links, images, scripts, stylesheets, icons). */
-const urls = (page: Page) => page.evaluate(() => [...document.querySelectorAll('[href], [src]')].flatMap((el) => {
-  const raw = el.getAttribute('href') ?? el.getAttribute('src') ?? ''
-  if (!raw.startsWith('/') || raw.startsWith('//')) return []
-  return [raw]
+/** Every same-origin URL a page refers to: links, images (each srcset candidate too), scripts, stylesheets, icons, forms, video posters. */
+const urls = (page: Page) => page.evaluate(() => [...document.querySelectorAll('[href], [src], [srcset], [action], [poster]')].flatMap((el) => {
+  const raw = [el.getAttribute('href'), el.getAttribute('src'), el.getAttribute('action'), el.getAttribute('poster'), ...(el.getAttribute('srcset') ?? '').split(',').map((c) => c.trim().split(/\s+/)[0])]
+  return raw.filter((u): u is string => !!u && u.startsWith('/') && !u.startsWith('//'))
 }))
 
 test('pages refer only to URLs under the base, and those load', async ({ page, request }) => {
   const errors: string[] = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   const seen = new Set<string>()
-  for (const path of ['', 'guide/deploy', 'guide/markdown', 'learn/first-page', 'components/dialog']) {
+  for (const path of ['', 'guide/deploy', 'guide/deploy-under-a-path', 'guide/markdown', 'learn/first-page', 'components/dialog']) {
     const res = await page.goto(BASE + path)
     expect(res?.status(), path).toBe(200)
     const found = await urls(page)
@@ -25,6 +24,10 @@ test('pages refer only to URLs under the base, and those load', async ({ page, r
     expect((await request.get(u)).status(), u).toBe(200)
   }
   expect(errors).toEqual([])
+  // One srcset on the site (guide/deploy-under-a-path), each candidate under the base
+  expect([...seen].filter((u) => u.endsWith('/logo.svg') && u.startsWith(BASE)).length).toBeGreaterThan(0)
+  await page.goto(BASE + 'guide/deploy-under-a-path')
+  await expect(page.locator('img.base-srcset')).toHaveAttribute('srcset', `${BASE}logo.svg 1x, ${BASE}logo.svg 2x`)
 })
 
 test('the sidebar and a Markdown link navigate within the base', async ({ page }) => {

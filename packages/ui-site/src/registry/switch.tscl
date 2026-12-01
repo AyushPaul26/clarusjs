@@ -50,18 +50,18 @@
       content: '';
       position: absolute;
       top: 2px;
-      left: 2px;
+      inset-inline-start: 2px;
       width: 16px;
       height: 16px;
       border-radius: 999px;
       background: var(--ui-bg);
-      transition: transform 150ms;
+      transition: inset-inline-start 150ms;
     }
     :where([data-part='switch']) input:checked {
       background: var(--ui-accent);
     }
     :where([data-part='switch']) input:checked::after {
-      transform: translateX(16px);
+      inset-inline-start: calc(100% - 18px);
     }
     :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
       opacity: 0.55;

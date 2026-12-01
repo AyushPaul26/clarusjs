@@ -1,0 +1,66 @@
+/*
+  Context menu: the same rules as @clarusjs/ui's ui.css for context-menu.tscl from @clarusjs/ui-primitives.
+  Copy it into src/components/ui/, @import it once, and change it to change the look.
+*/
+
+@layer theme, base, components, utilities;
+@layer components {
+  /* Focus is always visible, on every part and what's inside it. */
+  :where([data-part]):focus-visible,
+  :where([data-part]) :focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
+  }
+  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+    outline: none;
+  }
+
+  /* Menu: the list below its trigger, items as full-width rows; the focused one is tinted. */
+  :where([data-part='menu']) {
+    display: inline-block;
+  }
+  :where([data-part='menu-list']) {
+    margin: var(--ui-space-1) 0;
+    padding: var(--ui-space-1);
+    min-width: 160px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-popover);
+    color: var(--ui-popover-fg);
+    color: var(--ui-fg);
+    box-shadow: var(--ui-shadow);
+  }
+  :where([data-part='menu-item']) {
+    display: block;
+    width: 100%;
+    padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
+    border: 0;
+    border-radius: calc(var(--ui-radius) - 2px);
+    background: none;
+    color: inherit;
+    font: var(--ui-font-size) var(--ui-font);
+    text-align: start;
+    cursor: pointer;
+  }
+  :where([data-part='menu-item']):is(:hover, :focus-visible) {
+    background: var(--ui-accent-soft);
+  }
+  :where([data-part='menu-item'])[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Context menu: what it holds keeps the browser from showing its own long-press callout (iOS), so a long press opens
+     the menu; the menu itself is the menu's own list. */
+  :where([data-part='context-menu']) {
+    -webkit-touch-callout: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part]),
+    :where([data-part]) * {
+      transition: none !important;
+    }
+  }
+}

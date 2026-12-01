@@ -364,3 +364,374 @@ test('fieldset (#675): disabling it disables every field inside; an invalid fiel
   await postcode.fill('12345')
   await expect(page.locator('#demo-billing:has([data-invalid])')).toHaveCount(0)
 })
+
+test('toolbar (#676): one Tab stop; the arrows move between its controls, Home and End jump, Tab leaves', async ({ page }) => {
+  await page.goto('/components/toolbar')
+  const bar = page.getByRole('toolbar', { name: 'Formatting' })
+  await page.locator('cl-island[c="toolbar"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const bold = bar.getByRole('button', { name: 'Bold' })
+  await bold.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(bar.getByRole('button', { name: 'Italic' })).toBeFocused()
+  await page.keyboard.press('ArrowRight') // past the separator
+  await expect(bar.getByRole('button', { name: 'Undo' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.demo .out').nth(2)).toHaveText('Undo')
+  await page.keyboard.press('End')
+  await expect(bar.getByRole('link', { name: 'Help' })).toBeFocused()
+  await page.keyboard.press('ArrowRight') // loops
+  await expect(bold).toBeFocused()
+  // One Tab stop: only the current control is in the Tab order
+  expect(await bar.evaluate((el) => [...el.querySelectorAll('button, a[href]')].filter((c) => (c as HTMLElement).tabIndex === 0).length)).toBe(1)
+  await page.keyboard.press('Space')
+  await expect(page.locator('.demo .out').first()).toHaveText('on')
+  await expect(bar.getByRole('separator').first()).toHaveAttribute('aria-orientation', 'vertical')
+})
+
+test('context menu (#677): right-click opens it at the pointer; keys move and choose; Escape closes; Shift+F10 opens it under the focused element', async ({ page }) => {
+  await page.goto('/components/context-menu')
+  await page.locator('cl-island[c="context-menu"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const file = page.locator('.demo .file')
+  const menu = page.getByRole('menu')
+  const box = (await file.boundingBox())!
+  await page.mouse.click(box.x + 40, box.y + 20, { button: 'right' })
+  await expect(menu).toBeVisible()
+  const at = (await menu.boundingBox())!
+  expect(Math.abs(at.x - (box.x + 40))).toBeLessThan(3) // where the pointer was
+  expect(Math.abs(at.y - (box.y + 20))).toBeLessThan(3)
+  await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeHidden()
+  await expect(page.locator('.demo .out')).toHaveText('rename')
+  await expect(file).toBeFocused() // focus back where it was
+  // From the keyboard: Shift+F10 on the focused content, under it; Escape closes and returns focus
+  await page.keyboard.press('Shift+F10')
+  await expect(menu).toBeVisible()
+  const under = (await menu.boundingBox())!
+  expect(under.y).toBeGreaterThanOrEqual(box.y + box.height - 2)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(file).toBeFocused()
+})
+
+test('date field (#678): segments in the locale\'s order, typed with the keyboard; the value once complete', async ({ page }) => {
+  await page.goto('/components/date-field')
+  const born = page.getByRole('group', { name: 'Date of birth' })
+  await page.locator('cl-island[c="date-field"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  await expect(born.getByRole('spinbutton')).toHaveCount(3)
+  const month = born.getByRole('spinbutton', { name: 'month' })
+  await expect(month).toHaveAttribute('aria-valuetext', 'July')
+  await month.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('.demo .out').first()).toHaveText('1990-08-14')
+  // German order: day, month, year; typing fills each and moves on
+  const de = page.getByRole('group', { name: 'Beginn' })
+  expect(await de.getByRole('spinbutton').evaluateAll((s) => s.map((e) => e.getAttribute('data-segment')))).toEqual(['day', 'month', 'year'])
+  await de.getByRole('spinbutton', { name: 'day' }).focus()
+  await page.keyboard.type('0502')
+  await expect(de.getByRole('spinbutton', { name: 'year' })).toBeFocused()
+  await page.keyboard.type('2025')
+  await expect(page.locator('.demo .out').nth(1)).toHaveText('2025-02-05')
+  await expect(page.locator('.demo [data-part="date-field"]').nth(1)).toHaveAttribute('data-invalid', '') // before min
+})
+
+test('time field (#679): hour, minute and AM/PM; ↑ on AM/PM; a 24-hour field with seconds', async ({ page }) => {
+  await page.goto('/components/time-field')
+  const opens = page.getByRole('group', { name: 'Opens at' })
+  await page.locator('cl-island[c="time-field"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  await opens.getByRole('spinbutton', { name: 'AM/PM' }).focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('.demo .out').first()).toHaveText('21:30')
+  const alarm = page.getByRole('group', { name: 'Alarm (24-hour, with seconds)' })
+  await expect(alarm.getByRole('spinbutton')).toHaveCount(3)
+  await alarm.getByRole('spinbutton', { name: 'hour' }).focus()
+  await page.keyboard.type('230500')
+  await expect(page.locator('.demo .out').nth(1)).toHaveText('23:05:00')
+})
+
+test('autocomplete (#680): typed text is the value; suggestions filter; ↓ Enter take one; [inline] completes in place', async ({ page }) => {
+  await page.goto('/components/autocomplete')
+  await page.locator('cl-island[c="autocomplete"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const city = page.getByRole('combobox', { name: 'City', exact: true })
+  await city.pressSequentially('bu')
+  const list = page.getByRole('listbox', { name: 'City', exact: true })
+  await expect(list.getByRole('option')).toHaveText(['Bucharest', 'Budapest'])
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(city).toHaveValue('Budapest')
+  await expect(list).toBeHidden()
+  await expect(page.locator('.demo .out').first()).toHaveText('Budapest')
+  // Free text: anything typed stays the value
+  await city.fill('')
+  await city.pressSequentially('Mombasa')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.demo .out').first()).toHaveText('Mombasa')
+  // In place: "Nai" fills in "robi", selected
+  const from = page.getByRole('combobox', { name: 'From (completes in place)' })
+  await from.pressSequentially('Nai')
+  await expect(from).toHaveValue('Nairobi')
+  expect(await from.evaluate((el) => [(el as HTMLInputElement).selectionStart, (el as HTMLInputElement).selectionEnd])).toEqual([3, 7])
+})
+
+test('preview card (#681): opens after hovering the link, stays while on the card, closes after leaving; focus opens it', async ({ page }) => {
+  await page.goto('/components/preview-card')
+  await page.locator('cl-island[c="preview-card-trigger"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const link = page.locator('.demo').getByRole('link', { name: 'clarusjs', exact: true })
+  const card = page.locator('#demo-repo')
+  await link.hover()
+  await expect(card).toBeVisible({ timeout: 3000 })
+  await card.hover() // onto the card: it stays
+  await page.waitForTimeout(800)
+  await expect(card).toBeVisible()
+  await page.mouse.move(0, 0)
+  await expect(card).toBeHidden({ timeout: 3000 })
+  await link.focus()
+  await expect(card).toBeVisible({ timeout: 3000 })
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+})
+
+test('menubar (#682): ← → between menus; ↓ opens one; inside, → opens the next; hovering another switches', async ({ page }) => {
+  await page.goto('/components/menubar')
+  await page.locator('cl-island[c="menubar"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const bar = page.getByRole('menubar', { name: 'Editor' })
+  const file = bar.getByRole('menuitem', { name: 'File' })
+  await file.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(bar.getByRole('menuitem', { name: 'Edit' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Undo' })).toBeFocused()
+  await page.keyboard.press('ArrowRight') // the next menu, open
+  await expect(page.getByRole('menuitem', { name: 'Zoom in' })).toBeFocused()
+  await expect(page.locator('#demo-mb-edit-list')).toBeHidden()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.demo .out')).toHaveText('View: zoom-in')
+  // Pointer: open File, then hover Edit: Edit's menu instead
+  await file.click()
+  await expect(page.locator('#demo-mb-file-list')).toBeVisible()
+  await bar.getByRole('menuitem', { name: 'Edit' }).hover()
+  await expect(page.locator('#demo-mb-edit-list')).toBeVisible()
+  await expect(page.locator('#demo-mb-file-list')).toBeHidden()
+})
+
+test('navigation menu (#683): links stay links; a click or hover opens a panel under the bar; the indicator follows; Escape closes', async ({ page }) => {
+  await page.goto('/components/nav-menu')
+  await page.locator('cl-island[c="nav-menu"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const nav = page.getByRole('navigation', { name: 'Example site' })
+  await expect(nav.getByRole('link', { name: 'Pricing' })).toBeVisible()
+  expect(await nav.getByRole('menuitem').count()).toBe(0) // no menu roles
+  const products = nav.getByRole('button', { name: 'Products' })
+  await products.click()
+  const panel = page.locator('#demo-nav-products')
+  await expect(panel).toBeVisible()
+  await expect(products).toHaveAttribute('aria-expanded', 'true')
+  const bar = (await nav.boundingBox())!, box = (await panel.boundingBox())!
+  expect(Math.abs(box.width - bar.width)).toBeLessThan(2) // as wide as the bar, under it
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1)
+  const x = () => nav.locator('[data-part="nav-indicator"]').evaluate((el) => getComputedStyle(el).getPropertyValue('--ui-nav-indicator-x'))
+  const first = await x()
+  // From one open panel, hovering the next trigger switches at once; the indicator moves
+  await nav.getByRole('button', { name: 'Learn' }).hover()
+  await expect(page.locator('#demo-nav-learn')).toBeVisible()
+  await expect(panel).toBeHidden()
+  expect(await x()).not.toBe(first)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#demo-nav-learn')).toBeHidden()
+})
+
+test('drag and drop (#684): the pointer drags a card to another column; the keyboard picks one up, moves and drops it, announced', async ({ page }) => {
+  await page.goto('/components/drag-drop')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('.board') }).first().waitFor({ state: 'attached' })
+  const column = (name: string) => page.locator(`[data-drop][aria-label="${name}"]`)
+  // Pointer: "Fix the build" from To do onto Done
+  const card = page.locator('[data-drag="Fix the build"]')
+  const target = (await column('Done').boundingBox())!
+  await card.hover()
+  await page.mouse.down()
+  await page.mouse.move(target.x + 20, target.y + target.height - 10, { steps: 8 })
+  await page.mouse.up()
+  await expect(column('Done').locator('[data-drag]')).toHaveText(['Ship 0.20', 'Fix the build'])
+  // Keyboard: "Write the docs" picked up, → to Doing, dropped there; focus stays on it
+  await page.locator('[data-drag="Write the docs"]').focus()
+  await page.keyboard.press('Space')
+  await expect(page.locator('.board [role="status"]')).toContainText('Picked up Write the docs')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.board [role="status"]')).toHaveText('Doing, position 1 of 2')
+  await page.keyboard.press('Space')
+  await expect(column('Doing').locator('[data-drag]')).toHaveText(['Write the docs', 'Review the pull request'])
+  await expect(page.locator('[data-drag="Write the docs"]')).toBeFocused()
+  await expect(page.locator('.board [role="status"]')).toHaveText('Dropped Write the docs in Doing, position 1 of 2')
+})
+
+test('sortable list (#685): the keyboard and the pointer reorder rows; [(value)] follows', async ({ page }) => {
+  await page.goto('/components/sortable-list')
+  await page.locator('cl-island[c="sortable-list"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const rows = page.locator('[data-part="sortable-item"]')
+  const order = page.locator('.order output')
+  await page.locator('[data-drag="design"]').focus()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Space')
+  await expect(order).toHaveText('build, design, test, ship')
+  await expect(page.locator('[data-drag="design"]')).toBeVisible()
+  // The rows slide to their places (FLIP): measured mid-slide, they'd be off by part of a row
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+  // Pointer: ship dragged above build
+  const ship = page.locator('[data-drag="ship"]'), top = (await rows.first().boundingBox())!
+  await ship.hover()
+  await page.mouse.down()
+  await page.mouse.move(top.x + 20, top.y + 4, { steps: 8 })
+  await page.mouse.up()
+  await expect(order).toHaveText('ship, build, design, test')
+})
+
+test('swipe (#686): a row swiped left shows its action, the keyboard reaches it too; a toast swiped away; a sheet dragged closed', async ({ page }) => {
+  const drag = async (from: { x: number; y: number }, dx: number, dy = 0) => {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 10 })
+    await page.mouse.up()
+  }
+  const centre = async (l: import('@playwright/test').Locator) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+  await page.goto('/components/swipe')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('.rows') }).first().waitFor({ state: 'attached' })
+  const first = page.locator('.rows .row').first()
+  await drag(await centre(first.locator('.content')), -200)
+  await expect(first).toHaveAttribute('data-open', '')
+  await first.getByRole('button', { name: 'Archive' }).click()
+  await expect(page.locator('.rows .row')).toHaveCount(2)
+  // Keyboard: Tab reaches the next row's action
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.rows .row').first().getByRole('button', { name: 'Archive' })).toBeFocused()
+
+  await page.goto('/components/toast')
+  await page.locator('cl-island[c="toast-region"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Info', exact: true }).first().click()
+  const toast = page.locator('[data-part="toast"]').first()
+  await expect(toast).toBeVisible()
+  await drag(await centre(toast.locator('[data-part="toast-message"]')), 250)
+  await expect(page.locator('[data-part="toast"]')).toHaveCount(0)
+
+  await page.goto('/components/sheet')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('#demo-sheet') }).first().waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Open filters' }).click()
+  const sheet = page.locator('#demo-sheet')
+  await expect(sheet).toBeVisible()
+  await page.waitForTimeout(300) // its opening slide
+  await drag(await centre(sheet.locator('p')), 300)
+  await expect(sheet).toBeHidden()
+})
+
+test('virtual list (#687): a few rows of 10,000 rendered; scrolling to the end renders the last; End and ↑ move focus through the whole list', async ({ page }) => {
+  await page.goto('/components/virtual-list')
+  const box = page.getByRole('region', { name: 'Orders' })
+  await page.locator('cl-island[data-cl-ready]', { has: box }).first().waitFor({ state: 'attached' })
+  const rows = box.locator('[data-index]')
+  expect(await rows.count()).toBeLessThan(60)
+  await box.evaluate((el) => { el.scrollTop = el.scrollHeight })
+  await expect(box.locator('[data-index="9999"]')).toContainText('Order #10000')
+  expect(await rows.count()).toBeLessThan(60)
+  await box.evaluate((el) => { el.scrollTop = 0 })
+  await box.locator('[data-index="0"]').click()
+  await page.keyboard.press('End')
+  await expect(box.locator('[data-index="9999"]')).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(box.locator('[data-index="9998"]')).toBeFocused()
+  await expect(box.locator('[data-index="9998"]')).toHaveAttribute('aria-posinset', '9999')
+})
+
+test('virtual grid (#688): only cells in view rendered; Tab to the grid lands on a cell; arrows and Ctrl+End move through all of it', async ({ page }) => {
+  await page.goto('/components/virtual-grid')
+  const grid = page.getByRole('grid', { name: 'Sales by week' })
+  await page.locator('cl-island[data-cl-ready]', { has: grid }).first().waitFor({ state: 'attached' })
+  expect(await grid.getByRole('gridcell').count()).toBeLessThan(400)
+  await grid.focus()
+  await expect(grid.locator('[data-row="0"][data-col="0"]')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowDown')
+  await expect(grid.locator('[data-row="1"][data-col="1"]')).toBeFocused()
+  await page.keyboard.press('Control+End')
+  const last = grid.locator('[data-row="9999"][data-col="25"]')
+  await expect(last).toBeFocused()
+  await expect(last).toHaveAttribute('aria-colindex', '26')
+  await expect(grid.getByRole('columnheader', { name: 'Week 25' })).toBeVisible() // the header follows the columns
+  await expect(last).toBeInViewport()
+  await page.keyboard.press('Home')
+  await expect(grid.locator('[data-row="9999"][data-col="0"]')).toHaveText('Store 10000')
+  expect(await grid.getByRole('gridcell').count()).toBeLessThan(400)
+})
+
+test('direction (#689): under dir="rtl" arrows swap, joins and the switch thumb mirror; left to right is unchanged', async ({ page }) => {
+  await page.goto('/components/direction')
+  const rtl = page.getByRole('region', { name: 'Right to left' })
+  await rtl.locator('cl-island[c="toggle-group"][data-cl-ready]').waitFor({ state: 'attached' })
+  await rtl.locator('cl-island[c="date-field"][data-cl-ready]').waitFor({ state: 'attached' })
+  // Toggle group: → from Small goes to Medium, which sits to its left
+  const small = rtl.getByRole('radio', { name: 'Small' }).or(rtl.getByRole('button', { name: 'Small' })).first()
+  await small.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(rtl.getByText('Medium')).toBeFocused()
+  const [s, m] = await Promise.all([small.boundingBox(), rtl.getByText('Medium').boundingBox()])
+  expect(m!.x).toBeLessThan(s!.x)
+  // Switch: checked, the thumb sits at the left end right to left, at the right left to right
+  const thumb = (scope: import('@playwright/test').Locator) => scope.locator('[data-part="switch"] input').evaluate((el) => parseFloat(getComputedStyle(el, '::after').left))
+  expect(await thumb(rtl)).toBeLessThan(await thumb(page.getByRole('region', { name: 'Left to right' })))
+  // Date field: ← goes to the next segment
+  const segs = rtl.getByRole('spinbutton')
+  await segs.first().focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(segs.nth(1)).toBeFocused()
+})
+
+test('virtual keyboard (#690): the visual viewport shrinking lifts the open bottom sheet above it; closing puts it back', async ({ page }) => {
+  // A phone's keyboard, played by a stand-in visual viewport the test resizes
+  await page.addInitScript(() => {
+    const vv = Object.assign(new EventTarget(), { height: innerHeight, offsetTop: 0, scale: 1, width: innerWidth, offsetLeft: 0, pageTop: 0, pageLeft: 0 })
+    Object.defineProperty(window, 'visualViewport', { value: vv })
+    ;(window as unknown as { keyboard: (px: number) => void }).keyboard = (px) => { vv.height = innerHeight - px; vv.dispatchEvent(new Event('resize')) }
+  })
+  await page.goto('/components/virtual-keyboard')
+  await page.locator('cl-island[data-cl-ready]', { has: page.locator('#demo-reply') }).first().waitFor({ state: 'attached' })
+  await page.getByRole('button', { name: 'Reply' }).click()
+  const sheet = page.locator('#demo-reply')
+  await expect(sheet).toBeVisible()
+  await page.getByLabel('Message').focus()
+  const bottom = async () => { const b = (await sheet.boundingBox())!; return b.y + b.height }
+  const height = page.viewportSize()!.height
+  await page.waitForTimeout(300) // its opening slide
+  expect(Math.abs((await bottom()) - height)).toBeLessThan(2)
+  await page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(300))
+  await expect(page.locator('html')).toHaveAttribute('data-keyboard', '')
+  await expect.poll(bottom).toBeLessThan(height - 298)
+  await page.evaluate(() => (window as unknown as { keyboard: (px: number) => void }).keyboard(0))
+  await expect.poll(bottom).toBeGreaterThan(height - 2)
+})
+
+test('form (#691): a failed submit shows the summary and focuses the first field; its links go to fields; a server error lands on its field; saved, Reset is off', async ({ page }) => {
+  await page.goto('/components/form')
+  const form = page.locator('form.demo')
+  await page.locator('cl-island[data-cl-ready]', { has: form }).first().waitFor({ state: 'attached' })
+  const name = page.getByLabel('Name', { exact: true }), email = page.getByLabel('Email', { exact: true }), username = page.getByLabel('Username')
+  await name.fill('')
+  await email.fill('not an email')
+  await page.getByRole('button', { name: 'Save' }).click()
+  const summary = page.getByRole('alert').filter({ hasText: 'There is a problem' })
+  await expect(summary.getByRole('link')).toHaveText(['Enter your name', 'Enter an email address, like you@example.com'])
+  await expect(name).toBeFocused()
+  await summary.getByRole('link', { name: /email/ }).click()
+  await expect(email).toBeFocused()
+  await name.fill('Ada')
+  await email.fill('ada@example.com')
+  await username.fill('admin')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+  await expect(summary.getByRole('link')).toHaveText(['That username is taken: try another'])
+  await expect(username).toHaveAccessibleDescription(/taken/)
+  await username.fill('ada2')
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Reset' })).toBeDisabled()
+  await expect(page.locator('[data-part="form-errors"]')).toHaveCount(0)
+})

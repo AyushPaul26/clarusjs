@@ -295,6 +295,14 @@ test('review #233 (2): a field bound to a component\'s model takes that model\'s
   void el
 })
 
+test('#691: a field component wrapping another (its @model passed on with [(value)]) takes the outer binding\'s path', () => {
+  // The site's Field wraps the primitive Field: input @value → inner island's @value → outer island's "email"
+  const field = (path: string) => `<cl-island c="field" data-cl-path-value="${path}"><cl-island c="inner" data-cl-path-value="@value"><label><input required data-cl-path="@value"><small data-cl-message></small></label></cl-island></cl-island>`
+  const { f } = mount(`<form data-cl-form="0">${field('name')}${field('email')}</form>`, { name: '', email: '' })
+  for (const input of document.querySelectorAll('input')) leave(input)
+  expect(f.errors.map((e) => e.path)).toEqual(['name', 'email'])
+})
+
 test('#443: dirty is the whole form differing from its start, by value: typing then undoing is clean again', () => {
   const { f, v } = mount(emailForm, { customer: { email: '' } })
   expect(f.dirty).toBe(false)

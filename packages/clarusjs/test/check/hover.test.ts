@@ -106,10 +106,11 @@ test('@if narrows: inside it the value is not null', () => {
   expect(at('user.name').type).toMatch(/user: \{\s*readonly name: string;\s*\}$/) // no | null
 })
 
-// ponytail: $event shows the __cl_Event<…> helper's name. Written out inline, TypeScript reports the branch not taken
-// ("button" isn't an SVG tag); a fix needs another way to name the event type. Flips to passing when it's fixed.
-test.fails('an event handler\'s $event is the event the element fires', () => {
-  expect(at('$event').type).toMatch(/\$event: .*MouseEvent/)
+test('an event handler\'s $event is the event the element fires, not a helper\'s name', () => {
+  const t = at('$event').type
+  expect(t).toMatch(/\$event: (Pointer|Mouse)Event & \{/) // click is a PointerEvent in current DOM types
+  expect(t).toMatch(/currentTarget: HTML\w*Element/)
+  expect(t).not.toContain('__cl_')
 })
 
 test('a script function\'s JSDoc @param types its parameter (a script is JavaScript: JSDoc is how it writes types)', () => {

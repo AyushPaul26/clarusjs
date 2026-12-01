@@ -1,8 +1,10 @@
 // The dev server: pages through the server entry (with Vite's client on every page, so any edit reaches it),
 // redirects, and pages compiled again when a +layout.tscl is added or removed.
-import { dirname, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { isRunnableDevEnvironment, normalizePath, type ViteDevServer } from 'vite'
 import { basePath } from '../server/head.ts'
+import { routeFromFile } from '../server/handler.ts'
+import { baseClashes, publicFiles } from './base-clash.ts'
 import type { Files } from './graph.ts'
 import { sendResponse, toRequest } from './node.ts'
 import type { ClarusOptions } from './options.ts'
@@ -11,6 +13,12 @@ import { ENTRY } from './shared.ts'
 
 /** The plugin's configureServer. */
 export function configureDev(server: ViteDevServer, files: Files, options: Pick<ClarusOptions, 'redirects'>): () => void {
+  // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
+  // dynamic ones too), public files and redirects.
+  const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`))
+  for (const clash of baseClashes(server.config.base, devRoutes, publicFiles(server.config.publicDir), Object.keys(options.redirects ?? {}))) {
+    server.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
+  }
   // A +layout.tscl added or removed (#472): the pages under its folder compiled without it (or with it); compile
   // them again, and reload. A change to one is an ordinary module update.
   const relayout = (file: string) => {

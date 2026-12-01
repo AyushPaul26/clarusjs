@@ -4,7 +4,7 @@
   for each toast and fills the parts it finds: data-part="toast-message" (the text), "toast-action" (removed when the
   toast has none), "toast-close", "toast-icon" (a default icon when it's empty). Static markup: it's copied, not run. A polite live region: screen readers
   announce new messages without moving focus. Each message stays its duration (paused while hovered or focused);
-  Escape dismisses the focused one; an action runs and dismisses.
+  Escape or a swipe sideways dismisses one; an action runs and dismisses.
 
   <toast-region />   …   import { toast } from '@clarusjs/ui-primitives'; toast('Saved')
   [label] names the region ("Notifications"): give a second region on a page its own.
@@ -13,6 +13,7 @@
 
 <script>
   import { dismissToast, subscribeToasts, toasts } from '@clarusjs/ui-primitives'
+  import { swipe } from './swipe.js'
   const KINDS = { success: 'Success:', error: 'Error:', info: 'Info:', warning: 'Warning:' }
   const PATHS = {
     success: 'M5 12l5 5 9-10',
@@ -152,6 +153,8 @@
         item.addEventListener('keydown', (event) => {
           if (event.key === 'Escape') leave(t.id, item)
         })
+        // Swiped sideways, it's dismissed (a shortcut for its close button and Escape)
+        swipe(item, { onSwipe: () => leave(t.id, item) })
         list.append(item)
         start(t, item)
       }

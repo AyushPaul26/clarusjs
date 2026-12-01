@@ -1,0 +1,46 @@
+/*
+  The Tailwind version of form's styles: the same selectors and look as its CSS, written with Tailwind (v4) utilities.
+  Import it where Tailwind runs, e.g. after tailwind.css. The --ui- tokens still set every colour, size and font.
+*/
+@reference "tailwindcss";
+/*
+  Form: the same rules as @clarusjs/ui's ui.css for form-errors.tscl from @clarusjs/ui-primitives.
+  Copy it into src/components/ui/, @import it once, and change it to change the look.
+*/
+
+@layer theme, base, components, utilities;
+@layer components {
+  /* Focus is always visible, on every part and what's inside it. */
+  :where([data-part]):focus-visible,
+  :where([data-part]) :focus-visible {
+    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+  }
+  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+    @apply outline-none;
+  }
+
+  /* Form errors: the summary after a failed submit, edged in the danger colour; each message a link to its field. */
+  :where([data-part='form-errors']) {
+    @apply grid gap-(--ui-space-2) py-(--ui-space-3) px-(--ui-space-4) border border-solid border-(color:--ui-danger) border-s-4 rounded-(--ui-radius) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font);
+  }
+  :where([data-part='form-errors'][hidden]) {
+    @apply hidden;
+  }
+  :where([data-part='form-errors-title']) {
+    @apply m-0 font-semibold;
+  }
+  :where([data-part='form-errors']) :where(ul) {
+    @apply m-0 ps-[1.25em];
+  }
+  :where([data-part='form-errors']) :where(a) {
+    @apply text-inherit decoration-(color:--ui-danger) underline-offset-2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part]),
+    :where([data-part]) * {
+      @apply transition-none!;
+    }
+  }
+}
