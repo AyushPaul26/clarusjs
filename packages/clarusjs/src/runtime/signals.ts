@@ -1,16 +1,18 @@
 // Fine-grained reactivity used by compiled attach() functions. Browser only.
 
+// Signal and ReadSignal are interfaces, not type aliases: editors show them by name (Signal<string[]>), as Vue's Ref,
+// rather than spelling out their members.
 /**
  * A value that can change, and the code that reads it runs again: `get()`, `set(value)`, and the value it started with.
  * In an island's script you read and write a `state()` as a plain variable; in a `.ts` module, through these.
  * @see https://clarusjs.com/reference/runtime#state
  */
-export type Signal<T> = { get(): T; set(v: T): void; readonly initial: T }
+export interface Signal<T> { get(): T; set(v: T): void; readonly initial: T }
 /**
  * A value to read, not write: what `derived()` gives.
  * @see https://clarusjs.com/reference/runtime#derived
  */
-export type ReadSignal<T> = { get(): T }
+export interface ReadSignal<T> { get(): T }
 
 type Effect = { run(): void; deps: Set<Set<Effect>>; active: boolean }
 
