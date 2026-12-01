@@ -1,7 +1,11 @@
 {{-- Collapsible: a native <details>: the trigger slot shows, the rest opens and closes. No JavaScript. --}}
-@input open: boolean = false
+<script lang="ts">
+  const props = props<{
+    open?: boolean
+  }>(() => ({ open: false }))
+</script>
 
-<details [open]="open" data-part="collapsible">
+<details [open]="props.open" data-part="collapsible">
   <summary data-part="collapsible-trigger"><slot name="trigger" /></summary>
   <div data-part="collapsible-content"><slot /></div>
 </details>

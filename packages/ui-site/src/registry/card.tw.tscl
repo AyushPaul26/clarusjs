@@ -1,6 +1,10 @@
 {{-- Card, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as card.tscl; the root
      styles its pieces, so a class in parts adds to them. Copy it into src/components/ui/ as card.tscl. --}}
-@input parts: { header?: Record<string, string | boolean>; body?: Record<string, string | boolean>; footer?: Record<string, string | boolean> } = {}
+<script lang="ts">
+  const props = props<{
+    parts?: { header?: Record<string, string | boolean>; body?: Record<string, string | boolean>; footer?: Record<string, string | boolean> }
+  }>(() => ({ parts: {} }))
+</script>
 
 <article
   data-part="card"
@@ -11,7 +15,7 @@
     [&>[data-part=card-footer]]:flex [&>[data-part=card-footer]]:gap-2 [&>[data-part=card-footer]]:justify-end [&>[data-part=card-footer]:empty]:hidden
   "
 >
-  <header [...]="parts.header ?? {}" data-part="card-header"><slot name="header" /></header>
-  <div [...]="parts.body ?? {}" data-part="card-body"><slot /></div>
-  <footer [...]="parts.footer ?? {}" data-part="card-footer"><slot name="footer" /></footer>
+  <header [...]="props.parts.header ?? {}" data-part="card-header"><slot name="header" /></header>
+  <div [...]="props.parts.body ?? {}" data-part="card-body"><slot /></div>
+  <footer [...]="props.parts.footer ?? {}" data-part="card-footer"><slot name="footer" /></footer>
 </article>

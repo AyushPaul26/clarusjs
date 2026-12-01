@@ -4,13 +4,17 @@
 @import './radio-group.tw.css'
 @import uiRadioGroup from '@clarusjs/ui-primitives/radio-group.tscl'
 @import uiRadio from '@clarusjs/ui-primitives/radio.tscl'
-@input name: string
-@input label: string
-@input options: { value: string; label: string; disabled?: boolean }[]
-@model value: string = ''
+<script lang="ts">
+  const props = props<{
+    name: string
+    label: string
+    options: { value: string; label: string; disabled?: boolean }[]
+  }>()
+  let value = model<string>(() => '')
+</script>
 
-<uiRadioGroup [name]="name" [label]="label" [(value)]="value">
-  @for (o of options; track o.value) {
+<uiRadioGroup [name]="props.name" [label]="props.label" [(value)]="value">
+  @for (o of props.options; track o.value) {
     <uiRadio [value]="o.value" [label]="o.label" [disabled]="!!o.disabled" />
   }
 </uiRadioGroup>

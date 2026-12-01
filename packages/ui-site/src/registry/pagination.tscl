@@ -1,10 +1,14 @@
 {{-- Pagination: links to pages of a list. href is a pattern with {page}; long ranges keep the first, last and
      neighbours of the current page, with ellipses between. Plain links: no JavaScript. Two on one page need
      different labels. --}}
-@input page: number
-@input pages: number
-@input href: string
-@input label: string = 'Pagination'
+<script lang="ts">
+  const props = props<{
+    page: number
+    pages: number
+    href: string
+    label?: string
+  }>(() => ({ label: 'Pagination' }))
+</script>
 
 <script server>
   const link = (n) => href.replaceAll('{page}', String(n))
@@ -22,10 +26,10 @@
   }
 </script>
 
-<nav [aria-label]="label" data-part="pagination">
+<nav [aria-label]="props.label" data-part="pagination">
   <ul data-part="pagination-list">
-    @if (page > 1) {
-      <li><a [href]="link(page - 1)" rel="prev" data-part="pagination-prev">Previous</a></li>
+    @if (props.page > 1) {
+      <li><a [href]="link(props.page - 1)" rel="prev" data-part="pagination-prev">Previous</a></li>
     }
     @for (item of items; track item.key) {
       <li>
@@ -38,8 +42,8 @@
         }
       </li>
     }
-    @if (page < pages) {
-      <li><a [href]="link(page + 1)" rel="next" data-part="pagination-next">Next</a></li>
+    @if (props.page < props.pages) {
+      <li><a [href]="link(props.page + 1)" rel="next" data-part="pagination-next">Next</a></li>
     }
   </ul>
 </nav>

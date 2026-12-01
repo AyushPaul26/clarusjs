@@ -1,12 +1,16 @@
 {{-- Separator: a line between content. [decorative]="true" hides it from assistive technology. --}}
-@input orientation: 'horizontal' | 'vertical' = 'horizontal'
-@input decorative: boolean = false
+<script lang="ts">
+  const props = props<{
+    orientation?: 'horizontal' | 'vertical'
+    decorative?: boolean
+  }>(() => ({ orientation: 'horizontal', decorative: false }))
+</script>
 
 <div
-  [role]="decorative ? 'none' : 'separator'"
-  [aria-orientation]="decorative ? null : orientation"
+  [role]="props.decorative ? 'none' : 'separator'"
+  [aria-orientation]="props.decorative ? null : props.orientation"
   data-part="separator"
-  [data-orientation]="orientation"
+  [data-orientation]="props.orientation"
 ></div>
 
 <style scoped>

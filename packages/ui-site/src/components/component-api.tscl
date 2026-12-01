@@ -1,8 +1,12 @@
 {{-- A component's API, read from its files when the site builds: each .tscl's @input (type, default), @model (bound
      two ways with [(name)]), @event ((name)="…", with what $event holds) and the @types they use. Its own files (which
      wrap the parts, so theirs is the API used), else its parts (@clarusjs/ui-primitives', or partsFrom's). Generated: it can't drift. --}}
-@import { registry } from '~/registry.ts'
-@input name: string
+<script lang="ts">
+  import { registry } from '~/registry.ts'
+  const props = props<{
+    name: string
+  }>()
+</script>
 
 <script server>
   import { readFileSync } from 'node:fs'

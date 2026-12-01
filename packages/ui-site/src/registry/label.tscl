@@ -1,7 +1,11 @@
 {{-- Label: a native <label>. control is the id of the field it names (its for); or put the field inside it. --}}
-@input control: string = ''
+<script lang="ts">
+  const props = props<{
+    control?: string
+  }>(() => ({ control: '' }))
+</script>
 
-<label [for]="control || null" data-part="form-label"><slot /></label>
+<label [for]="props.control || null" data-part="form-label"><slot /></label>
 
 <style scoped>
   @layer theme, base, components, utilities;

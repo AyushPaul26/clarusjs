@@ -1,8 +1,12 @@
 {{-- Spinner: a turning mark that says "Loading" (or label) to screen readers. Still under reduced motion. --}}
-@input label: string = 'Loading'
+<script lang="ts">
+  const props = props<{
+    label?: string
+  }>(() => ({ label: 'Loading' }))
+</script>
 
 <span role="status" data-part="spinner">
-  <span aria-hidden="true" data-part="spinner-mark"></span><span data-part="spinner-label">{{ label }}</span>
+  <span aria-hidden="true" data-part="spinner-mark"></span><span data-part="spinner-label">{{ props.label }}</span>
 </span>
 
 <style scoped>

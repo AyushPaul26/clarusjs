@@ -4,11 +4,13 @@
   blocks, in codeFiles() order; this shows one at a time.
 --}}
 @import { codeFiles, registry } from '~/registry.ts'
-@input name: string
 
-<script>
+<script lang="ts">
   import { browser, effect } from 'clarusjs/runtime'
-  const entry = registry.find((b) => b.name === name) // a block or a section version
+  const props = props<{
+    name: string
+  }>()
+  const entry = registry.find((b) => b.name === props.name) // a block or a section version
   const files = entry ? codeFiles(entry) : []
   const SIZES = [
     { key: 'desktop', label: 'Desktop width' },
@@ -49,7 +51,7 @@
 </script>
 
 <section class="block-view" [data-mode]="mode" [data-size]="size">
-  <div class="block-toolbar" role="toolbar" [aria-label]="entry?.title ?? name">
+  <div class="block-toolbar" role="toolbar" [aria-label]="entry?.title ?? props.name">
     <div class="block-switch" role="group" aria-label="View">
       <button type="button" [aria-pressed]="mode === 'preview' ? 'true' : 'false'" (click)="mode = 'preview'">
         Preview
@@ -83,7 +85,7 @@
     <button type="button" class="block-copy" (click)="copy()">
       @if (copied) {<icon name="lucide:check" />} @else {<icon name="lucide:copy" />} {{ copied ? 'Copied' : 'Copy page' }}
     </button>
-    <a class="block-open" [href]="'/view/' + name" target="_blank" rel="noopener"
+    <a class="block-open" [href]="'/view/' + props.name" target="_blank" rel="noopener"
       ><icon name="lucide:external-link" /> Open in new tab</a
     >
     @if (copyFailed) {

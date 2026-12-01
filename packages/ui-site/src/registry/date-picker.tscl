@@ -4,41 +4,43 @@
   hidden input named name (a range adds name-end), so a form sends it; bind it with [(value)] (and [(end)]).
 --}}
 @import uiCalendar from './calendar.tscl'
-@input id: string
-@input label: string
-@input name: string = 'date'
-@input placeholder: string = 'Pick a date'
-@input range: boolean = false
-@input min: string = ''
-@input max: string = ''
-@input locale: string = 'en-US'
-@input firstDay: number = 0
-@model value: string = ''
-@model end: string = ''
 
-<script>
+<script lang="ts">
   import { parseIso } from './calendar-dates.ts'
-  const format = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
+  const props = props<{
+    id: string
+    label: string
+    name?: string
+    placeholder?: string
+    range?: boolean
+    min?: string
+    max?: string
+    locale?: string
+    firstDay?: number
+  }>(() => ({ name: 'date', placeholder: 'Pick a date', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
+  let value = model<string>(() => '')
+  let end = model<string>(() => '')
+  const format = new Intl.DateTimeFormat(props.locale, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
   const text = () => {
     const a = parseIso(value)
     const b = parseIso(end)
-    if (range && a && b) return format.formatRange(a, b)
-    if (a) return range ? format.format(a) + ' – …' : format.format(a)
-    return placeholder
+    if (props.range && a && b) return format.formatRange(a, b)
+    if (a) return props.range ? format.format(a) + ' – …' : format.format(a)
+    return props.placeholder
   }
-  const popover = () => document.getElementById(`${id}-popover`)
+  const popover = () => document.getElementById(`${props.id}-popover`)
   // A day picked: done once there's a date (both, for a range); the focus goes back to the button.
   function chosen() {
-    if (range && !(value && end)) return
+    if (props.range && !(value && end)) return
     popover()?.hidePopover()
-    document.getElementById(`${id}-trigger`)?.focus()
+    document.getElementById(`${props.id}-trigger`)?.focus()
   }
   // Clear: no date (nor end), the popover closes and the focus goes back to the button.
   function clear() {
     value = ''
     end = ''
     popover()?.hidePopover()
-    document.getElementById(`${id}-trigger`)?.focus()
+    document.getElementById(`${props.id}-trigger`)?.focus()
   }
   // Opened: the keyboard starts on the chosen day (or today).
   function toggled(event) {
@@ -51,36 +53,36 @@
 </script>
 
 <div data-part="date-picker" [data-empty]="value ? false : 'true'">
-  <span [id]="id + '-label'" data-part="date-picker-label">{{ label }}</span>
+  <span [id]="props.id + '-label'" data-part="date-picker-label">{{ props.label }}</span>
   <button
     type="button"
-    [id]="id + '-trigger'"
-    [popovertarget]="id + '-popover'"
+    [id]="props.id + '-trigger'"
+    [popovertarget]="props.id + '-popover'"
     aria-haspopup="dialog"
-    [aria-labelledby]="id + '-label ' + id + '-text'"
-    [style]="'anchor-name: --' + id"
+    [aria-labelledby]="props.id + '-label ' + props.id + '-text'"
+    [style]="'anchor-name: --' + props.id"
     data-part="date-picker-trigger"
   >
     <icon name="lucide:calendar" />
-    <span [id]="id + '-text'">{{ text() }}</span>
+    <span [id]="props.id + '-text'">{{ text() }}</span>
   </button>
   <div
-    [id]="id + '-popover'"
+    [id]="props.id + '-popover'"
     popover="auto"
     role="dialog"
-    [aria-label]="label"
-    [style]="'position-anchor: --' + id"
+    [aria-label]="props.label"
+    [style]="'position-anchor: --' + props.id"
     data-part="date-picker-popover"
     (toggle)="toggled($event)"
   >
     <uiCalendar
-      [id]="id + '-calendar'"
-      [label]="label"
-      [range]="range"
-      [min]="min"
-      [max]="max"
-      [locale]="locale"
-      [firstDay]="firstDay"
+      [id]="props.id + '-calendar'"
+      [label]="props.label"
+      [range]="props.range"
+      [min]="props.min"
+      [max]="props.max"
+      [locale]="props.locale"
+      [firstDay]="props.firstDay"
       [(value)]="value"
       [(end)]="end"
       (select)="chosen()"
@@ -89,9 +91,9 @@
       <button type="button" data-part="date-picker-clear" [disabled]="!value && !end" (click)="clear()">Clear</button>
     </div>
   </div>
-  <input type="hidden" [name]="name" [value]="value" />
-  @if (range) {
-    <input type="hidden" [name]="name + '-end'" [value]="end" />
+  <input type="hidden" [name]="props.name" [value]="value" />
+  @if (props.range) {
+    <input type="hidden" [name]="props.name + '-end'" [value]="end" />
   }
 </div>
 

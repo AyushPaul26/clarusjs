@@ -4,30 +4,34 @@
      @clarusjs/ui-primitives directly: the styles apply the same. --}}
 @import './field.tw.css'
 @import uiField from '@clarusjs/ui-primitives/field.tscl'
-@input id: string
-@input label: string
-@input description: string = ''
-@input error: string = ''
-@input show: boolean = false
-@input type: string = 'text'
-@input name: string = ''
-@input placeholder: string = ''
-@input required: boolean = false
-@input autocomplete: string = ''
-@input inputmode: string = ''
-@model value: string = ''
+<script lang="ts">
+  const props = props<{
+    id: string
+    label: string
+    description?: string
+    error?: string
+    show?: boolean
+    type?: string
+    name?: string
+    placeholder?: string
+    required?: boolean
+    autocomplete?: string
+    inputmode?: string
+  }>(() => ({ description: '', error: '', show: false, type: 'text', name: '', placeholder: '', required: false, autocomplete: '', inputmode: '' }))
+  let value = model<string>(() => '')
+</script>
 
 <uiField
-  [id]="id"
-  [label]="label"
-  [description]="description"
-  [error]="error"
-  [show]="show"
-  [type]="type"
-  [name]="name"
-  [placeholder]="placeholder"
-  [required]="required"
-  [autocomplete]="autocomplete"
-  [inputmode]="inputmode"
+  [id]="props.id"
+  [label]="props.label"
+  [description]="props.description"
+  [error]="props.error"
+  [show]="props.show"
+  [type]="props.type"
+  [name]="props.name"
+  [placeholder]="props.placeholder"
+  [required]="props.required"
+  [autocomplete]="props.autocomplete"
+  [inputmode]="props.inputmode"
   [(value)]="value"
 />

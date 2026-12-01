@@ -1,21 +1,23 @@
 {{-- Appointment picker, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as appointment-picker.tscl.
      Copy it into src/components/ui/ as appointment-picker.tscl. --}}
 @import uiCalendar from './calendar.tscl'
-@input id: string
-@input label: string
-@input name: string = 'appointment'
-@input placeholder: string = 'Pick a date and time'
-@input min: string = ''
-@input max: string = ''
-@input from: string = '09:00'
-@input to: string = '17:00'
-@input interval: number = 30
-@input locale: string = 'en-US'
-@input firstDay: number = 0
-@model value: string = ''
 
-<script>
+<script lang="ts">
   import { addDays, parseIso, today } from './calendar-dates.ts'
+  const props = props<{
+    id: string
+    label: string
+    name?: string
+    placeholder?: string
+    min?: string
+    max?: string
+    from?: string
+    to?: string
+    interval?: number
+    locale?: string
+    firstDay?: number
+  }>(() => ({ name: 'appointment', placeholder: 'Pick a date and time', min: '', max: '', from: '09:00', to: '17:00', interval: 30, locale: 'en-US', firstDay: 0 }))
+  let value = model<string>(() => '')
   let day = state(value.slice(0, 10))
   let time = state(value.slice(11, 16))
   const SHORTCUTS = [
@@ -24,22 +26,22 @@
     { label: 'Tomorrow', days: 1 },
     { label: 'Next week', days: 7 },
   ]
-  const lo = () => (min === 'today' ? today() : min)
-  const hi = () => (max === 'today' ? today() : max)
+  const lo = () => (props.min === 'today' ? today() : props.min)
+  const hi = () => (props.max === 'today' ? today() : props.max)
   const off = (iso) => (lo() !== '' && iso < lo()) || (hi() !== '' && iso > hi())
   const target = (days) => addDays(today(), days)
   const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
   const hhmm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0')
   const slots = () =>
-    Array.from({ length: Math.floor((minutes(to) - minutes(from)) / interval) + 1 }, (_, i) =>
-      hhmm(minutes(from) + i * interval),
+    Array.from({ length: Math.floor((minutes(props.to) - minutes(props.from)) / props.interval) + 1 }, (_, i) =>
+      hhmm(minutes(props.from) + i * props.interval),
     )
   const clock = (t) =>
-    new Intl.DateTimeFormat(locale, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(
+    new Intl.DateTimeFormat(props.locale, { timeZone: 'UTC', hour: 'numeric', minute: '2-digit' }).format(
       new Date(Date.UTC(2000, 0, 1, Number(t.slice(0, 2)), Number(t.slice(3, 5)))),
     )
   const dayText = (iso) =>
-    new Intl.DateTimeFormat(locale, {
+    new Intl.DateTimeFormat(props.locale, {
       timeZone: 'UTC',
       weekday: 'short',
       month: 'short',
@@ -47,11 +49,11 @@
       year: 'numeric',
     }).format(parseIso(iso) ?? undefined)
   const text = () =>
-    day && time ? dayText(day) + ' at ' + clock(time) : day ? dayText(day) + ', pick a time' : placeholder
-  const popover = () => document.getElementById(`${id}-popover`)
+    day && time ? dayText(day) + ' at ' + clock(time) : day ? dayText(day) + ', pick a time' : props.placeholder
+  const popover = () => document.getElementById(`${props.id}-popover`)
   function close() {
     popover()?.hidePopover()
-    document.getElementById(`${id}-trigger`)?.focus()
+    document.getElementById(`${props.id}-trigger`)?.focus()
   }
   function commit() {
     value = day && time ? `${day}T${time}` : ''
@@ -93,25 +95,25 @@
     [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-2 [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-ring [&_:is([data-part=appointment-trigger],[data-part=appointment-popover]_button):focus-visible]:outline-offset-1
   "
 >
-  <span [id]="id + '-label'" data-part="appointment-label">{{ label }}</span>
+  <span [id]="props.id + '-label'" data-part="appointment-label">{{ props.label }}</span>
   <button
     type="button"
-    [id]="id + '-trigger'"
-    [popovertarget]="id + '-popover'"
+    [id]="props.id + '-trigger'"
+    [popovertarget]="props.id + '-popover'"
     aria-haspopup="dialog"
-    [aria-labelledby]="id + '-label ' + id + '-text'"
-    [style]="'anchor-name: --' + id"
+    [aria-labelledby]="props.id + '-label ' + props.id + '-text'"
+    [style]="'anchor-name: --' + props.id"
     data-part="appointment-trigger"
   >
     <icon name="lucide:calendar-clock" />
-    <span [id]="id + '-text'">{{ text() }}</span>
+    <span [id]="props.id + '-text'">{{ text() }}</span>
   </button>
   <div
-    [id]="id + '-popover'"
+    [id]="props.id + '-popover'"
     popover="auto"
     role="dialog"
-    [aria-label]="label"
-    [style]="'position-anchor: --' + id"
+    [aria-label]="props.label"
+    [style]="'position-anchor: --' + props.id"
     data-part="appointment-popover"
   >
     <div data-part="appointment-shortcuts" role="group" aria-label="Shortcuts">
@@ -127,12 +129,12 @@
       }
     </div>
     <uiCalendar
-      [id]="id + '-calendar'"
-      [label]="label"
-      [min]="min"
-      [max]="max"
-      [locale]="locale"
-      [firstDay]="firstDay"
+      [id]="props.id + '-calendar'"
+      [label]="props.label"
+      [min]="props.min"
+      [max]="props.max"
+      [locale]="props.locale"
+      [firstDay]="props.firstDay"
       [(value)]="day"
       (select)="commit()"
     />
@@ -147,5 +149,5 @@
       <button type="button" data-part="appointment-clear" [disabled]="!day && !time" (click)="clear()">Clear</button>
     </div>
   </div>
-  <input type="hidden" [name]="name" [value]="value" />
+  <input type="hidden" [name]="props.name" [value]="value" />
 </div>

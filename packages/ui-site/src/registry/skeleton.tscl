@@ -1,11 +1,15 @@
 {{-- Skeleton: a placeholder while content loads. Hidden from assistive technology: say "Loading" elsewhere. --}}
-@input width: string = '100%'
-@input height: string = '16px'
+<script lang="ts">
+  const props = props<{
+    width?: string
+    height?: string
+  }>(() => ({ width: '100%', height: '16px' }))
+</script>
 
 <div
   aria-hidden="true"
   data-part="skeleton"
-  [style]="'--ui-skeleton-w: ' + width + '; --ui-skeleton-h: ' + height"
+  [style]="'--ui-skeleton-w: ' + props.width + '; --ui-skeleton-h: ' + props.height"
 ></div>
 
 <style scoped>

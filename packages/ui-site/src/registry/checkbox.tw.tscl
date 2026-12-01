@@ -2,9 +2,13 @@
  Checkbox: a native checkbox with its label, bound two ways with [(checked)]. --}}
 @import './checkbox.tw.css'
 @import uiCheckbox from '@clarusjs/ui-primitives/checkbox.tscl'
-@input label: string
-@input name: string = ''
-@input disabled: boolean = false
-@model checked: boolean = false
+<script lang="ts">
+  const props = props<{
+    label: string
+    name?: string
+    disabled?: boolean
+  }>(() => ({ name: '', disabled: false }))
+  let checked = model<boolean>(() => false)
+</script>
 
-<uiCheckbox [label]="label" [name]="name" [disabled]="disabled" [(checked)]="checked" />
+<uiCheckbox [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />

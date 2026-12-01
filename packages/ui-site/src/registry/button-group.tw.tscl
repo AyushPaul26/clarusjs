@@ -1,10 +1,14 @@
 {{-- Button group, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as button-group.tscl.
      Copy it into src/components/ui/ as button-group.tscl. --}}
-@input label: string
+<script lang="ts">
+  const props = props<{
+    label: string
+  }>()
+</script>
 
 <div
   role="group"
-  [aria-label]="label"
+  [aria-label]="props.label"
   data-part="button-group"
   class="
     inline-flex

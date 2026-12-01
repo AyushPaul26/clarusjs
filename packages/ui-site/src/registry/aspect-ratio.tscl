@@ -1,7 +1,11 @@
 {{-- Aspect ratio: a box that keeps its shape (ratio, '16/9' by default) as its width changes. --}}
-@input ratio: string = '16/9'
+<script lang="ts">
+  const props = props<{
+    ratio?: string
+  }>(() => ({ ratio: '16/9' }))
+</script>
 
-<div data-part="aspect-ratio" [style]="'aspect-ratio: ' + ratio"><slot /></div>
+<div data-part="aspect-ratio" [style]="'aspect-ratio: ' + props.ratio"><slot /></div>
 
 <style scoped>
   @layer theme, base, components, utilities;

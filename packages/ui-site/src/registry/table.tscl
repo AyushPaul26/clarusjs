@@ -1,21 +1,25 @@
 {{-- Table: a native <table> in a region that scrolls sideways on small screens; keyboard users can scroll it too.
      Give it a caption or a label: that names the region for screen readers. Attributes on the tag land on the
      scrolling region; parts.table takes them for the <table>. --}}
-@input caption: string = ''
-@input label: string = ''
-@input parts: { table?: Record<string, string | boolean> } = {}
+<script lang="ts">
+  const props = props<{
+    caption?: string
+    label?: string
+    parts?: { table?: Record<string, string | boolean> }
+  }>(() => ({ caption: '', label: '', parts: {} }))
+</script>
 
 <div
-  [role]="label || caption ? 'region' : null"
-  [aria-label]="label || caption || null"
+  [role]="props.label || props.caption ? 'region' : null"
+  [aria-label]="props.label || props.caption || null"
   tabindex="0"
   data-part="table-scroll"
 >
-  <table [...]="parts.table ?? {}" data-part="table">
-    @if (caption) {
+  <table [...]="props.parts.table ?? {}" data-part="table">
+    @if (props.caption) {
       <caption>
         {{
-          caption
+          props.caption
         }}
       </caption>
     }

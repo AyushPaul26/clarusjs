@@ -1,7 +1,11 @@
 {{-- Button group: buttons that belong together, joined into one row. label names the group. --}}
-@input label: string
+<script lang="ts">
+  const props = props<{
+    label: string
+  }>()
+</script>
 
-<div role="group" [aria-label]="label" data-part="button-group"><slot /></div>
+<div role="group" [aria-label]="props.label" data-part="button-group"><slot /></div>
 
 <style scoped>
   @layer theme, base, components, utilities;

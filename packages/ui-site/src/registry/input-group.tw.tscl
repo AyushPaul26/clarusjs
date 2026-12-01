@@ -1,10 +1,14 @@
 {{-- Input group, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as input-group.tscl.
      Copy it into src/components/ui/ as input-group.tscl. --}}
-@input variant: 'outline' | 'filled' | 'borderless' | 'underlined' = 'outline'
+<script lang="ts">
+  const props = props<{
+    variant?: 'outline' | 'filled' | 'borderless' | 'underlined'
+  }>(() => ({ variant: 'outline' }))
+</script>
 
 <div
   data-part="input-group"
-  [data-variant]="variant === 'outline' ? false : variant"
+  [data-variant]="props.variant === 'outline' ? false : props.variant"
   class="
     flex items-stretch border border-input rounded-lg bg-background text-foreground font-sans text-(length:--ui-font-size) leading-[normal]
     focus-within:outline-2 focus-within:outline-ring focus-within:outline-offset-1

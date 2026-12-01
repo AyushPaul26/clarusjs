@@ -1,11 +1,15 @@
 {{-- Card: an <article> with a header, a body and a footer; a header or footer you don't fill is hidden. parts takes
      attributes (class, style, data-*) for each piece: header, body, footer. --}}
-@input parts: { header?: Record<string, string | boolean>; body?: Record<string, string | boolean>; footer?: Record<string, string | boolean> } = {}
+<script lang="ts">
+  const props = props<{
+    parts?: { header?: Record<string, string | boolean>; body?: Record<string, string | boolean>; footer?: Record<string, string | boolean> }
+  }>(() => ({ parts: {} }))
+</script>
 
 <article data-part="card">
-  <header [...]="parts.header ?? {}" data-part="card-header"><slot name="header" /></header>
-  <div [...]="parts.body ?? {}" data-part="card-body"><slot /></div>
-  <footer [...]="parts.footer ?? {}" data-part="card-footer"><slot name="footer" /></footer>
+  <header [...]="props.parts.header ?? {}" data-part="card-header"><slot name="header" /></header>
+  <div [...]="props.parts.body ?? {}" data-part="card-body"><slot /></div>
+  <footer [...]="props.parts.footer ?? {}" data-part="card-footer"><slot name="footer" /></footer>
 </article>
 
 <style scoped>

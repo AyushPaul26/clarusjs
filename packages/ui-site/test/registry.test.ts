@@ -488,7 +488,7 @@ test('alert dialog: the Dialog part as role="alertdialog" that a click outside n
   const src = source('alert-dialog.tscl')
   expect(src).toContain('role="alertdialog"')
   expect(src).toContain('[dismissible]="false"')
-  expect(src).toMatch(/\[aria-describedby\]="id \+ '-description'"/)
+  expect(src).toMatch(/\[aria-describedby\]="props\.id \+ '-description'"/)
 })
 
 test('#review: breadcrumb marks only the last item current; a middle item without href is plain text', async () => {
@@ -590,10 +590,11 @@ test('review: the editor blocks take their field\'s id as an input and give it t
   for (const name of ['chat-composer', 'comment-box']) {
     const file = registry.find((e) => e.name === name)!.files[0]!
     const s = source(file)
-    expect(s, name).toMatch(/^@input id: string = '[\w-]+'$/m)
+    // An optional id input with a default, in the script form: props<{ id?: string }>(() => ({ id: '…' }))
+    expect(s, name).toMatch(/props<\{[^}]*\bid\?: string[^}]*\}>\(\(\) => \(\{[^)]*\bid: '[\w-]+'/)
     const fields = [...s.matchAll(/\[field\]="([^"]+)"/g)].map((m) => m[1])
     expect(fields.length, name).toBeGreaterThan(2)
-    expect(new Set(fields), name).toEqual(new Set(['id']))
-    expect(s, name).toContain('[id]="id"')
+    expect(new Set(fields), name).toEqual(new Set(['props.id']))
+    expect(s, name).toContain('[id]="props.id"')
   }
 })

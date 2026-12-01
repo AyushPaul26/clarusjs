@@ -1,11 +1,14 @@
 {{-- Signature pad, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as signature-pad.tscl.
      Copy it into src/components/ui/ as signature-pad.tscl. --}}
-@input name: string = 'signature'
-@input label: string = 'Signature'
-@input height: number = 160
-@event change: string
 
-<script>
+<script lang="ts">
+  const props = props<{
+    name?: string
+    label?: string
+    height?: number
+  }>(() => ({ name: 'signature', label: 'Signature', height: 160 }))
+  const emit = events<{ change: string }>()
+
   // Strokes as lists of points (CSS pixels), kept to redraw sharply at any size and to undo.
   let strokes = state([[{ x: 0, y: 0 }]].slice(0, 0))
   let typing = state(false)
@@ -14,7 +17,7 @@
   const INK = '#111827' // the saved image's ink: readable on paper in any theme
   const FACE = "italic 40px 'Segoe Script', 'Brush Script MT', 'Snell Roundhand', cursive"
   const surface = () => {
-    const el = document.getElementById(`${name}-canvas`)
+    const el = document.getElementById(`${props.name}-canvas`)
     return el instanceof HTMLCanvasElement ? el : null
   }
   let current = [{ x: 0, y: 0 }].slice(0, 0)
@@ -93,7 +96,7 @@
   function clear() {
     strokes = []
     typed = ''
-    const field = document.getElementById(`${name}-typed`)
+    const field = document.getElementById(`${props.name}-typed`)
     if (field instanceof HTMLInputElement) field.value = ''
     redraw()
     commit()
@@ -101,7 +104,7 @@
   function mode(next) {
     clear()
     typing = next
-    if (next) requestAnimationFrame(() => document.getElementById(`${name}-typed`)?.focus())
+    if (next) requestAnimationFrame(() => document.getElementById(`${props.name}-typed`)?.focus())
     redraw()
   }
   function type(event) {
@@ -144,19 +147,19 @@
   "
 >
   <canvas
-    [id]="name + '-canvas'"
+    [id]="props.name + '-canvas'"
     data-part="signature-canvas"
     role="img"
-    [aria-label]="label + (value ? ': signed.' : ': empty. Draw with a mouse, finger or pen, or choose Type instead.')"
-    [style]="'height: ' + height + 'px'"
+    [aria-label]="props.label + (value ? ': signed.' : ': empty. Draw with a mouse, finger or pen, or choose Type instead.')"
+    [style]="'height: ' + props.height + 'px'"
     (pointerdown)="down($event)"
     (pointermove)="move($event)"
     (pointerup)="up()"
     (pointercancel)="up()"
   ></canvas>
   <div data-part="signature-typed" [hidden]="!typing">
-    <label [for]="name + '-typed'">Type your name</label>
-    <input [id]="name + '-typed'" type="text" autocomplete="name" placeholder="Your name" (input)="type($event)" />
+    <label [for]="props.name + '-typed'">Type your name</label>
+    <input [id]="props.name + '-typed'" type="text" autocomplete="name" placeholder="Your name" (input)="type($event)" />
   </div>
   <div data-part="signature-actions">
     <button type="button" data-part="signature-mode" (click)="mode(!typing)">
@@ -165,5 +168,5 @@
     <button type="button" data-part="signature-undo" [disabled]="!strokes.length" (click)="undo()">Undo</button>
     <button type="button" data-part="signature-clear" [disabled]="!value" (click)="clear()">Clear</button>
   </div>
-  <input type="hidden" [name]="name" [value]="value" />
+  <input type="hidden" [name]="props.name" [value]="value" />
 </div>

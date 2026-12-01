@@ -1,7 +1,11 @@
 {{-- A block on /blocks: its name (linked), category and line from the registry, and its preview (the slot: an
      <iframe> written in the page, since its src is never data). --}}
-@import { SECTION_KINDS, blocks, sections } from '~/registry.ts'
-@input name: string
+<script lang="ts">
+  import { SECTION_KINDS, blocks, sections } from '~/registry.ts'
+  const props = props<{
+    name: string
+  }>()
+</script>
 
 <script server>
   // A block, or a section kind shown by its first version: it links to the kind's page and says the kind.
@@ -15,12 +19,12 @@
 
 <section
   class="block-row"
-  [data-block]="name"
+  [data-block]="props.name"
   [data-category]="entry.category ?? ''"
-  [aria-labelledby]="'block-' + name"
+  [aria-labelledby]="'block-' + props.name"
 >
   <div class="block-row-head">
-    <h2 [id]="'block-' + name">
+    <h2 [id]="'block-' + props.name">
       <a [href]="href">{{ title }}</a>
     </h2>
     <span class="block-row-category">{{ entry.category }}</span>

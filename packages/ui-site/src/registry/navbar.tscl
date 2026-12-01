@@ -6,10 +6,13 @@
 --}}
 @import './sheet.css'
 @import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
-@input label: string = 'Main'
-@input menuId: string = 'navbar-menu'
 
-<script>
+<script lang="ts">
+  const props = props<{
+    label?: string
+    menuId?: string
+  }>(() => ({ label: 'Main', menuId: 'navbar-menu' }))
+
   // A link in the sheet closes it: an in-page link (#pricing) changes no page, so the sheet would stay over it.
   const closeOnLink = (el) => {
     const close = (e) => e.target.closest('a') && el.closest('dialog')?.close()
@@ -20,13 +23,13 @@
 
 <header data-part="navbar">
   <div data-part="navbar-logo"><slot name="logo" /></div>
-  <nav [aria-label]="label" data-part="navbar-links"><slot /></nav>
+  <nav [aria-label]="props.label" data-part="navbar-links"><slot /></nav>
   <div data-part="navbar-actions"><slot name="actions" /></div>
-  <span data-part="navbar-toggle"><uiDialogTrigger [target]="menuId">Menu</uiDialogTrigger></span>
+  <span data-part="navbar-toggle"><uiDialogTrigger [target]="props.menuId">Menu</uiDialogTrigger></span>
   {{-- The dialog primitive's markup, written here: in an island, a slot can't go inside another component. --}}
-  <dialog [id]="menuId" [aria-labelledby]="menuId + '-title'" closedby="any" data-part="dialog" data-side="right">
-    <h2 [id]="menuId + '-title'" data-part="title">Menu</h2>
-    <nav [aria-label]="label + ', menu'" [use]="closeOnLink"><slot name="mobile" /></nav>
+  <dialog [id]="props.menuId" [aria-labelledby]="props.menuId + '-title'" closedby="any" data-part="dialog" data-side="right">
+    <h2 [id]="props.menuId + '-title'" data-part="title">Menu</h2>
+    <nav [aria-label]="props.label + ', menu'" [use]="closeOnLink"><slot name="mobile" /></nav>
   </dialog>
 </header>
 

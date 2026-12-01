@@ -1,12 +1,16 @@
 {{-- Table, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as table.tscl.
      Copy it into src/components/ui/ as table.tscl. --}}
-@input caption: string = ''
-@input label: string = ''
-@input parts: { table?: Record<string, string | boolean> } = {}
+<script lang="ts">
+  const props = props<{
+    caption?: string
+    label?: string
+    parts?: { table?: Record<string, string | boolean> }
+  }>(() => ({ caption: '', label: '', parts: {} }))
+</script>
 
 <div
-  [role]="label || caption ? 'region' : null"
-  [aria-label]="label || caption || null"
+  [role]="props.label || props.caption ? 'region' : null"
+  [aria-label]="props.label || props.caption || null"
   tabindex="0"
   data-part="table-scroll"
   class="
@@ -18,11 +22,11 @@
     [&_th]:font-semibold [&_tr:last-child>td]:border-b-0
   "
 >
-  <table [...]="parts.table ?? {}" data-part="table">
-    @if (caption) {
+  <table [...]="props.parts.table ?? {}" data-part="table">
+    @if (props.caption) {
       <caption>
         {{
-          caption
+          props.caption
         }}
       </caption>
     }

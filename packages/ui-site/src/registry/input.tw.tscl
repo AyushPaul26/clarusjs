@@ -1,18 +1,22 @@
 {{-- Input, in Tailwind classes (needs tailwind.css after theme.css, which also holds the size rules): the same inputs
      and look as input.tscl. Copy it into src/components/ui/ as input.tscl. --}}
-@input type: string = 'text'
-@input size: '' | 'sm' | 'md' | 'lg' = ''
-@input variant: 'outline' | 'filled' | 'borderless' | 'underlined' = 'outline'
-@input status: '' | 'warning' = ''
+<script lang="ts">
+  const props = props<{
+    type?: string
+    size?: '' | 'sm' | 'md' | 'lg'
+    variant?: 'outline' | 'filled' | 'borderless' | 'underlined'
+    status?: '' | 'warning'
+  }>(() => ({ type: 'text', size: '', variant: 'outline', status: '' }))
+</script>
 
 @extends input
 
 <input
-  [type]="type"
+  [type]="props.type"
   data-part="text-input"
-  [data-size]="size || false"
-  [data-variant]="variant === 'outline' ? false : variant"
-  [data-status]="status || false"
+  [data-size]="props.size || false"
+  [data-variant]="props.variant === 'outline' ? false : props.variant"
+  [data-status]="props.status || false"
   class="
     box-border w-full min-h-[var(--ui-control-h,var(--ui-control-md))] px-3 border border-input rounded-lg bg-background text-foreground font-sans text-[length:var(--ui-control-font,var(--ui-font-size))] leading-[normal]
     placeholder:text-muted-foreground

@@ -1,9 +1,13 @@
 {{-- Avatar, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as avatar.tscl.
      Copy it into src/components/ui/ as avatar.tscl. --}}
-@input parts: { image?: Record<string, string | boolean>; fallback?: Record<string, string | boolean> } = {}
-@input src: string = ''
-@input alt: string
-@input fallback: string = ''
+<script lang="ts">
+  const props = props<{
+    parts?: { image?: Record<string, string | boolean>; fallback?: Record<string, string | boolean> }
+    src?: string
+    alt: string
+    fallback?: string
+  }>(() => ({ parts: {}, src: '', fallback: '' }))
+</script>
 
 <span
   data-part="avatar"
@@ -13,9 +17,9 @@
     [&>[data-part=avatar-fallback]]:grid [&>[data-part=avatar-fallback]]:place-items-center [&>[data-part=avatar-fallback]]:w-full
   "
 >
-  @if (src) {
-    <img [...]="parts.image ?? {}" [src]="src" [alt]="alt" data-part="avatar-image" />
+  @if (props.src) {
+    <img [...]="props.parts.image ?? {}" [src]="props.src" [alt]="props.alt" data-part="avatar-image" />
   } @else {
-    <span [...]="parts.fallback ?? {}" role="img" [aria-label]="alt" data-part="avatar-fallback">{{ fallback }}</span>
+    <span [...]="props.parts.fallback ?? {}" role="img" [aria-label]="props.alt" data-part="avatar-fallback">{{ props.fallback }}</span>
   }
 </span>

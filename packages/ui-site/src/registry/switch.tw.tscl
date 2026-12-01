@@ -2,9 +2,13 @@
  Switch: a native checkbox with role="switch" and its label, bound two ways with [(checked)]. --}}
 @import './switch.tw.css'
 @import uiSwitch from '@clarusjs/ui-primitives/switch.tscl'
-@input label: string
-@input name: string = ''
-@input disabled: boolean = false
-@model checked: boolean = false
+<script lang="ts">
+  const props = props<{
+    label: string
+    name?: string
+    disabled?: boolean
+  }>(() => ({ name: '', disabled: false }))
+  let checked = model<boolean>(() => false)
+</script>
 
-<uiSwitch [label]="label" [name]="name" [disabled]="disabled" [(checked)]="checked" />
+<uiSwitch [label]="props.label" [name]="props.name" [disabled]="props.disabled" [(checked)]="checked" />

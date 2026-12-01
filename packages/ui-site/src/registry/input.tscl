@@ -1,19 +1,23 @@
 {{-- Input: a native <input>. Every <input> attribute you pass (name, value, placeholder, required, disabled…),
      and id, class, style, aria-* and data-*, land on it. size sm or lg, or a data-size around it, sets its height.
      variant: outline (the default), filled, borderless or underlined. Error is aria-invalid; status="warning" warns. --}}
-@input type: string = 'text'
-@input size: '' | 'sm' | 'md' | 'lg' = ''
-@input variant: 'outline' | 'filled' | 'borderless' | 'underlined' = 'outline'
-@input status: '' | 'warning' = ''
+<script lang="ts">
+  const props = props<{
+    type?: string
+    size?: '' | 'sm' | 'md' | 'lg'
+    variant?: 'outline' | 'filled' | 'borderless' | 'underlined'
+    status?: '' | 'warning'
+  }>(() => ({ type: 'text', size: '', variant: 'outline', status: '' }))
+</script>
 
 @extends input
 
 <input
-  [type]="type"
+  [type]="props.type"
   data-part="text-input"
-  [data-size]="size || false"
-  [data-variant]="variant === 'outline' ? false : variant"
-  [data-status]="status || false"
+  [data-size]="props.size || false"
+  [data-variant]="props.variant === 'outline' ? false : props.variant"
+  [data-status]="props.status || false"
 />
 
 <style scoped>

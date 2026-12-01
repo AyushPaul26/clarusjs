@@ -1,13 +1,17 @@
 {{-- Separator, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as separator.tscl.
      Copy it into src/components/ui/ as separator.tscl. --}}
-@input orientation: 'horizontal' | 'vertical' = 'horizontal'
-@input decorative: boolean = false
+<script lang="ts">
+  const props = props<{
+    orientation?: 'horizontal' | 'vertical'
+    decorative?: boolean
+  }>(() => ({ orientation: 'horizontal', decorative: false }))
+</script>
 
 <div
-  [role]="decorative ? 'none' : 'separator'"
-  [aria-orientation]="decorative ? null : orientation"
+  [role]="props.decorative ? 'none' : 'separator'"
+  [aria-orientation]="props.decorative ? null : props.orientation"
   data-part="separator"
-  [data-orientation]="orientation"
+  [data-orientation]="props.orientation"
   class="
     shrink-0 bg-border
     data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full

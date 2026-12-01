@@ -4,22 +4,25 @@
   all work as they do in any field. Letters are dropped. (complete) sends the code once every box is filled; the
   form gets it by name. Bind it with [(value)].
 --}}
-@input id: string
-@input label: string
-@input name: string = 'code'
-@input length: number = 6
-@model value: string = ''
-@event complete: string
 
-<script>
+<script lang="ts">
+  const props = props<{
+    id: string
+    label: string
+    name?: string
+    length?: number
+  }>(() => ({ name: 'code', length: 6 }))
+  let value = model<string>(() => '')
+  const emit = events<{ complete: string }>()
+
   let focused = state(false)
-  const cells = () => Array.from({ length }, (_, i) => i)
+  const cells = () => Array.from({ length: props.length }, (_, i) => i)
   function type(event) {
     const field = event.target
-    const digits = field.value.replace(/\D/g, '').slice(0, length)
+    const digits = field.value.replace(/\D/g, '').slice(0, props.length)
     if (field.value !== digits) field.value = digits
     value = digits
-    if (digits.length === length) emit('complete', digits)
+    if (digits.length === props.length) emit('complete', digits)
   }
   // The caret stays at the end: the boxes fill and empty in order.
   function end(event) {
@@ -29,29 +32,29 @@
 </script>
 
 <div data-part="otp">
-  <label [for]="id" data-part="otp-label">{{ label }}</label>
+  <label [for]="props.id" data-part="otp-label">{{ props.label }}</label>
   <div data-part="otp-field">
     <div data-part="otp-cells" aria-hidden="true">
       @for (i of cells(); track i) {
         <span
           data-part="otp-cell"
           [data-filled]="i < value.length ? 'true' : false"
-          [data-active]="focused && i === Math.min(value.length, length - 1) ? 'true' : false"
+          [data-active]="focused && i === Math.min(value.length, props.length - 1) ? 'true' : false"
         >
           {{ value[i] ?? '' }}
         </span>
       }
     </div>
     <input
-      [id]="id"
-      [name]="name"
+      [id]="props.id"
+      [name]="props.name"
       data-part="otp-input"
       type="text"
       autocomplete="one-time-code"
-      [placeholder]="'•'.repeat(length)"
+      [placeholder]="'•'.repeat(props.length)"
       inputmode="numeric"
       pattern="[0-9]*"
-      [maxlength]="length"
+      [maxlength]="props.length"
       [value]="value"
       spellcheck="false"
       (input)="type($event)"
