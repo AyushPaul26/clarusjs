@@ -359,3 +359,12 @@ test('#679 time field: hour and minute segments (and AM/PM where the locale uses
   expect(segs(await render('time-field', { id: 't', label: 'Start' }))).toEqual(['hour=hh', 'minute=mm', 'dayPeriod=AM'].map((s) => s.replace('AM', '--')))
   expect(statefulOf('time-field')).toBe(true)
 })
+
+test('#680 autocomplete: a text input with the combobox role (list autocomplete), its suggestions listbox closed; an island', async () => {
+  const html = await render('autocomplete', { id: 'city', label: 'City', name: 'city', suggestions: ['Berlin', 'Bern'], value: 'Be' })
+  expect(html).toContain('<label for="city" data-part="label">City</label>')
+  expect(html).toMatch(/<input id="city" type="text" role="combobox" autocomplete="off" aria-autocomplete="list" aria-expanded="false" aria-controls="city-listbox"[^>]* name="city"[^>]* value="Be"/)
+  expect(html).toMatch(/<ul id="city-listbox" role="listbox" aria-label="City" data-part="listbox" hidden>/)
+  expect(await render('autocomplete', { id: 'c', label: 'C', inline: true })).toContain('aria-autocomplete="both"')
+  expect(statefulOf('autocomplete')).toBe(true)
+})

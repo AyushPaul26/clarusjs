@@ -1,0 +1,113 @@
+{{--
+  Autocomplete (#680): a text field with suggestions. What's typed is the value (unlike the combobox, which makes you
+  pick one of its options); the suggestions that contain it are listed below, ↓ ↑ move through them, Enter or a click
+  takes one, Escape closes the list, Tab leaves with the text as it is. [inline] also completes in place: the first
+  suggestion that starts with what's typed fills in, the rest selected so typing on replaces it. WAI-ARIA combobox
+  with list autocomplete (aria-autocomplete "list", or "both" with [inline]).
+
+  <autocomplete id="city" label="City" name="city" [suggestions]="cities" [(value)]="address.city" />
+
+  For suggestions from a server, fetch them when value changes and pass the new list in.
+--}}
+<script lang="ts">
+  import { effect } from 'clarusjs/runtime'
+  const { id, label, name = '', placeholder = '', suggestions = [], inline = false } = props<{
+    id: string
+    label: string
+    /** Sends the text with a form. */
+    name?: string
+    /** Shown while the field is empty: an example of what goes in it. */
+    placeholder?: string
+    /** What to suggest: those that contain what's typed are listed. */
+    suggestions?: readonly string[]
+    /** Complete in place with the first suggestion that starts with what's typed. */
+    inline?: boolean
+  }>()
+  /** The text in the field. */
+  let value = model<string>(() => '')
+  const initial = value
+
+  let query = state('') // what was typed, before any inline completion
+  let open = state(false)
+  let active = state(-1)
+  const matches = derived(() => {
+    const q = query.trim().toLowerCase()
+    return q ? suggestions.filter((s) => s.toLowerCase().includes(q) && s.toLowerCase() !== q) : []
+  })
+  const shown = derived(() => open && matches.length > 0)
+
+  function take(text: string, input: HTMLInputElement): void {
+    input.value = text
+    value = text
+    query = text
+    open = false
+    active = -1
+  }
+  function typed(event: Event): void {
+    const input = event.target as HTMLInputElement
+    query = input.value
+    active = -1
+    open = true
+    const inserting = (event as InputEvent).inputType?.startsWith('insert')
+    const first = inline && inserting && input.value ? suggestions.find((s) => s.toLowerCase().startsWith(input.value.toLowerCase())) : undefined
+    if (first && first.length > input.value.length) {
+      const start = input.value.length
+      input.value = input.value + first.slice(start) // the typed part as typed, the rest from the suggestion
+      input.setSelectionRange(start, input.value.length)
+    }
+    value = input.value
+  }
+  function key(event: KeyboardEvent): void {
+    const input = event.target as HTMLInputElement
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (!matches.length) return
+      event.preventDefault()
+      open = true
+      const n = matches.length
+      active = event.key === 'ArrowDown' ? (active + 1) % n : (active - 1 + n) % n
+    } else if (event.key === 'Enter' && shown && active >= 0) {
+      event.preventDefault()
+      take(matches[active]!, input)
+    } else if (event.key === 'Escape' && shown) {
+      event.preventDefault()
+      open = false
+      active = -1
+    }
+  }
+  const close = () => { open = false; active = -1 }
+  function choose(event: MouseEvent, text: string): void {
+    event.preventDefault() // keep focus in the field
+    take(text, (event.currentTarget as Element).closest('[data-part="autocomplete"]')!.querySelector('input')!)
+  }
+  // The parent's new value into the field, only when it differs from what's there (typing isn't written over)
+  function wire(input: HTMLInputElement): () => void {
+    return effect(() => { if (input.value !== value) { input.value = value; query = value } })
+  }
+</script>
+
+<div data-part="autocomplete" [data-open]="shown ? '' : false">
+  <label [for]="id" data-part="label">{{ label }}</label>
+  <input
+    [id]="id"
+    type="text"
+    role="combobox"
+    autocomplete="off"
+    [aria-autocomplete]="inline ? 'both' : 'list'"
+    [aria-expanded]="String(shown)"
+    [aria-controls]="id + '-listbox'"
+    [aria-activedescendant]="shown && active >= 0 ? id + '-option-' + active : undefined"
+    data-part="control"
+    [name]="name || undefined"
+    [placeholder]="placeholder || undefined"
+    [value]="initial || undefined"
+    (input)="typed($event)"
+    (keydown)="key($event)"
+    (blur)="close()"
+    [use]="wire"
+  />
+  <ul [id]="id + '-listbox'" role="listbox" [aria-label]="label" data-part="listbox" [hidden]="!shown">
+    @for (s of matches; track s; let i = $index) {
+      <li [id]="id + '-option-' + i" role="option" data-part="option" [data-highlighted]="i === active ? '' : false" (mousedown)="choose($event, s)">{{ s }}</li>
+    }
+  </ul>
+</div>

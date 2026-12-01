@@ -449,3 +449,28 @@ test('time field (#679): hour, minute and AM/PM; ↑ on AM/PM; a 24-hour field w
   await page.keyboard.type('230500')
   await expect(page.locator('.demo .out').nth(1)).toHaveText('23:05:00')
 })
+
+test('autocomplete (#680): typed text is the value; suggestions filter; ↓ Enter take one; [inline] completes in place', async ({ page }) => {
+  await page.goto('/components/autocomplete')
+  await page.locator('cl-island[c="autocomplete"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const city = page.getByRole('combobox', { name: 'City', exact: true })
+  await city.pressSequentially('bu')
+  const list = page.getByRole('listbox', { name: 'City', exact: true })
+  await expect(list.getByRole('option')).toHaveText(['Bucharest', 'Budapest'])
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(city).toHaveValue('Budapest')
+  await expect(list).toBeHidden()
+  await expect(page.locator('.demo .out').first()).toHaveText('Budapest')
+  // Free text: anything typed stays the value
+  await city.fill('')
+  await city.pressSequentially('Mombasa')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.demo .out').first()).toHaveText('Mombasa')
+  // In place: "Nai" fills in "robi", selected
+  const from = page.getByRole('combobox', { name: 'From (completes in place)' })
+  await from.pressSequentially('Nai')
+  await expect(from).toHaveValue('Nairobi')
+  expect(await from.evaluate((el) => [(el as HTMLInputElement).selectionStart, (el as HTMLInputElement).selectionEnd])).toEqual([3, 7])
+})

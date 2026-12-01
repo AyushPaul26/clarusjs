@@ -422,3 +422,38 @@ test('#679 time field: typing fills hour and minute, ↑ on AM/PM switches it, t
   press('hour', 'End') // 12 AM is midnight
   expect(hidden()).toBe('00:45')
 })
+
+test('#680 autocomplete: typing filters the suggestions; ↓ and Enter take one; Escape closes; inline completion selects the rest', async () => {
+  await mounted('autocomplete', { id: 'c', label: 'City', suggestions: ['Berlin', 'Bern', 'Bonn', 'Paris'] })
+  const input = document.querySelector<HTMLInputElement>('input')!
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+  const type = (text: string) => { input.value = text; input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text.slice(-1) })) }
+  const press = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  const options = () => [...list.querySelectorAll('[role="option"]')].map((o) => o.textContent)
+  type('be')
+  expect(list.hidden).toBe(false)
+  expect(input.getAttribute('aria-expanded')).toBe('true')
+  expect(options()).toEqual(['Berlin', 'Bern'])
+  press('ArrowDown'); press('ArrowDown')
+  expect(input.getAttribute('aria-activedescendant')).toBe(list.querySelectorAll('[role="option"]')[1]!.id)
+  press('Enter')
+  expect(input.value).toBe('Bern')
+  expect(list.hidden).toBe(true)
+  type('Pa')
+  press('Escape')
+  expect(list.hidden).toBe(true)
+  expect(input.value).toBe('Pa') // free text: what's typed stays
+})
+
+test('#680 autocomplete [inline]: the first suggestion starting with what\'s typed fills in, the rest selected', async () => {
+  await mounted('autocomplete', { id: 'c', label: 'City', inline: true, suggestions: ['Berlin', 'Bern'] })
+  const input = document.querySelector<HTMLInputElement>('input')!
+  input.value = 'Ber'
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'r' }))
+  expect(input.value).toBe('Berlin')
+  expect([input.selectionStart, input.selectionEnd]).toEqual([3, 6])
+  // Deleting doesn't complete again
+  input.value = 'Be'
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }))
+  expect(input.value).toBe('Be')
+})
