@@ -6,9 +6,13 @@
 
   Headless: data-part="tool".
 --}}
-/** What it runs: bold, italic, code, link, codeBlock, undo, redo, or one an extension adds. */
-@input command: string
-/** Names the button for screen readers (its content is often an icon). */
-@input label: string
+<script lang="ts">
+  const props = props<{
+    /** What it runs: bold, italic, code, link, codeBlock, undo, redo, or one an extension adds. */
+    command: string
+    /** Names the button for screen readers (its content is often an icon). */
+    label: string
+  }>()
+</script>
 
-<button type="button" data-part="tool" [data-command]="command" [aria-label]="label" aria-pressed="false" disabled><slot /></button>
+<button type="button" data-part="tool" [data-command]="props.command" [aria-label]="props.label" aria-pressed="false" disabled><slot /></button>

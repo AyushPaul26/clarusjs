@@ -11,23 +11,24 @@
 
   Headless: data-part="suggestions" (the list) and "suggestion" (each option).
 --}}
-@type Item = { id: string; label: string }
-@type Command = { id: string; label: string; keywords?: string[] }
-/** The id of the <editor-field> it opens in. */
-@input field: string
-/** The character that opens it: @ for people, / for commands, : for emoji. */
-@input char: '@' | '/' | ':' = '@'
-/** Names the list for screen readers. */
-@input label: string = ''
-/** The / list's commands: an id, a label and optional keywords to match. */
-@input commands: Command[] = []
-@event search: { query: string; signal: AbortSignal; respond: (items: Item[] | Promise<Item[]>) => void }
-@event command: { id: string; editor: any }
 
-<script>
+<script lang="ts">
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
   import { searchEmoji, suggestion } from '@clarusjs/editor/suggestion'
+  type Item = { id: string; label: string }
+  type Command = { id: string; label: string; keywords?: string[] }
+  const props = props<{
+    /** The id of the <editor-field> it opens in. */
+    field: string
+    /** The character that opens it: @ for people, / for commands, : for emoji. */
+    char?: '@' | '/' | ':'
+    /** Names the list for screen readers. */
+    label?: string
+    /** The / list's commands: an id, a label and optional keywords to match. */
+    commands?: Command[]
+  }>(() => ({ char: '@', label: '', commands: [] }))
+  const emit = events<{ search: { query: string; signal: AbortSignal; respond: (items: Item[] | Promise<Item[]>) => void }; command: { id: string; editor: any } }>()
   const names = { '@': 'People', '/': 'Commands', ':': 'Emoji' }
   // (search): whoever listens answers with respond().
   function ask(query, signal) {
@@ -36,7 +37,7 @@
     return answer ?? []
   }
   const matching = (q) =>
-    commands.filter((c) => [c.label, ...(c.keywords ?? [])].some((w) => w.toLowerCase().includes(q.toLowerCase())))
+    props.commands.filter((c) => [c.label, ...(c.keywords ?? [])].some((w) => w.toLowerCase().includes(q.toLowerCase())))
   const kinds = {
     '@': { search: ask, pick: (item, range, e) => e.run('mention', item, range) },
     '/': {
@@ -55,8 +56,8 @@
   function wire(list) {
     let off
     const stop = effect(() => {
-      const id = field
-      const c = char
+      const id = props.field
+      const c = props.char
       off?.()
       off = untrack(() => onEditor(id, (_editor, el) => suggestion(list, { editor: el, char: c, ...kinds[c] })))
     })
@@ -67,4 +68,4 @@
   }
 </script>
 
-<ul data-part="suggestions" [aria-label]="label || names[char]" hidden [use]="wire"></ul>
+<ul data-part="suggestions" [aria-label]="props.label || names[props.char]" hidden [use]="wire"></ul>

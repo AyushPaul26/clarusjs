@@ -31,14 +31,7 @@ Tab into the toolbar, then use the arrow keys; Underline is disabled, so it's sk
 
 ## `[use]`
 
-`[use]="fn"` on an element in an island calls `fn(element)` in the browser once the island attaches. What `fn` returns, a function, runs when the element goes: its `@if` branch closes, its `@for` row is removed, or the island is. Give a list to run several: `[use]="[focusReturn, enter]"`.
-
-- The server renders the element as written, with a `data-cl-u` marker. Nothing runs there.
-- `fn` runs once, not again when state it reads changes.
-- `fn` runs once the island (or the `@if` branch, or the `@for` row) around it is wired, so it can set state there: read a saved choice or the URL, and the island's lists, branches and nested islands show it.
-- `clarusjs check` types the element by its tag: `(el) => el.rows` on a `<p>` is an error.
-
-`[use]` takes any function, not only these: `[use]="(el) => el.focus()"`.
+Each behaviour is handed its element with [`[use]`](/guide/events#on-an-element-use): `[use]="fn"` calls `fn(element)` in the browser once the island attaches, and the function it returns (each behaviour returns how to stop it) runs when the element goes. Give a list to run several: `[use]="[focusReturn, enter]"`. `[use]` takes any function, not only these: `[use]="(el) => el.focus()"`.
 
 ## The behaviours
 

@@ -29,6 +29,10 @@ This page's text and layout ship no JavaScript. It loads two kinds of island: th
 In the HTML, an island is a `<cl-island>` element that names its chunk and props, and its reactive text sits between `<!--[0-->` markers. View the source of the home page to see it.
 :::
 
+## Cleaning up
+
+What an island starts in the browser (a timer, a listener, a subscription) stops when the island leaves the page: register it with `onDispose`, return a cleanup from an `effect()` or a `[use]`. [When cleanups run](/reference/runtime#when-cleanups-run) lists each one and when it runs.
+
 ## Editing an island
 
 In `vite dev`, saving an island's file swaps it in place: the dev server renders the page again, the island gets its new HTML and code, and its state carries over by name. A counter at 5 is still at 5 with its new template, and islands inside it keep theirs too. A state renamed or added in the edit starts from its initial value.
