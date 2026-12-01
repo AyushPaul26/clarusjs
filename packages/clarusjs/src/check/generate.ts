@@ -131,7 +131,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     }
     if (parsed.script.ts) {
       // lang="ts": its type-only imports and its top-level types, at the top (@input can use them).
-      // ponytail: a type that uses a script value (typeof x) can't move up; declare it in a .ts module.
+      // (A type that uses a script value, typeof item, isn't among them: it stays in the script, where the value is.)
       for (const t of [...(parsed.script.typeImports ?? []), ...(parsed.script.typeDecls ?? [])]) {
         if (parsed.script.ts.startsWith(t.text, t.start)) copy(t.text, parsed.script.start + t.start)
         else emit(t.text) // import type { C } from …, gathered from `import { b, type C }`

@@ -16,6 +16,17 @@ const NEEDS_CODE: Record<string, string> = {
 }
 
 /** An error at `pos` in the script. */
+/** The names a binding pattern declares ({ a, b: [c] } → a, c). */
+function names(p: N): string[] {
+  if (!p) return []
+  if (p.type === 'Identifier') return [p.name]
+  if (p.type === 'ObjectPattern') return (p.properties as N[]).flatMap((x) => names(x.type === 'RestElement' ? x.argument : x.value))
+  if (p.type === 'ArrayPattern') return (p.elements as N[]).flatMap((x) => names(x))
+  if (p.type === 'AssignmentPattern') return names(p.left)
+  if (p.type === 'RestElement') return names(p.argument)
+  return []
+}
+
 export class StripError extends Error {
   readonly pos: number
   constructor(message: string, pos: number) { super(message); this.pos = pos }
@@ -92,8 +103,16 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
   }
   visit(ast)
   // Top-level interfaces and type aliases: type checking puts them at the top of its file, where @input can use them.
-  const typeDecls = (ast.body as N[]).map((s) => (s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s))
-    .filter((s) => s.type === 'TSInterfaceDeclaration' || s.type === 'TSTypeAliasDeclaration')
-    .map((s) => ({ text: code.slice(s.start, s.end), start: s.start }))
+  // Not one that uses a script value (typeof item), or names a type that stays: the value only exists in the script.
+  const top = (ast.body as N[]).map((s) => (s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s))
+  const values = top.flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as N[]).flatMap((d) => names(d.id)) : (s.type === 'FunctionDeclaration' || s.type === 'ClassDeclaration') && s.id ? [s.id.name as string] : []))
+  const decls = top.filter((s) => s.type === 'TSInterfaceDeclaration' || s.type === 'TSTypeAliasDeclaration').map((s) => ({ name: s.id.name as string, text: code.slice(s.start, s.end), start: s.start }))
+  const word = (w: string) => new RegExp(`(?<![\\w$.])${w.replace(/\$/g, '\\$')}(?![\\w$])`)
+  const stays = new Set(decls.filter((d) => values.some((v) => new RegExp(`\\btypeof\\s+${v.replace(/\$/g, '\\$')}(?![\\w$])`).test(d.text))).map((d) => d.name))
+  for (let grew = true; grew;) {
+    grew = false
+    for (const d of decls) if (!stays.has(d.name) && [...stays].some((s) => word(s).test(d.text.slice(d.text.indexOf(d.name) + d.name.length)))) { stays.add(d.name); grew = true }
+  }
+  const typeDecls = decls.filter((d) => !stays.has(d.name)).map(({ text, start }) => ({ text, start }))
   return { code: out.join(''), typeImports, typeDecls }
 }

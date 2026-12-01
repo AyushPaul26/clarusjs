@@ -234,3 +234,27 @@ test('review (#670): a documented @context shows its doc on hover', () => {
   const src = '/** Shared selection. */\n@context selection: string = \'\'\n<p>{{ selection }}</p>\n'
   expect(hover({ '/app/c.tscl': src }, '/app/c.tscl', 'selection }}').docs).toBe('Shared selection.')
 })
+
+test('review (#670): a script type that uses a script value (typeof item) stays where the value is, so it resolves', () => {
+  const server = `<script server lang="ts">
+  const item = { id: 1 }
+  type Row = typeof item
+  type Rows = Row[]
+  const rows: Rows = [item]
+</script>
+<p>{{ rows[0].id }}</p>
+`
+  const island = `<script lang="ts">
+  import type { Item } from './types.ts'
+  let count = state(1)
+  type Count = typeof count
+  interface Box { item: Item; count: Count }
+  const box: Box = { item: { id: 1 }, count }
+</script>
+<p>{{ box.count }}</p>
+`
+  const files = { '/app/s.tscl': server, '/app/i.tscl': island, '/app/types.ts': 'export type Item = { id: number }' }
+  expect((hover(files, '/app/s.tscl', '') as { errors: string[] }).errors).toEqual([])
+  expect((hover(files, '/app/i.tscl', '') as { errors: string[] }).errors).toEqual([])
+  expect(hover(files, '/app/s.tscl', 'rows[0]').type).toMatch(/rows: Rows/)
+})
