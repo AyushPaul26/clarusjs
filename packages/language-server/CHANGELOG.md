@@ -1,5 +1,11 @@
 # @clarusjs/language-server
 
+## 0.7.2
+
+### Patch Changes
+
+- [#711](https://github.com/forinda/clarusjs/pull/711) [`32a4c7c`](https://github.com/forinda/clarusjs/commit/32a4c7c808a5995fe9663d313d52c008d66a5b82) Thanks [@forinda](https://github.com/forinda)! - Hover on a component's prop shows its doc comment (`/** … */` before it), and a prop declared optional without a default (`props<{ note?: string }>()`) shows as optional.
+
 ## 0.7.1
 
 ### Patch Changes

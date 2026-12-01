@@ -1,5 +1,17 @@
 # @clarusjs/eslint-plugin
 
+## 0.2.2
+
+### Patch Changes
+
+- [#670](https://github.com/forinda/clarusjs/pull/670) [`f110de6`](https://github.com/forinda/clarusjs/commit/f110de6b6008b172efbd4ab7ff62b0a50ce443a6) Thanks [@forinda](https://github.com/forinda)! - `props()`, `model()`, `events()` and `context()` in a `<script lang="ts">`:
+  - **Prettier** leaves them in the script. It used to move pieces of them to the top as if they were `@input` lines.
+  - **ESLint** knows `props`, the model, `emit` and context names (no `no-undef`). A prop read as `props.name` counts as used.
+  - **Prettier** keeps a directive's `/** … */` doc with it when it moves directives to the top.
+  - **ESLint:** an import used only by `context(key)` or a factory's defaults counts as used. `let x = state<T>(…)` assigned in the template isn't reported by `prefer-const`.
+- Updated dependencies [[`8a885eb`](https://github.com/forinda/clarusjs/commit/8a885ebd8cdfdf987158b34b571ad6a809f2fd91), [`42d237d`](https://github.com/forinda/clarusjs/commit/42d237d7947ed1ef9db14e23b3c5f29badbcf1fa), [`7abd5dc`](https://github.com/forinda/clarusjs/commit/7abd5dc367fe05b19a760eafebca26f02d32cc42), [`f53b864`](https://github.com/forinda/clarusjs/commit/f53b8644531598d53645c5cfd3be4a848dcbfc87), [`deddc35`](https://github.com/forinda/clarusjs/commit/deddc355597ba6a8e44913d3b999ecb857268d22), [`dd50d78`](https://github.com/forinda/clarusjs/commit/dd50d788ac31c867f8c40272ab3ab189c900db8e), [`be68818`](https://github.com/forinda/clarusjs/commit/be688181fcd77f9ebc3860f57d01a96a06474ed0)]:
+  - clarusjs@0.20.0
+
 ## 0.2.1
 
 ### Patch Changes

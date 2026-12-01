@@ -1,5 +1,21 @@
 # @clarusjs/content
 
+## 0.9.0
+
+### Minor Changes
+
+- [#710](https://github.com/forinda/clarusjs/pull/710) [`1e84f07`](https://github.com/forinda/clarusjs/commit/1e84f07561f0ef47c46e431639e5602c42eeccf9) Thanks [@forinda](https://github.com/forinda)! - `::: code-group :scroll` and `:wrap` choose how a group's tabs lay out (the rest of the line is still its sync name, in either order). Every group carries its tab count as `--tabs`, for the theme's one-row layout.
+
+- [#706](https://github.com/forinda/clarusjs/pull/706) [`2a83d6d`](https://github.com/forinda/clarusjs/commit/2a83d6dfd738bf06713f17cf161931e83d27597a) Thanks [@forinda](https://github.com/forinda)! - Markdown pages pass their frontmatter to the layout as one prop, `frontmatter` (spread, so `clarusjs check` accepts layouts that don't declare it), for layouts that read their own keys (theme-docs' `lessonLayout`). Layouts that don't declare it are unaffected.
+
+### Patch Changes
+
+- [#710](https://github.com/forinda/clarusjs/pull/710) [`463b9bf`](https://github.com/forinda/clarusjs/commit/463b9bf1df6e53aaded9f845f9f5699586aa8e66) Thanks [@forinda](https://github.com/forinda)! - C and C++ files are highlighted by their extensions: `.h` as C, `.hh`, `.hpp`, `.hxx`, `.cc` and `.cxx` as C++ (a `<<<` snippet takes its language from the file extension, and Shiki has no alias for these).
+
+- [#709](https://github.com/forinda/clarusjs/pull/709) [`6072cf0`](https://github.com/forinda/clarusjs/commit/6072cf0a03d6cb5517b61c5037151c0dd754c9db) Thanks [@forinda](https://github.com/forinda)! - Each distinct code block is highlighted once per process: a site that includes the same code many times (lesson steps copying unchanged files) no longer highlights it again. On a 137-page site, dev startup went from about 19.5 s to 13.9 s.
+- Updated dependencies [[`8a885eb`](https://github.com/forinda/clarusjs/commit/8a885ebd8cdfdf987158b34b571ad6a809f2fd91), [`42d237d`](https://github.com/forinda/clarusjs/commit/42d237d7947ed1ef9db14e23b3c5f29badbcf1fa), [`7abd5dc`](https://github.com/forinda/clarusjs/commit/7abd5dc367fe05b19a760eafebca26f02d32cc42), [`f53b864`](https://github.com/forinda/clarusjs/commit/f53b8644531598d53645c5cfd3be4a848dcbfc87), [`deddc35`](https://github.com/forinda/clarusjs/commit/deddc355597ba6a8e44913d3b999ecb857268d22), [`dd50d78`](https://github.com/forinda/clarusjs/commit/dd50d788ac31c867f8c40272ab3ab189c900db8e), [`be68818`](https://github.com/forinda/clarusjs/commit/be688181fcd77f9ebc3860f57d01a96a06474ed0)]:
+  - clarusjs@0.20.0
+
 ## 0.8.0
 
 ### Minor Changes
