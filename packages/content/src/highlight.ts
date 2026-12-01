@@ -29,7 +29,9 @@ import githubDark from 'shiki/themes/github-dark-default.mjs'
 import githubLight from 'shiki/themes/github-light-default.mjs'
 
 // .tscl templates read like Angular's: {{ }}, [prop], (event) and @if/@for, so they borrow its grammar.
-const ALIASES: Record<string, string> = { tscl: 'angular-html', ts: 'typescript', js: 'javascript', sh: 'bash', shell: 'bash', zsh: 'bash', md: 'markdown', yml: 'yaml' }
+const ALIASES: Record<string, string> = { tscl: 'angular-html', ts: 'typescript', js: 'javascript', sh: 'bash', shell: 'bash', zsh: 'bash', md: 'markdown', yml: 'yaml',
+  // File extensions Shiki has no alias for (<<< snippets take the language from the extension): C and C++ headers and sources
+  h: 'c', hh: 'cpp', hpp: 'cpp', hxx: 'cpp', cc: 'cpp', cxx: 'cpp' }
 
 // One change for WCAG AA: the light theme's comments (#6e7781, 4.55:1 on white, less on any tinted line) use GitHub's
 // newer muted grey (#59636e, 5.9:1). Every other token in both themes already passes on its theme's background.
@@ -91,14 +93,26 @@ const transformers: ShikiTransformer[] = [
   transformerMetaHighlight(),
 ]
 
+// Each distinct block once: a big site includes the same code many times (lesson steps copying unchanged files: 57%
+// of one site's highlighting). Keyed by the language a block resolves to, so one added later isn't served as text.
+// ponytail: unbounded, for the life of the process (a site's distinct code); add an LRU if memory ever shows up.
+const done = new Map<string, string>()
+
 /** Highlighted <pre> for `code` in `lang` (any language Shiki has, loaded on first use; others are plain text); `meta` carries `{1,3-5}`. */
 export function highlight(code: string, lang: string, meta: string): string {
   const hl = get()
-  return hl.codeToHtml(code, {
-    lang: language(hl, Object.hasOwn(ALIASES, lang) ? ALIASES[lang]! : lang) ?? 'text', // own keys only: ```constructor is no alias
-    themes: { light: 'github-light-default', dark: 'github-dark-default' },
-    defaultColor: false, // colours only as --shiki-light/--shiki-dark: the page's theme picks one with CSS
-    meta: { __raw: meta },
-    transformers,
-  })
+  const resolved = language(hl, Object.hasOwn(ALIASES, lang) ? ALIASES[lang]! : lang) ?? 'text' // own keys only: ```constructor is no alias
+  const key = `${resolved}\0${meta}\0${code}`
+  let html = done.get(key)
+  if (html === undefined) {
+    html = hl.codeToHtml(code, {
+      lang: resolved,
+      themes: { light: 'github-light-default', dark: 'github-dark-default' },
+      defaultColor: false, // colours only as --shiki-light/--shiki-dark: the page's theme picks one with CSS
+      meta: { __raw: meta },
+      transformers,
+    })
+    done.set(key, html)
+  }
+  return html
 }

@@ -211,6 +211,58 @@ end
 
 Without JavaScript, or without the option, each group works on its own. Your own component works too: it goes in each named group (`.code-group[data-sync]`), whose tabs are radio inputs, each followed by its label.
 
+#### Many tabs, one row {#many-tabs-one-row}
+
+A group of many files wraps its tabs onto more rows, which pushes the code down. `:scroll` keeps them on one row that scrolls sideways, while the code stays in place; `:wrap` keeps the wrapping (the default):
+
+````md
+::: code-group :scroll
+```zig [build.zig]
+…
+```
+```zig [src/main.zig]
+…
+```
+:::
+````
+
+::: code-group :scroll
+```zig [build.zig]
+// build.zig
+const std = @import("std");
+```
+```zig [src/main.zig]
+// main.zig
+const std = @import("std");
+```
+```zig [src/board.zig]
+// board.zig
+const std = @import("std");
+```
+```zig [src/race.zig]
+// race.zig
+const std = @import("std");
+```
+```zig [src/rider.zig]
+// rider.zig
+const std = @import("std");
+```
+```zig [src/course.zig]
+// course.zig
+const std = @import("std");
+```
+```zig [src/screen.zig]
+// screen.zig
+const std = @import("std");
+```
+```zig [src/server.zig]
+// server.zig
+const std = @import("std");
+```
+:::
+
+With a name too, in either order: `::: code-group sdk :scroll`. The arrow keys move between tabs and bring the picked one into view. To make every group on the site scroll, set it in the theme: `codeGroups: 'scroll'` (see [the docs theme](/guide/docs-theme)); a group's own `:wrap` still wins.
+
 #### Package-manager tabs across the site
 
 Install commands for pnpm, npm and yarn, where a reader who picks npm once sees npm on every page. Give every such group the same name, on every page:

@@ -1298,6 +1298,36 @@ details.custom-block[open] > summary {
 .code-group > .code-block pre {
   border-top-left-radius: 0;
 }
+:is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) {
+  display: grid;
+  grid-template-columns: repeat(var(--tabs, 1), 0 max-content);
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  container-type: inline-size;
+}
+:is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) > input {
+  position: static;
+  grid-row: 1;
+  width: 0;
+  height: 0;
+  margin: 0;
+  scroll-margin-inline-end: 16rem;
+}
+:is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) > label {
+  grid-row: 1;
+  white-space: nowrap;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:is(.code-group.scroll, [data-code-groups="scroll"] .code-group:not(.wrap)) > .code-block {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  width: 100cqi;
+  position: sticky;
+  left: 0;
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
