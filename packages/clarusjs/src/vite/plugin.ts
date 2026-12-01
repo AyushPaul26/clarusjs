@@ -1,423 +1,47 @@
 // The clarusjs Vite plugin: a thin adapter around the compiler.
 // Server environment gets render(), client environment gets attach(). Dev requests go through the fetch handler.
-import type { IncomingMessage, ServerResponse } from 'node:http'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, watch as watchFs, writeFileSync } from 'node:fs'
-import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, relative, resolve, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { isFileLoadingAllowed, isRunnableDevEnvironment, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
-import { compile, scopeId, ClarusError } from '../compiler/index.ts'
+import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
-import { autoImport, COMPONENT_DIRS, componentIndex, type ComponentNames } from '../compiler/components.ts'
-import { componentNames, type LibraryOption } from './libraries.ts'
-import type { LintConfig, LintRuleDef } from '../compiler/lint.ts'
-import { findClarusFiles, packageOf as packageOfFile, prerender, reachableComponents, resolvePackage, routeToFile } from './build.ts'
+import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
+import { componentNames } from './libraries.ts'
+import { findClarusFiles, packageOf as packageOfFile, prerender, reachableComponents, routeToFile } from './build.ts'
 export { packageOf } from './build.ts'
 /** Newest commit time (unix seconds) of every file under a folder, from one `git log` (themes use it for "last updated"). */
 export { gitDates } from './sitemap.ts'
-import { writeManifest, type RouteParts } from './manifest.ts'
+import { writeManifest } from './manifest.ts'
 import { writeNetlifyFunction } from './netlify.ts'
 import { writeVercelOutput } from './vercel.ts'
 import { writeCloudflareWorker } from './cloudflare.ts'
 import { checkLinks } from './links.ts'
 import { checkRedirects, redirectFor, writeRedirects } from './redirects.ts'
-import { loadServerEnv, releaseServerEnv, writeEnvTypes, type EnvOption } from './env.ts'
-import { canonical, checkHeaders, headersFor, readHeaders, writeHeaders, type HeaderRules } from './headers.ts'
-import { projectAliases, resolveAlias, type Alias } from './aliases.ts'
+import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
+import { canonical, checkHeaders, headersFor, readHeaders, writeHeaders } from './headers.ts'
+import { projectAliases, type Alias } from './aliases.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
-import { checkModes, modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
+import { checkModes } from '../server/modes.ts'
 import { isPageFile, rootLinks, routeFromFile } from '../server/handler.ts'
 import { basePath } from '../server/head.ts'
-import type { HeadTag, SiteOptions } from '../server/head.ts'
-import { acceptsEncoding, sendResponse, toRequest } from './node.ts'
-import { resolveIcon } from '../icons.ts'
-
-/** <icon> names, found in the sets installed for the package `file` is in (clarusjs/icons). */
-const iconsFor = (file: string) => (name: string) => resolveIcon(name, file)
-
-// From src/ (workspace, tests) our siblings are .ts files; from the published dist/ they are .js.
-const ext = import.meta.url.endsWith('.ts') ? '.ts' : '.js'
-const here = (path: string) => fileURLToPath(new URL(path + ext, import.meta.url))
-const ENTRY = 'virtual:clarusjs/server-entry'
-
-/**
- * Dev URL of a component's client module: root-relative, or Vite's /@fs/ form for files outside the root. Always with
- * forward slashes (`/@fs/C:/libs/c.tscl` on Windows). `path`: the platform's (a parameter for tests). @internal
- */
-export function clientUrlFor(root: string, file: string, path: Pick<typeof import('node:path'), 'relative' | 'isAbsolute' | 'sep'> = { relative, isAbsolute, sep }): string {
-  const rel = path.relative(root, file)
-  const slashes = (p: string) => p.split(path.sep).join('/')
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
-    const abs = slashes(file)
-    return `/@fs${abs.startsWith('/') ? '' : '/'}${abs}?import`
-  }
-  return `/${slashes(rel)}?import`
-}
-
-/** A path as the file system names it (symlinks and Windows short names resolved), or as given if it doesn't exist. */
-const real = (path: string) => { try { return realpathSync.native(path) } catch { return path } }
-
-const LOADER_ENTRY = 'cl-loader'
-const ROUTER_ENTRY = 'cl-router'
-const NAV_ENTRY = 'cl-nav'
-const STYLES_ENTRY = 'cl-styles'
-// Every component's <style>, generated into one stylesheet (gitignored, like the rest of .clarusjs/).
-const STYLES_FILE = '.clarusjs/styles.css'
-/** Scope ids come from the path relative to the app root, so server, client and stylesheet always agree. */
-const scopeFor = (root: string, file: string) => scopeId(relative(root, file).split(sep).join('/'))
-
-/** Each file's parse for the page graph, by its source (and the component names auto-imports read). */
-const parsedForGraph = new Map<string, { text: string; names: string; parsed: ReturnType<typeof parse> }>()
-
-/**
- * Each page's stylesheets (absolute paths), from its own `@import './x.css'` and its components', transitively.
- * Dependencies come first, so a layout's base CSS is linked before what the page adds.
- */
-function pageGraph(root: string, files: Files, aliases: Alias[] = []): Map<string, { css: string[]; components: string[] }> {
-  const deps = new Map<string, { css: string[]; components: string[] }>()
-  const names = files.names(root)
-  const namesKey = JSON.stringify(names ?? null) // a new object each call: compared by content
-  const read = (file: string) => {
-    if (!deps.has(file)) {
-      let parsed
-      try {
-        const text = files.read(file, root)
-        // Parsed once per source: the dev server rebuilds this graph after edits (#728), and most files didn't change.
-        const known = parsedForGraph.get(file)
-        if (known?.text === text && known.names === namesKey) parsed = known.parsed
-        else {
-          parsed = parse(text, file)
-          // Components used by their tag (automatic imports, libraries too) are the page's as well.
-          if (names) autoImport(parsed, names, file, text)
-          parsedForGraph.set(file, { text, names: namesKey, parsed })
-        }
-      } catch { parsed = null } // errors surface on compile
-      // Relative to the file, or root-relative ('/src/layouts/docs.tscl', as Vite resolves it).
-      const near = (from: string) => {
-        const path = from.replace(/\?.*$/, '')
-        return path.startsWith('/') ? resolve(root, `.${path}`) : resolve(dirname(file), path)
-      }
-      // A path alias (~/, tsconfig paths, Vite's resolve.alias), else a package specifier (from this file, then the app).
-      const packageFile = (spec: string) => { const found = resolvePackage(root, file, spec); return found && realpathSync(found) }
-      const bare = (from: string) => resolveAlias(from.replace(/\?.*$/, ''), aliases) ?? packageFile(from.replace(/\?.*$/, ''))
-      deps.set(file, {
-        css: parsed?.cssImports.map((c) => (/^[./]/.test(c.from) ? near(c.from) : bare(c.from))).filter((f): f is string => !!f) ?? [],
-        // Components in packages too ('@clarusjs/theme-docs/layout.tscl'): their stylesheets are the page's as well.
-        components: parsed?.imports.map((imp) => (/^[./]/.test(imp.from) ? near(imp.from) : bare(imp.from))).filter((f): f is string => !!f) ?? [],
-      })
-    }
-    return deps.get(file)!
-  }
-  const collect = (file: string, out: string[], seen: Set<string>) => {
-    if (seen.has(file)) return
-    seen.add(file)
-    const { css, components } = read(file)
-    for (const c of components) if (existsSync(c)) collect(c, out, seen)
-    for (const sheet of css) if (!out.includes(sheet)) out.push(sheet)
-  }
-  const pages = new Map<string, { css: string[]; components: string[] }>()
-  for (const file of files.pages(root)) {
-    const css: string[] = []
-    const seen = new Set<string>()
-    // Its folder and config layouts (#472) wrap it: their stylesheets, components and loaders are the page's too.
-    for (const layout of pageLayouts(root, file, files)) collect(resolve(root, `.${layout}`), css, seen)
-    collect(file, css, seen)
-    seen.delete(file)
-    pages.set(routeFromFile(`/${relative(root, file).split(sep).join('/')}`), { css, components: [...seen] })
-  }
-  return pages
-}
-
-/** A page's folder and config layouts as root paths, outermost first; none with `@layout none`. */
-function pageLayouts(root: string, file: string, files: Files): string[] {
-  const layouts = files.layouts(file, root) ?? []
-  try {
-    return layouts.length && parse(files.read(file, root), file).layout === 'none' ? [] : layouts
-  } catch {
-    return layouts // compile reports it
-  }
-}
-
-/** Each page's layouts and guards (#472), for the route manifest: what `clarusjs explain` lists. Paths from the root. */
-function routeParts(root: string, files: Files): RouteParts[] {
-  return files.pages(root).map((file) => {
-    const rel = relative(root, file).split(sep).join('/')
-    const folders = rel.replace(/^src\/pages\//, '').split('/').slice(0, -1)
-    const guards: string[] = []
-    for (let i = 0; i <= folders.length; i++) {
-      const guard = ['src/pages', ...folders.slice(0, i), '+guard.ts'].join('/')
-      if (existsSync(resolve(root, guard))) guards.push(guard)
-    }
-    return { route: routeFromFile(`/${rel}`), layouts: pageLayouts(root, file, files).map((l) => l.replace(/^\//, '')), guards }
-  })
-}
-
-/**
- * A page's layouts (#456), outermost first, as root paths: the config layouts whose patterns take its route, then each
- * +layout.tscl from src/pages down to its folder. None for a file that isn't a page.
- */
-function layoutsFor(root: string, file: string, config: { layout: string; include?: string[]; exclude?: string[] }[]): string[] | undefined {
-  const pages = resolve(root, 'src/pages')
-  const rel = relative(pages, file)
-  if (rel.startsWith('..') || isAbsolute(rel) || !isPageFile(file.split(sep).join('/'))) return undefined
-  const route = routeFromFile(`/src/pages/${rel.split(sep).join('/')}`)
-  const out = config
-    .filter((l) => (l.include ?? ['/*']).some((p) => routeMatches(route, p)) && !(l.exclude ?? []).some((p) => routeMatches(route, p)))
-    .map((l) => l.layout)
-  // In dev, adding or removing a +layout.tscl compiles the pages under it again (configureServer: relayout).
-  const folders = dirname(rel) === '.' ? [] : dirname(rel).split(sep)
-  for (let i = 0; i <= folders.length; i++) {
-    const layout = resolve(pages, ...folders.slice(0, i), '+layout.tscl')
-    if (existsSync(layout)) out.push(`/${relative(root, layout).split(sep).join('/')}`)
-  }
-  return out
-}
-
-/**
- * A component's loader (#97): a .load.ts next to a .tscl outside src/pages (there it's the page's data), or none. A
- * folder layout's is its +layout.load.ts (#472).
- */
-function componentLoaderOf(root: string, file: string): string | undefined {
-  if (!file.endsWith('.tscl')) return undefined
-  if (real(file).startsWith(real(resolve(root, 'src/pages')) + sep) && !file.endsWith(`${sep}+layout.tscl`) && !file.endsWith('/+layout.tscl')) return undefined
-  const loader = file.replace(/\.tscl$/, '.load.ts')
-  return existsSync(loader) ? loader : undefined
-}
-
-/**
- * Each component's compiled CSS by file, with the source it came from: a change recompiles only the file that changed
- * (a site with hundreds of styled components otherwise compiles all of them on every edit).
- */
-const compiledStyles = new Map<string, { text: string; css: string }>()
-
-/** A component's compiled CSS ('' without a top-level <style>), from the cache while its source is unchanged. */
-function componentCss(root: string, files: Files, file: string, text = files.read(file, root)): string {
-  // Only a top-level <style> gives a component CSS: most files (every Markdown page) have none, so skip compiling.
-  if (!/<style[\s>]/i.test(text)) return ''
-  const known = compiledStyles.get(file)
-  if (known?.text === text) return known.css
-  const css = compile(text, { file, target: 'client', scope: scopeFor(root, file), icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
-  compiledStyles.set(file, { text, css })
-  return css
-}
-
-/**
- * A component's stylesheet in dev (#728): its own CSS module, served by Vite and linked by the pages that use it, at
- * the component's path plus .css (note.tscl.css). A path, not a query: Vite's client relinks an updated stylesheet as
- * its path plus ?t=…, dropping any other query.
- */
-const STYLE_SUFFIX = '.css'
-
-/** Write .clarusjs/styles.css (the build's one stylesheet) from every component under src/; false when none has a <style>. */
-function writeStyles(root: string, files: Files): boolean {
-  let css = ''
-  // @reference and @import statements (the compiler puts them first) gather at the top of the file, once each, with
-  // relative paths rewritten from the component's folder to .clarusjs/ ("tailwindcss" and URLs stay as written).
-  const head = new Set<string>()
-  const outDir = resolve(root, '.clarusjs')
-  for (const file of files.components(root)) {
-    try {
-      let out = componentCss(root, files, file)
-      if (!out) continue
-      out = out.replace(/^(?:[ \t]*@(?:reference|import)\b[^;{]*;[ \t]*\n?)+/, (statements) => {
-        for (const statement of statements.split(';').map((x) => x.trim()).filter(Boolean)) {
-          head.add(statement.replace(/(["'])(\.{1,2}\/[^"']*)\1/, (_, q: string, spec: string) => {
-            const target = relative(outDir, resolve(file, '..', spec)).split(sep).join('/')
-            return q + (target.startsWith('.') ? target : `./${target}`) + q
-          }) + ';')
-        }
-        return ''
-      })
-      if (out) css += `/* ${relative(root, file).split(sep).join('/')} */\n${out}`
-    } catch {} // compile errors are reported when the component itself is compiled
-  }
-  css = [...head].map((x) => `${x}\n`).join('') + css
-  mkdirSync(outDir, { recursive: true })
-  writeFileSync(resolve(root, STYLES_FILE), css)
-  return css !== ''
-}
-// Client entry name of a client-mode page's browser render module.
-const renderEntry = (name: string) => `render/${name}`
-const CLIENT_OUT = 'dist/client'
-// Placeholder for a nested island's chunk URL in the client build, replaced once the bundle's file names are known.
-const CHUNK_TOKEN = '__CLARUS_CHUNK__'
-const SERVER_OUT = 'dist/server'
-// Outside the app (a workspace package): each leading ../ becomes _/, so chunk names stay inside dist/.
-/**
- * A client entry's name, from its path: `src/components/counter.tscl` → `src/components/counter`. A file from an
- * installed package is named from the package (`_pkg/acme-theme/src/counter`), not from pnpm's `node_modules/.pnpm/…`:
- * a folder starting with a dot is hidden, and GitHub Pages' upload skips hidden folders, so a theme's stylesheet and
- * islands went missing. Any other dot folder becomes `_…` too. Two files that end up with one name stop the build (add()).
- */
-const sourceName = (root: string, file: string) => {
-  let path = relative(root, file).split(sep).join('/')
-  const pkg = path.lastIndexOf('node_modules/')
-  if (pkg !== -1) path = '_pkg/' + path.slice(pkg + 'node_modules/'.length)
-  return path.replace(/^(\.\.\/)+/, (ups) => '_/'.repeat(ups.length / 3)).replace(/(^|\/)\./g, '$1_')
-}
-const entryName = (root: string, file: string) => sourceName(root, file).replace(/\.[^./]+$/, '')
-
-/**
- * The Vite plugin's options: when routes render, the deploy adapter, fragment navigation, link checks, head tags, the
- * site's address, sitemap and robots, redirects, and page sources.
- * @see https://clarusjs.com/reference/vite-plugin#clarusjs
- */
-export type ClarusOptions = {
-  /** When each route renders: { '/account/*': 'server' }. Routes default to 'static' (prerendered at build). */
-  routes?: ModeTable
-  /**
-   * Layouts by route (#456), outermost first, around the folder layouts (`+layout.tscl`): `{ layout: '/src/layouts/site.tscl',
-   * include: ['/*'], exclude: ['/embed/*'] }` (patterns as in `routes`; include defaults to every route). A page with
-   * `@layout none` gets none.
-   */
-  layouts?: { layout: string; include?: string[]; exclude?: string[] }[]
-  /**
-   * Automatic component imports (#458): a kebab-case file under these folders is used by its name, without @import
-   * (`src/components/forms/text-field.tscl` → `<forms-text-field>`, or `<text-field>` when no other has that name).
-   * Defaults: `{ dirs: ['src/components', 'src/layouts'], auto: true }`. `libraries`: installed component libraries whose
-   * components are used the same way (`libraries: ['@clarusjs/ui-primitives']` → `<ui-dialog>`), each described by its
-   * package.json; your own components win over theirs.
-   */
-  components?: { dirs?: string[]; auto?: boolean; libraries?: LibraryOption[] }
-  /**
-   * Where server routes deploy. 'netlify': a Netlify Function (Frameworks API) next to the static files. 'vercel': the
-   * Build Output API in .vercel/output (static files, one Node function, routes), with the server bundled.
-   * 'cloudflare': a worker in dist/client/_worker.js/ and _routes.json (Pages, or a Worker with static assets).
-   * @see https://clarusjs.com/guide/deploy
-   */
-  adapter?: 'netlify' | 'vercel' | 'cloudflare'
-  /** Fragment navigation: each static and server page also answers at <path>/index.frag.html. */
-  fragments?: boolean
-  /** Page sources for other file types, such as Markdown from @clarusjs/content: `sources: [markdown()]`. */
-  sources?: Source[]
-  /**
-   * Build-time link checking, after every page is built. `pages`: links to pages or files that don't exist (default
-   * 'error'). `anchors`: links to a #id the target page doesn't have (default 'warn'). `strict`: warnings fail too.
-   */
-  links?: { pages?: LinkLevel; anchors?: LinkLevel; outside?: LinkLevel; strict?: boolean }
-  /**
-   * Template lint levels for `clarusjs check`: `{ 'img-alt': 'off', 'accessible-name': 'error' }`. Rules warn by default.
-   * @see https://clarusjs.com/guide/lint
-   */
-  lint?: LintConfig
-  /**
-   * The project's own lint rules, run by `clarusjs check` beside the built-in ones.
-   * @see https://clarusjs.com/guide/lint#writing-a-rule
-   */
-  lintRules?: LintRuleDef[]
-  /**
-   * Paths that moved: `{ '/old': '/new' }` (a site path or a full URL). The build writes a page at each old path that
-   * sends visitors on, and `_redirects` lines (a real 301 on Netlify and Cloudflare Pages); dev answers 301.
-   * @see https://clarusjs.com/guide/routing
-   */
-  redirects?: Record<string, string>
-  /**
-   * Response headers by path pattern (`*` anything, `:name` one segment): `{ '/*': { 'X-Frame-Options': 'DENY' } }`.
-   * The build writes them to `_headers` (read as is by Netlify and Cloudflare Pages; applied by `clarusjs serve` and
-   * vite preview), after `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` and
-   * immutable caching for hashed assets. A name set by several matching patterns gets their values joined. `false`: no
-   * `_headers` written.
-   * @see https://clarusjs.com/guide/deploy#headers
-   */
-  headers?: HeaderRules | false
-  /**
-   * The environment variables the site needs: `{ server: ['DATABASE_URL'], browser: ['VITE_API_URL'] }`. `vite build`
-   * fails naming any that is missing (dev warns), and `.clarusjs/env.d.ts` types them as strings. Browser ones start
-   * with Vite's prefix (VITE_). Server code reads every .env variable from process.env, whether named here or not.
-   * @see https://clarusjs.com/guide/environment-variables
-   */
-  env?: EnvOption
-  /**
-   * Every page's <head>: `titleTemplate` ('%s · Site') wraps the document title, `tags` are added unless the page has
-   * its own with the same key. Anything else: export `transformHead(head, page)` from src/head.ts.
-   */
-  head?: { titleTemplate?: string; tags?: HeadTag[]; jsonLd?: object | object[] }
-  /**
-   * The site's public address. Every page gets a canonical URL and social cards (Open Graph, Twitter) from its title,
-   * description and an image (the page's og:image, or `image`); absolute links to the site are link-checked.
-   */
-  site?: SiteOptions
-  /**
-   * With site.url, vite build writes sitemap.xml (static pages, dated from git). false: no sitemap. `exclude`: paths
-   * left out ('/legal', '/tags/*' one segment, '/drafts/**' any depth). A page opts out itself with
-   * <cl-head><meta name="sitemap" content="false"></cl-head> (removed from the built page) or noindex, and sets its
-   * own date with <meta name="sitemap:lastmod" content="2026-11-01">. Each page's images (not alt="", not data:) are
-   * listed with Google's image extension; `images: false` leaves them out. `include`: paths the build can't list (server
-   * and client routes), or a function returning them (async, to read them from a database at build time).
-   */
-  sitemap?: boolean | { exclude?: string[]; images?: boolean; include?: string[] | (() => string[] | Promise<string[]>) }
-  /** With site.url, vite build writes robots.txt (allow all, and the sitemap), unless public/robots.txt exists. */
-  robots?: boolean
-  /** Collapse whitespace in template text at build (default true). */
-  collapseWhitespace?: boolean
-  /** At build, write .br and .gz next to dist/client's text files, for servers that serve them as is. Default false. */
-  compress?: boolean
-}
-export type { HeadTag }
-/**
- * How a build reports a broken link: fail (`'error'`), print a warning, or skip the check.
- * @see https://clarusjs.com/reference/vite-plugin#links
- */
-export type LinkLevel = 'error' | 'warn' | 'off'
-
-/**
- * A page source: files with another extension (such as Markdown) turned into .tscl text, then compiled like any
- * page. `route` is the page's route when the file is under src/pages.
- * @see https://clarusjs.com/reference/vite-plugin#page-sources
- */
-export type Source = { extension: string; toTscl(code: string, file: string, context: SourceContext): string }
-/** @see https://clarusjs.com/reference/vite-plugin#page-sources
- * `root`: the app root. `addDependency(file)`: another file the output depends on (rebuilt when it changes in dev). */
-export type SourceContext = { route: string; root: string; addDependency(file: string): void }
-
-/** How the plugin finds and reads component files: .tscl, plus the extensions of its page sources. */
-type Files = {
-  find(dir: string): string[]
-  /** The page files under src/pages: not the + files (layouts). */
-  pages(root: string): string[]
-  /** A page's folder and config layouts (#456), for compile(); undefined for other files. */
-  layouts(file: string, root: string): string[] | undefined
-  /** The automatic component names (#458), for compile(); undefined when off. */
-  names(root: string): ComponentNames | undefined
-  read(file: string, root: string): string
-  /** Every component of the app: those under src/, and every .tscl their @imports reach, in packages too. */
-  components(root: string): string[]
-}
+import { sendResponse, toRequest } from './node.ts'
+import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, renderEntry, scopeFor, sourceName } from './shared.ts'
+import { clientPages, componentLoaderOf, layoutsFor, pageGraph, routeParts, type Files } from './graph.ts'
+import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
+import { lastmodTime, metaAttr, precompress, precompressed, watchApp } from './output.ts'
+import type { ClarusOptions, Source, SourceContext } from './options.ts'
+export type { ClarusOptions, LinkLevel, Source, SourceContext } from './options.ts'
+export type { HeadTag } from '../server/head.ts'
+export { clientUrlFor } from './shared.ts'
 
 
-/** Client-mode pages: route (as the file names it) → absolute file. */
-function clientPages(appRoot: string, modes: ModeTable, files: Files): Map<string, string> {
-  const pages = new Map<string, string>()
-  for (const file of files.pages(appRoot)) {
-    const route = routeFromFile(`/${relative(appRoot, file).split(sep).join('/')}`)
-    if (modeFor(route, modes) === 'client') pages.set(route, file)
-  }
-  return pages
-}
 
-/** An attribute of a built <meta> or <link> in any valid form: "x", 'x' or unquoted (transformHead output isn't normalized). */
-function metaAttr(tag: string, name: string): string | undefined {
-  return new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag)?.slice(1).find((v) => v !== undefined)
-}
 
-/**
- * A sitemap lastmod's time (ms), or NaN: a calendar date (2026-02-30 isn't one, though Date.parse rolls it over to
- * March 2), optionally with a time and a zone, as sitemaps allow.
- */
-function lastmodTime(value: string): number {
-  const m = /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/.exec(value)
-  if (!m) return NaN
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
-  const day = new Date(Date.UTC(y, mo - 1, d))
-  if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return NaN
-  return Date.parse(m[4] ? value : `${value}T00:00:00Z`)
-}
 
-/** Vite's plugins option, flattened: nested arrays followed, falsy entries and promises (not resolved yet) left out. */
-function pluginsOf(list: unknown): Plugin[] {
-  if (Array.isArray(list)) return list.flatMap(pluginsOf)
-  return list && typeof list === 'object' && !(list instanceof Promise) ? [list as Plugin] : []
-}
+
+
+
 
 /**
  * The clarusjs Vite plugin: compiles `.tscl` files, serves pages in development, and on `vite build` builds the
@@ -1146,75 +770,6 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           }
         })
       }
-    },
-  }
-}
-
-/**
- * vite preview serves a file's precompressed copy (`x.js.br`, `x.js.gz`, written by `compress`) when the browser
- * accepts it, as nginx gzip_static and production hosts do, so what preview measures is what ships. It only points
- * the request at the copy: Vite's static server (sirv) then sends it with `Content-Encoding` and the original's type.
- */
-function precompressed(req: IncomingMessage, res: ServerResponse, outDir: string, base: string): void {
-  // A byte range is of the file as stored: the original.
-  if ((req.method !== 'GET' && req.method !== 'HEAD') || req.headers.range) return
-  const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined]
-  if (!path.startsWith(base)) return
-  let file: string
-  try {
-    file = resolve(outDir, decodeURIComponent(path.slice(base.length)))
-  } catch {
-    return
-  }
-  if (!file.startsWith(outDir + sep) || !existsSync(file)) return
-  const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
-  if (!copies.length) return
-  // Which file answers depends on Accept-Encoding.
-  res.setHeader('Vary', 'Accept-Encoding')
-  const accept = String(req.headers['accept-encoding'] ?? '')
-  const pick = copies.find((enc) => acceptsEncoding(accept, enc))
-  if (pick) req.url = `${path}${pick === 'br' ? '.br' : '.gz'}${query === undefined ? '' : `?${query}`}`
-}
-
-
-/**
- * Precompressed copies for self-hosted servers that serve them directly (nginx gzip_static/brotli_static, Caddy
- * precompressed): `x.html.br` and `x.html.gz` next to each text file, kept only when smaller than the original.
- */
-function precompress(dir: string): void {
-  for (const name of readdirSync(dir, { recursive: true }) as string[]) {
-    if (!/\.(html|js|css|svg|json|xml)$/.test(name)) continue
-    const file = resolve(dir, name)
-    const data = readFileSync(file)
-    const br = brotliCompressSync(data, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11, [zlibConstants.BROTLI_PARAM_SIZE_HINT]: data.length } })
-    const gz = gzipSync(data, { level: 9 })
-    if (br.length < data.length) writeFileSync(file + '.br', br)
-    if (gz.length < data.length) writeFileSync(file + '.gz', gz)
-  }
-}
-
-/**
- * vite build --watch: run `once` (the whole build) again after each change under src/ or public/, debounced and one
- * at a time. A failed rebuild is logged and the next change tries again. The watcher is on the builder (closable).
- */
-function watchApp(builder: { config: { root: string; logger: { info(m: string): void; error(m: string): void } } }, once: () => Promise<void>): void {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let running = Promise.resolve()
-  const rebuild = () => {
-    clearTimeout(timer)
-    timer = setTimeout(() => {
-      running = running.then(once).then(
-        () => builder.config.logger.info('clarusjs: rebuilt'),
-        (err) => builder.config.logger.error(`clarusjs: rebuild failed: ${(err as Error)?.message ?? err}`),
-      )
-    }, 100)
-  }
-  const watchers = ['src', 'public'].filter((d) => existsSync(resolve(builder.config.root, d))).map((d) => watchFs(resolve(builder.config.root, d), { recursive: true }, rebuild))
-  ;(builder as { clarusjsWatcher?: { close(): Promise<void> } }).clarusjsWatcher = {
-    async close() {
-      clearTimeout(timer)
-      for (const w of watchers) w.close()
-      await running
     },
   }
 }
