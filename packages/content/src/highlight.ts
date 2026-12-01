@@ -44,6 +44,12 @@ const get = () => (highlighter ??= createHighlighterCoreSync({
   engine: createJavaScriptRegexEngine(),
 }))
 
+// Each distinct block once: a big site includes the same code many times (lesson steps copying unchanged files: 57%
+// of one site's highlighting). Keyed by the language a block resolves to, so one added later isn't served as text; cleared
+// when a grammar is registered (addLanguages).
+// ponytail: unbounded, for the life of the process (a site's distinct code); add an LRU if memory ever shows up.
+const done = new Map<string, string>()
+
 const load = createRequire(import.meta.url)
 /** Shiki's grammar for a language name, from this package's own Shiki (the site installs nothing). */
 function grammar(name: string): LanguageRegistration[] {
@@ -65,7 +71,12 @@ export function addLanguages(langs: (string | LanguageRegistration | LanguageReg
   const hl = get()
   const loaded = new Set(hl.getLoadedLanguages())
   const add = langs.flatMap((l) => (typeof l === 'string' ? (loaded.has(l) ? [] : grammar(l)) : l)).filter((l) => !loaded.has(l.name))
-  if (add.length) hl.loadLanguageSync(add)
+  if (add.length) {
+    hl.loadLanguageSync(add)
+    // A new grammar can inject into one already used (Shiki reloads it): what was highlighted before may change.
+    // ponytail: clears everything on any new grammar; languages load on first use, early in a build, so little is lost.
+    done.clear()
+  }
 }
 
 // Every language Shiki ships, by its id and its aliases ('rb' → ruby): a page using one loads it, once.
@@ -93,10 +104,6 @@ const transformers: ShikiTransformer[] = [
   transformerMetaHighlight(),
 ]
 
-// Each distinct block once: a big site includes the same code many times (lesson steps copying unchanged files: 57%
-// of one site's highlighting). Keyed by the language a block resolves to, so one added later isn't served as text.
-// ponytail: unbounded, for the life of the process (a site's distinct code); add an LRU if memory ever shows up.
-const done = new Map<string, string>()
 
 /** Highlighted <pre> for `code` in `lang` (any language Shiki has, loaded on first use; others are plain text); `meta` carries `{1,3-5}`. */
 export function highlight(code: string, lang: string, meta: string): string {

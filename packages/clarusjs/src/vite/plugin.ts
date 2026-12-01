@@ -425,14 +425,16 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const converted = new Map<string, { code: string; route: string; out: string; deps: Map<string, number> }>()
   const mtime = (file: string) => { try { return statSync(file).mtimeMs } catch { return -1 } }
   const convert = (src: Source, code: string, file: string, context: SourceContext): string => {
-    const hit = converted.get(file)
+    // Keyed by the forward-slash path: on Windows, files found on disk have backslashes and Vite's ids don't
+    const key = normalizePath(file)
+    const hit = converted.get(key)
     if (hit && hit.code === code && hit.route === context.route && [...hit.deps].every(([dep, time]) => mtime(dep) === time)) {
       for (const dep of hit.deps.keys()) context.addDependency(dep)
       return hit.out
     }
     const deps = new Map<string, number>()
     const out = src.toTscl(code, file, { ...context, addDependency: (dep) => { deps.set(dep, mtime(dep)); context.addDependency(dep) } })
-    converted.set(file, { code, route: context.route, out, deps })
+    converted.set(key, { code, route: context.route, out, deps })
     return out
   }
   const files: Files = {

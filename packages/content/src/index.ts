@@ -190,9 +190,11 @@ function renderer(options: MarkdownOptions): Md {
     open.info = m[2]!
     // name: as written (a code group's sync name); title falls back to the type's default
     // A code group's :scroll / :wrap (how its tabs lay out) aren't part of its name.
-    const words = (m[3] ?? '').trim().split(/\s+/).filter(Boolean)
-    const tabs = m[2] === 'code-group' ? words.find((w) => w === ':scroll' || w === ':wrap')?.slice(1) : undefined
-    const rest = (m[2] === 'code-group' ? words.filter((w) => w !== ':scroll' && w !== ':wrap') : words).join(' ')
+    // Only those words come out, with the space before them; the rest keeps its spacing as written.
+    const text = (m[3] ?? '').trim()
+    const flag = m[2] === 'code-group' ? /(?:^|\s+):(scroll|wrap)(?=\s|$)/ : undefined
+    const tabs = flag ? flag.exec(text)?.[1] : undefined
+    const rest = flag ? text.replace(new RegExp(flag.source, 'g'), '').trim() : text
     open.meta = { title: rest || titles[m[2]!]!, name: rest || undefined, ...(tabs ? { tabs } : {}) }
     const oldMax = state.lineMax
     state.lineMax = close

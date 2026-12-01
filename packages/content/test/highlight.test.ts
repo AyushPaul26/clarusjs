@@ -164,3 +164,12 @@ test('::: code-group :scroll or :wrap: one tab row that scrolls, or tabs that wr
   // A tab count from the group's own blocks, not a nested group's or another group's
   expect(group('::: code-group')).toContain('<div class="code-group" style="--tabs: 3">')
 })
+
+test('review: :scroll and :wrap come out of a code group\'s name only; other text keeps its spaces as written', () => {
+  const group = (head: string) => md(`${head}\n\`\`\`sh [a]\nx\n\`\`\`\n:::\n`)
+  expect(group('::: code-group a  b :scroll')).toContain('class="code-group scroll" style="--tabs: 1" data-sync="a  b"')
+  expect(group('::: code-group a :scroll b')).toContain('data-sync="a b"')
+  expect(group('::: code-group :wrap')).not.toContain('data-sync')
+  // A container's title is as written: two spaces stay two
+  expect(md('::: tip Mind  the gap\nx\n:::\n')).toContain('Mind  the gap')
+})

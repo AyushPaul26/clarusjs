@@ -33,3 +33,11 @@ test('a block in a language added later is highlighted then, not served from its
   addLanguages([{ name: 'cl-test-lang', scopeName: 'source.cl-test', patterns: [{ match: 'x', name: 'keyword.cl-test' }], repository: {} } as LanguageRegistration])
   expect(highlight('x = 1\n', 'cl-test-lang', '')).not.toBe(plain)
 })
+
+test('a grammar registered later that injects into a language already used: that language\'s blocks are highlighted again', () => {
+  addLanguages([{ name: 'cl-host', scopeName: 'source.cl-host', patterns: [], repository: {} } as LanguageRegistration])
+  const before = highlight('x\n', 'cl-host', '')
+  expect(before).not.toContain('--shiki-light:#CF222E') // nothing coloured: x is plain in the host
+  addLanguages([{ name: 'cl-inject', scopeName: 'source.cl-inject', injectTo: ['source.cl-host'], injectionSelector: 'L:source.cl-host', patterns: [{ match: 'x', name: 'keyword.cl' }], repository: {} } as LanguageRegistration])
+  expect(highlight('x\n', 'cl-host', '')).not.toBe(before)
+})
