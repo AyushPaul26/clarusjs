@@ -3,6 +3,7 @@
 // rewritten to props.name. Directives keep working; this is the form the docs recommend. Strings in, strings out.
 import { parse as acornParse, parseExpressionAt } from 'acorn'
 import { parse, type TemplateNode } from '../compiler/parse.ts'
+import { compile } from '../compiler/index.ts'
 
 type N = { type: string; start: number; end: number; [k: string]: any }
 type Edit = { start: number; end: number; text: string }
@@ -147,16 +148,39 @@ export function migrate(source: string, file: string): { code: string; notes: st
   if (parsed.props || parsed.script?.factories?.length) return { code: source, notes: [...notes, `${file}: already uses props()/model()/events(); left as it is`] }
 
   const edits: Edit[] = []
+  // A static component (no island): its @import { … } data can move into the script, which then ships nothing either.
+  // In an island a script import would ship to the browser, so data imports stay where they are there.
+  let island = true
+  try { island = compile(source, { file, target: 'client' }).code.trim() !== 'export {}' } catch {}
+  // A {{-- … --}} right before a declaration (not the file's leading comment, which is the component's) is its doc.
+  const commentBefore = (at: number): { start: number; doc: string } | undefined => {
+    const before = source.slice(0, at).replace(/\s+$/, '')
+    if (!before.endsWith('--}}')) return undefined
+    const start = before.lastIndexOf('{{--')
+    if (start === -1 || !/\S/.test(source.slice(0, start))) return undefined
+    const lines = before.slice(start + 4, -4).trim().split('\n').map((l) => l.trim()).filter(Boolean)
+    return { start, doc: lines.length === 1 ? `/** ${lines[0]} */` : `/**\n${lines.map((l) => ` * ${l}`).join('\n')}\n */` }
+  }
+  for (const d of [...parsed.inputs, ...parsed.types]) if (!d.doc) { const c = commentBefore(d.start); if (c) Object.assign(d, { doc: c.doc, commentStart: c.start }) }
   // 1. The directive lines go (each with its doc comment).
-  const withDoc = (start: number, doc?: string) => { const at = doc ? source.lastIndexOf(doc, start) : -1; return at === -1 ? start : at }
+  const withDoc = (start: number, doc?: string) => {
+    const from = (parsed.inputs as { start: number; commentStart?: number }[]).concat(parsed.types).find((d) => d.start === start)?.commentStart
+    if (from !== undefined) return from
+    const at = doc ? source.lastIndexOf(doc, start) : -1
+    return at === -1 ? start : at
+  }
   const drop = (from: number, last: number) => edits.push({ start: from, end: lineEnd(source, last), text: '' })
   for (const i of parsed.inputs) drop(withDoc(i.start, i.doc), i.defaultStart !== undefined ? i.defaultStart + i.default!.length - 1 : i.typeStart + i.type.length - 1)
   for (const t of parsed.types) drop(withDoc(t.start, t.doc), t.typeStart + t.type.length - 1)
   for (const t of parsed.typeImports) drop(t.start, t.start)
   for (const e of parsed.events) drop(e.start, e.start)
+  const dataImports = island ? [] : parsed.dataImports
+  for (const d of dataImports) drop(d.start, d.start)
+  if (island) for (const d of parsed.dataImports) notes.push(`${file}: @import ${d.clause} from '${d.from}' kept (an island: as a script import it would ship to the browser)`)
 
   // 2. What they declare, as the script's first lines.
   const decl: string[] = []
+  for (const d of dataImports) decl.push(`import ${d.clause} from '${d.from}'`)
   for (const t of parsed.typeImports) decl.push(`import type ${t.clause} from '${t.from}'`)
   for (const t of parsed.types) decl.push(...(t.doc ? [indentDoc(t.doc, '  ')] : []), t.kind === 'interface' ? `interface ${t.name}${t.params ?? ''} ${t.type}` : `type ${t.name}${t.params ?? ''} = ${t.type}`)
   if (inputs.length) {
@@ -188,7 +212,7 @@ export function migrate(source: string, file: string): { code: string; notes: st
     const at = imports.length ? s.start + imports[imports.length - 1]!.end : s.start
     edits.push({ start: at, end: at, text: `${imports.length ? '\n' : '\n'}${block}${imports.length ? '' : '\n'}` })
   } else {
-    const first = Math.min(...[...parsed.inputs.map((i) => withDoc(i.start, i.doc)), ...parsed.types.map((t) => withDoc(t.start, t.doc)), ...parsed.typeImports.map((t) => t.start), ...parsed.events.map((e) => e.start)])
+    const first = Math.min(...[...parsed.inputs.map((i) => withDoc(i.start, i.doc)), ...parsed.types.map((t) => withDoc(t.start, t.doc)), ...parsed.typeImports.map((t) => t.start), ...parsed.events.map((e) => e.start), ...dataImports.map((d) => d.start)])
     edits.push({ start: first, end: first, text: `<script lang="ts">\n${block}\n</script>\n\n` })
   }
 

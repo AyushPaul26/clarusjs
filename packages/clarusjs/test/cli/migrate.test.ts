@@ -48,3 +48,17 @@ test('nothing to move: unchanged; an @context is kept, and said so', () => {
   expect(code).toContain('@context tabs: string')
   expect(notes.join('\n')).toMatch(/@context tabs kept/)
 })
+
+test('a static component\'s @import { … } moves into the script; a template comment before an input becomes its doc', () => {
+  const src = "{{-- A footer. --}}\n@import type { Config } from '../nav.ts'\n@input config: Config\n@import { editHref, pager } from '../nav.ts'\n{{-- The page's own route. --}}\n@input source: string = ''\n\n<footer>{{ editHref(config, source) }}{{ pager(source) }}</footer>\n"
+  const { code } = migrate(src, 'c.tscl')
+  expect(code).toBe("{{-- A footer. --}}\n<script lang=\"ts\">\n  import { editHref, pager } from '../nav.ts'\n  import type { Config } from '../nav.ts'\n  const props = props<{\n    config: Config\n    /** The page's own route. */\n    source?: string\n  }>(() => ({ source: '' }))\n</script>\n\n<footer>{{ editHref(props.config, props.source) }}{{ pager(props.source) }}</footer>\n")
+})
+
+test('in an island, @import { … } data stays a directive (a script import would ship to the browser), and says so', () => {
+  const src = "@import { rows } from './data.ts'\n@input title: string\n<script>\n  let n = state(0)\n</script>\n<p>{{ title }} {{ rows.length }} {{ n }}</p>\n"
+  const { code, notes } = migrate(src, 'c.tscl')
+  expect(code).toContain("@import { rows } from './data.ts'")
+  expect(code).not.toMatch(/^\s*import \{ rows \}/m)
+  expect(notes.join('\n')).toMatch(/@import \{ rows \}.*kept/)
+})
