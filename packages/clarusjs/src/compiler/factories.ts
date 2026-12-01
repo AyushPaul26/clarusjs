@@ -12,14 +12,17 @@ import { StripError } from './strip-types.ts'
 type N = { type: string; start: number; end: number; [k: string]: any }
 const TS = Parser.extend(tsPlugin() as never)
 
-export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; default?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
+export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
 export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number }
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
 export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[] }; blank: [number, number][]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[] }
 
 /** The names an expression reads (not property names, object keys, or what's inside a type). */
 function identifiers(n: N | null | undefined): string[] {
-  if (!n || typeof n !== 'object' || typeof n.type !== 'string' || n.type.startsWith('TS')) return []
+  if (!n || typeof n !== 'object' || typeof n.type !== 'string') return []
+  // an assertion wraps a runtime expression (size as number, x!, y satisfies T, <T>z): follow it; other TS nodes are types
+  if (['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression', 'TSTypeAssertion'].includes(n.type)) return identifiers(n.expression)
+  if (n.type.startsWith('TS')) return []
   if (n.type === 'Identifier') return [n.name]
   const out: string[] = []
   for (const [k, v] of Object.entries(n)) {
@@ -101,7 +104,7 @@ export function factories(code: string, js: string = code): Factories {
         if (value && !m.optional) fail(`props(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
         given.delete(decl.name)
         const doc = docBefore(m.start)
-        out.inputs.push({ ...decl, start: m.start, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })
+        out.inputs.push({ ...decl, start: m.start, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })
       }
       for (const [name, value] of given) fail(`props(): "${name}" isn't a prop`, value.start)
       out.props = { name: d.id.name, keys: list.map((m) => named(m, 'props').name) }
@@ -109,7 +112,7 @@ export function factories(code: string, js: string = code): Factories {
       if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('model(): let name = model<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
       const value = returned(call.arguments[0], 'model()')
       const doc = docBefore(stmt.start)
-      out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? code.slice(t.start, t.end) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+      out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? code.slice(t.start, t.end) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
     } else if (kind === 'context') {
       if (stmt.kind !== 'const' || d.id.type !== 'Identifier') fail('context(): const name = context<Type>(() => fallback), or context(key, () => fallback)', stmt.start)
       // context(tabsKey, …): a typed key (an imported name, or a.b); context<T>(…): the variable's name is the context's
@@ -123,7 +126,7 @@ export function factories(code: string, js: string = code): Factories {
       if (!keyed) fail("context() reads through a typed key: context(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
       const value = returned(keyed ? second : first, 'context()')
       const doc = docBefore(stmt.start)
-      out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? code.slice(t.start, t.end) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: js.slice(value.start, value.end).trim(), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+      out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? code.slice(t.start, t.end) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
     } else {
       if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('events(): const emit = events<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
       for (const m of members(t, 'events')) out.events.push({ ...named(m, 'events'), start: m.start })

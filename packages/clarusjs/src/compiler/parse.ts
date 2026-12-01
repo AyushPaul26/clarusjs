@@ -53,12 +53,12 @@ export type TemplateNode =
  * (every position the same), `ts` is the TypeScript as written and `typeImports` its type-only imports (type checking
  * reads those).
  */
-export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** props()/model()/events() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ factoryRefs?: string[] }
+export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** props()/model()/events() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ factoryRefs?: string[]; /** Where `export` starts on a type that stays in the script (type checking drops the keyword). */ stayingExports?: number[] }
 /**
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse
  */
-export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (context(tabsKey)). */ key?: string; /** props<{ a?: T }>() without a default: optional all the same. */ optional?: true }
+export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (context(tabsKey)). */ key?: string; /** props<{ a?: T }>() without a default: optional all the same. */ optional?: true; /** A factory default as written, TypeScript (`default` is it stripped, for the compiler). */ defaultTs?: string }
 // @import type { A, B } from '…': types for @input declarations (erased from compiled output, used by type checking).
 export type TypeImport = { clause: string; from: string; start: number; clauseStart: number }
 // @import { a, b } from '…' or @import data from './x.json': values a template uses. Server-only in components
@@ -184,7 +184,7 @@ export function parse(source: string, file: string): ParsedFile {
       for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
       for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
       if (made.props) out.props = made.props
-      return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs } : {}) }
+      return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(js.stayingExports.length ? { stayingExports: js.stayingExports } : {}), ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs } : {}) }
     } catch (e) {
       if (e instanceof StripError) fail(e.message, start + e.pos)
       throw e

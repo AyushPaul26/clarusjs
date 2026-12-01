@@ -127,3 +127,8 @@ test('review (#670): a type member named like a variable (events<{ pick }>) does
   const src = "<script lang=\"ts\">\n  import { size } from './s.ts'\n  const pick = 1\n  const emit = events<{ pick: string }>()\n  const props = props<{ w?: number }>(() => ({ w: size }))\n</script>\n<p>{{ props.w }}</p>\n"
   expect(run(src, { 'no-unused-vars': 'error' }).map((m) => m.message)).toEqual(["'pick' is assigned a value but never used."])
 })
+
+test('review (#670): a name inside a type assertion in a factory default (size as number, x!, y satisfies T) counts as used', () => {
+  const src = "<script lang=\"ts\">\n  import { size, gap, pad } from './s.ts'\n  const props = props<{ w?: number; g?: number; p?: number }>(() => ({ w: size as number, g: gap!, p: pad satisfies number }))\n</script>\n<p>{{ props.w }}{{ props.g }}{{ props.p }}</p>\n"
+  expect(run(src, { 'no-unused-vars': 'error' }).map((m) => m.message)).toEqual([])
+})

@@ -36,7 +36,7 @@ export class StripError extends Error {
  * `code` (TypeScript) as JavaScript of the same length, and its type-only imports as written (for type checking, which
  * puts imports at the top of its file).
  */
-export function stripTypes(code: string): { code: string; typeImports: { text: string; start: number }[]; typeDecls: { text: string; start: number }[] } {
+export function stripTypes(code: string): { code: string; typeImports: { text: string; start: number }[]; typeDecls: { text: string; start: number }[]; stayingExports: number[] } {
   let ast: N
   try {
     ast = TS.parse(code, { ecmaVersion: 'latest', sourceType: 'module', locations: true }) as unknown as N
@@ -128,5 +128,7 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
     for (const d of decls) if (!stays.has(d.name) && [...stays].some((s) => word(s).test(d.text.slice(d.text.indexOf(d.name) + d.name.length)))) { stays.add(d.name); grew = true }
   }
   const typeDecls = decls.filter((d) => !stays.has(d.name)).map(({ text, start }) => ({ text, start }))
-  return { code: out.join(''), typeImports, typeDecls }
+  // `export` on a type that stays in the script: type checking reads the script inside a function, where it can't be
+  const stayingExports = [...outer].filter(([d]) => stays.has(d.id?.name)).map(([, s]) => s.start as number)
+  return { code: out.join(''), typeImports, typeDecls, stayingExports }
 }

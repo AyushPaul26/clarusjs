@@ -258,3 +258,22 @@ test('review (#670): a script type that uses a script value (typeof item) stays 
   expect((hover(files, '/app/i.tscl', '') as { errors: string[] }).errors).toEqual([])
   expect(hover(files, '/app/s.tscl', 'rows[0]').type).toMatch(/rows: Rows/)
 })
+
+test('review (#670): factory defaults reach the checker as written (TypeScript), for props(), model() and context()', () => {
+  const src = `<script lang="ts">
+  import { nameKey } from './keys.ts'
+  type Size = 'sm' | 'lg'
+  const props = props<{ size?: Size }>(() => ({ size: 'sm' as Size }))
+  let open = model<boolean>(() => (0 as unknown) as boolean)
+  const label = context(nameKey, () => 1 as unknown as string)
+</script>
+<p>{{ props.size }} {{ open }} {{ label }}</p>
+`
+  const files = { '/app/a.tscl': src, '/app/keys.ts': 'export const nameKey: { readonly name: string; readonly public: true; readonly __clContext?: string } = { name: "n", public: true }\n' }
+  expect((hover(files, '/app/a.tscl', '') as { errors: string[] }).errors).toEqual([])
+})
+
+test('review (#670): an exported type that stays with its script value (export type Row = typeof item) checks cleanly', () => {
+  const src = '<script lang="ts">\n  const item = { id: 1 }\n  export type Row = typeof item\n  export interface Box { row: Row }\n  let n = state<Box | null>(null)\n</script>\n<p>{{ n }}</p>\n'
+  expect((hover({ '/app/a.tscl': src }, '/app/a.tscl', '') as { errors: string[] }).errors).toEqual([])
+})

@@ -239,7 +239,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
       copy(input.name, input.nameStart)
       if (input.default !== undefined && input.defaultStart !== undefined) {
         emit(' = ')
-        copy(input.default, input.defaultStart)
+        copy(input.defaultTs ?? input.default, input.defaultStart) // as written: TypeScript checks it
       }
     })
     emit(' } = __cl_props\n')
@@ -273,7 +273,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     emit(` = __cl_context<${c.type}>(`) // T given, not inferred from the fallback
     if (c.default !== undefined && c.defaultStart !== undefined) {
       emit('() => (')
-      copy(c.default, c.defaultStart)
+      copy(c.defaultTs ?? c.default, c.defaultStart)
       emit(')')
     }
     emit(')\n')
@@ -290,6 +290,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
     if (from.ts) body = body.split('').map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('') // UTF-16 code units, as positions are
     const cuts = [
       ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),
+      // `export` on a type that stays here (export type Row = typeof item): the keyword can't be inside the check function
+      ...(from.ts ? (from.stayingExports ?? []).map((at) => ({ at, end: at + 'export'.length, text: '      ' })) : []),
       ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: imp.text.replace(/[^\n]/g, ' ') })), // at the top already
       ...(from.ts ? [] : scriptAnnotations(from.code).map((e) => ({ ...e, end: e.at }))), // TypeScript types itself
     ].sort((a, b) => a.at - b.at)
