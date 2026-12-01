@@ -34,7 +34,7 @@ If your project has a `tsconfig.json` (or, in JavaScript, a `jsconfig.json`), it
 - **Events.** In `(click)="…"`, `$event` has the right event type, such as `MouseEvent`.
 - **Attributes.** `[disabled]="…"` on a boolean attribute takes a boolean: a string, even `'false'`, would switch it on. Any other `[attr]` takes text, a number or a boolean; an object would show as `[object Object]`.
 - **Rendering by name.** `render('components/pill', { text })` from `clarusjs/views` is checked against the view's inputs, through the generated `.clarusjs/views.d.ts`.
-- **Scripts and data.** An island's script is JavaScript, checked with the types it gets from your inputs, its imports and inference ([below](#scripts-are-javascript)); data brought in with `@import` is typed like any module.
+- **Scripts and data.** A `<script lang="ts">` is TypeScript, checked as any `.ts` file ([TypeScript in scripts](#typescript-in-scripts)); a `<script>` without `lang` is JavaScript, checked with the types it gets from your inputs, JSDoc, its imports and inference ([below](#scripts-without-lang-are-javascript)). Data brought in with `@import` is typed like any module.
 - **Markdown pages.** Pages from the plugin's `sources` (Markdown from `@clarusjs/content`) are checked as the build sees them: a component used in a `.md` page is checked like in a `.tscl` page, with errors at `page.md:line:col`. `clarusjs check` reads the sources, and `resolve.alias`, from your `vite.config`.
 
 ```tscl
@@ -50,12 +50,29 @@ src/pages/index.tscl:2:38 error TS2339: Property 'hrfe' does not exist on type '
 1 error
 ```
 
-## Scripts are JavaScript {since=0.17.0}
+## TypeScript in scripts {since=0.20.0}
 
-A `<script>` runs as JavaScript, so TypeScript-only syntax in it is an error, in the build and in `clarusjs check` alike, at its place:
+Write `<script lang="ts">` and the script is TypeScript: annotations, interfaces and type aliases, generics, `as` and `satisfies`, type-only imports. The build removes the types (it never type-checks); `clarusjs check` and your editor read the script as written, so hovers, completion and errors work as in any `.ts` file.
+
+```tscl
+<script lang="ts">
+  import type { Item } from './types.ts'
+  interface Row { id: number; label: string }
+  let rows = state<Row[]>([])
+  const first = (list: Item[]): Item | undefined => list[0]
+</script>
+```
+
+An `interface` or `type` at the top of the script is visible to `@input` too: `@input user: User`.
+
+TypeScript that needs generated code isn't supported, as in Node's type stripping: `enum` (use a union of strings, or an object with `as const`), `namespace`, constructor parameter properties, class modifiers (`private`, `readonly`…) and decorators. Each is an error at its place.
+
+## Scripts without lang are JavaScript {since=0.17.0}
+
+A `<script>` without `lang` runs as JavaScript, so TypeScript-only syntax in it is an error, in the build and in `clarusjs check` alike, at its place:
 
 ```sh
-src/pages/export.tscl:4:21 TypeScript syntax in a <script> (scripts are JavaScript): a type argument, request<string>(…). Types come from @input, inference, and the .ts modules a script imports
+src/pages/export.tscl:4:21 TypeScript syntax in a <script> (scripts are JavaScript): a type argument, request<string>(…). For TypeScript, write <script lang="ts">; in JavaScript, types come from JSDoc, @input and the .ts modules a script imports
 ```
 
 A type argument is the one to watch: JavaScript reads `request<string>('/a')` as two comparisons, `request < string > ('/a')`, so without the error it would fail only when it runs. Annotations (`let n: number`), casts (`as`, `satisfies`, `!`) and type declarations (`interface`, `type`) are reported the same way.
@@ -65,6 +82,25 @@ Types come from elsewhere:
 - **Inputs:** `@input user: User`, with `User` from `@import type { User } from './types.ts'`.
 - **Inference:** `state(0)` holds a number and `state({ name: '' })` an object with a `name`; an empty list (`state([])`) is widened, so it can hold anything you add.
 - **`.ts` modules:** put a typed helper in a `.ts` file and import it. Its types reach the script: `export const exportCsv = () => request<string>('/api/export')` in `api.ts`, then `resource(exportCsv)`.
+- **JSDoc** {since=0.20.0}: as in any JavaScript file, `@param`, `@returns`, `@type`, `@typedef` (with `@property`) and `@import` type what they annotate, for `clarusjs check` and in your editor (hovers, completion, errors). A parameter without one takes its type from where the function is used when it can (a callback passed to `map`, or a function typed with `@type`); for the script's own functions, and callbacks passed straight to them, it's `any`.
+
+```tscl
+<script>
+  /** @import { Item } from './types.ts' */
+  /** @type {Item[]} */
+  let items = state([])
+  /**
+   * Adds an item.
+   * @param {string} label
+   * @returns {Item}
+   */
+  function add(label) {
+    const item = { id: items.length, label }
+    items = [...items, item]
+    return item
+  }
+</script>
+```
 
 ## In CI
 

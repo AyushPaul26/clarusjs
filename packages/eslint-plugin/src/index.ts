@@ -81,8 +81,8 @@ export const parser = {
   },
 }
 
-/** The file's own globals: inputs, imported data, and the runtime's signal functions. */
-const globalsOf = (parsed: ReturnType<typeof parse>) => [...RUNTIME, ...parsed.inputs.map((i) => i.name), ...parsed.dataImports.flatMap((d) => importNames(d.clause))]
+/** The file's own globals: inputs (and props()'s object), imported data, and the runtime's signal functions. */
+const globalsOf = (parsed: ReturnType<typeof parse>) => [...RUNTIME, ...parsed.inputs.map((i) => i.name), ...parsed.contexts.map((c) => c.name), ...(parsed.props ? [parsed.props.name] : []), ...(parsed.events.length ? ['emit'] : []), ...parsed.dataImports.flatMap((d) => importNames(d.clause))]
 
 /**
  * typescript-eslint's parse of the script followed by declarations for what it uses without importing, with the types
@@ -123,9 +123,12 @@ const usesVars: Rule.RuleModule = {
     const { sourceCode } = context
     return {
       Program(node) {
-        let nodes: TemplateNode[]
-        try { nodes = parse(sourceCode.text, context.filename).nodes } catch { return }
-        const corpus = [...expressions(nodes)].join('\n')
+        let parsed
+        try { parsed = parse(sourceCode.text, context.filename) } catch { return }
+        // the template's expressions, and the names the props()/model()/events()/context() arguments use (spaces in
+        // what ESLint parses, but context(themeKey) uses themeKey; a type member named like a variable doesn't)
+        const factories = [parsed.script, parsed.serverScript].flatMap((s) => s?.factoryRefs ?? [])
+        const corpus = [...expressions(parsed.nodes), ...factories].join('\n')
         const scope = sourceCode.getScope(node)
         // The module scope's names (a script is a module), and the global scope's for scripts parsed as scripts.
         for (const variable of [...scope.variables, ...(scope.childScopes[0]?.variables ?? [])]) {
@@ -174,7 +177,7 @@ const processor: Linter.Processor = {
   postprocess(messages, filename) {
     const lines = (texts.get(filename) ?? '').split('\n')
     texts.delete(filename)
-    return messages.flat().filter((m) => m.ruleId !== 'prefer-const' || !/^[\w$]+\s*=\s*(state|shared)\s*\(/.test(lines[m.line - 1]?.slice(m.column - 1) ?? ''))
+    return messages.flat().filter((m) => m.ruleId !== 'prefer-const' || !/^[\w$]+\s*=\s*(state|shared)\s*(<.*>)?\s*\(/.test(lines[m.line - 1]?.slice(m.column - 1) ?? '')) // state<T>(…) too
   },
 }
 

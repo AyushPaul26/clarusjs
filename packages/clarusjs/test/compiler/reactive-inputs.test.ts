@@ -80,3 +80,43 @@ test('a nested island is updated in place when its parent changes its props: sam
   expect(inner().querySelector('.n')!.textContent).toBe('2')
   expect(inner().querySelector('.clicks')!.textContent).toBe('1') // its own state kept
 })
+
+test('props<T>() (#670 stack): props.name follows new props from the parent, in holes and in derived()', async () => {
+  const src = `<script lang="ts">
+  const props = props<{ count?: number }>(() => ({ count: 0 }))
+  const double = derived(() => props.count * 2)
+</script>
+<p><b class="count">{{ props.count }}</b> <i class="double">{{ double }}</i></p>
+`
+  const s = await importCode(server(src), 'ri-props-s')
+  const c = await importCode(client(src), 'ri-props-c')
+  document.body.innerHTML = s.render({ count: 1 })
+  const island = document.querySelector('cl-island')!
+  const update = c.attach(island, { count: 1 })
+  const text = (sel: string) => island.querySelector(sel)!.textContent
+  expect([text('.count'), text('.double')]).toEqual(['1', '2'])
+  update({ count: 5 })
+  expect([text('.count'), text('.double')]).toEqual(['5', '10'])
+  update({})
+  expect(text('.count')).toBe('0')
+})
+
+test('context() in an island (#692): it attaches with the value it was rendered with (sent with its props)', async () => {
+  const src = `<script lang="ts">
+  import { tabsKey } from './keys.ts'
+  const tabs = context(tabsKey, () => ({ value: 'none' }))
+  let n = state(0)
+  function bump() { n++ }
+</script>
+<p><b class="v">{{ tabs.value }}</b> <i class="n">{{ n }}</i> <button (click)="bump()">+</button></p>
+`
+  const keys = { './keys.ts': 'export const tabsKey = { name: "tabs", public: true }\n' }
+  const s = await importCode(server(src), 'cx-island-s', keys)
+  const c = await importCode(client(src), 'cx-island-c', keys)
+  document.body.innerHTML = s.render({}, undefined, { cx: { tabs: { value: 'pnpm' }, [Symbol.for('clarusjs.publicContext')]: new Set(['tabs']) } }) // provided with a public key
+  const island = document.querySelector('cl-island')!
+  const props = (await import('../../src/runtime/serialize.ts')).parse(island.getAttribute('p')!)
+  c.attach(island, props)
+  ;(island.querySelector('button') as HTMLElement).click()
+  expect([island.querySelector('.v')!.textContent, island.querySelector('.n')!.textContent]).toEqual(['pnpm', '1'])
+})

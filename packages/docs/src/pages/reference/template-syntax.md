@@ -14,6 +14,9 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `@input name: Type = default` | a typed input | [Inputs](/guide/inputs) |
 | `@model name: Type = default` | an input the parent binds two ways (`[(name)]`) | [Forms](/guide/forms) |
 | `@event name: Type`, `emit('name', value)` | an event the component sends its parent, and sending it | [Events](/guide/events#from-a-child-island-to-its-parent) |
+| `@context name: Type = default` | read a value a component around this one provides (components without a script; islands use `context()`) | [Context](/guide/context) |
+| `provide(key, value)` (script) | provide a value to the components inside this one, by name or [typed key](/reference/runtime#contextkey) | [Context](/guide/context#providing) |
+| `props<T>()`, `model<T>()`, `events<T>()`, `context(key)` (`<script lang="ts">`) | the component's inputs, two-way input, events and context, declared in the script | [Runtime reference](/reference/runtime#props) |
 | `@extends input` {since=0.16.0} | the component stands for that element: its attributes, typed, land on its root (a declared input takes its name instead; the root's own attribute wins) | [Components](/guide/components#a-component-that-stands-for-an-element-extends) |
 | `@layout none` | a page without its folder and config layouts | [Layouts](/guide/layouts#folder-layouts) |
 | `@import name from './x.tscl'` | use a component | [Components](/guide/components) |

@@ -112,10 +112,15 @@ test('the clarusjs command is built, with a shebang', () => {
 // clarusjs/seo's typed JSON-LD builders (#606) add 2,005 / 7,407 B: 185,076 / 656,151 B, past both.
 // 200 / 700 KB: main is at 192,067 / 682,196 B (2.4 KB and 3.8 KB of room); @transition around @for (forBlock's hook,
 // transitionFor with FLIP, its check and lint support, with their docs) adds 1,621 / 8,234 B, past the unpacked limit.
-test('size budget: the published package stays small (tarball 200 KB, unpacked 700 KB)', () => {
+// 720 KB unpacked: <script lang="ts"> (strip-types.ts, the parser's script handling, the checker's lang="ts" path) and
+// documented directives with JSDoc types in scripts (#670) take it to 723,793 B (7 KB past 700 KB, tarball still inside).
+// 210 KB tarball, 740 KB unpacked: props()/model()/events()/context() in the script (factories.ts, the props object in
+// each output, island context, typed keys, lint and check support) take it to 206,439 B (1.6 KB past 200 KB) and
+// 738,487 B (1.2 KB past 720 KB).
+test('size budget: the published package stays small (tarball 210 KB, unpacked 740 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(200 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(700 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(210 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(740 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
@@ -124,9 +129,10 @@ test('#197: sideEffects lists only the browser scripts that start work when load
   expect(pkg.sideEffects).toEqual([...scripts.map((s) => `./src/runtime/${s}.ts`), ...scripts.map((s) => `./dist/runtime/${s}.js`)])
 })
 
-test('dependencies are exactly acorn (compiler) and commander (CLI): adding one is a deliberate change', () => {
+// @sveltejs/acorn-typescript: <script lang="ts"> (the acorn plugin Svelte parses TypeScript scripts with; compiler only).
+test('dependencies are exactly acorn and @sveltejs/acorn-typescript (compiler) and commander (CLI): adding one is a deliberate change', () => {
   const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
-  expect(Object.keys(pkg.dependencies).sort()).toEqual(['acorn', 'commander'])
+  expect(Object.keys(pkg.dependencies).sort()).toEqual(['@sveltejs/acorn-typescript', 'acorn', 'commander'])
 })
 
 test('the built package has clarusjs/forms, with its types', async () => {

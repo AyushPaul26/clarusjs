@@ -35,15 +35,21 @@ export const renderName = (name: string) => '__cl_render_' + name.replace(/-/g, 
  * script provides. provide(key, get) adds a getter, so a child reads the value current when it renders. Only when
  * the component calls components, places slots, reads context or provides.
  */
+/** A context's name in the code: a string, or a typed key's name read at runtime. */
+export const contextName = (c: { name: string; key?: string }) => (c.key ? `${c.key}.name` : JSON.stringify(c.name))
+
 export function contextLines(ir: ComponentIR, incoming: string): string {
   const all = walk(ir.nodes)
   if (!ir.provides && !ir.contexts.length && !all.some((n) => n.kind === 'component' || n.kind === 'slot')) return ''
   let out = ir.provides
-    ? `  const __cl_cx = { ...${incoming} }\n  const provide = (k, get) => { Object.defineProperty(__cl_cx, k, { get, enumerable: true, configurable: true }) }\n`
+    // Which names were provided with a public key: a Set under a symbol, so no context name can reach or forge it; a
+    // copy per provider, so a child's provide() doesn't change what its parent recorded.
+    ? `  const __cl_cx = { ...${incoming}, [Symbol.for("clarusjs.publicContext")]: new Set(${incoming}?.[Symbol.for("clarusjs.publicContext")]) }\n  const provide = (k, get) => { const n = typeof k === 'string' ? k : k.name; if (typeof n !== 'string') throw new Error("[clarusjs] provide: a context's name is a string"); Object.defineProperty(__cl_cx, n, { get, enumerable: true, configurable: true }); __cl_cx[Symbol.for("clarusjs.publicContext")][typeof k !== 'string' && k.public === true ? 'add' : 'delete'](n) }\n`
     : `  const __cl_cx = ${incoming}\n`
   for (const c of ir.contexts) {
-    const missing = `throw new Error(${JSON.stringify(`[clarusjs] <${ir.name}> reads context "${c.name}", which no component around it provides`)})`
-    out += `  const ${c.name} = __cl_cx && {}.hasOwnProperty.call(__cl_cx, ${JSON.stringify(c.name)}) ? __cl_cx.${c.name} : ${c.default !== undefined ? `(${c.default})` : `(() => { ${missing} })()`}\n`
+    const k = contextName(c) // a typed key (context(tabsKey)) is looked up by its name
+    const missing = `throw new Error(${c.key ? `"[clarusjs] <${ir.name}> reads context \\"" + ${k} + "\\", which no component around it provides"` : JSON.stringify(`[clarusjs] <${ir.name}> reads context "${c.name}", which no component around it provides`)})`
+    out += `  const ${c.name} = __cl_cx && {}.hasOwnProperty.call(__cl_cx, ${k}) ? ${c.key ? `__cl_cx[${k}]` : `__cl_cx.${c.name}`} : ${c.default !== undefined ? `(${c.default})` : `(() => { ${missing} })()`}\n`
   }
   return out
 }

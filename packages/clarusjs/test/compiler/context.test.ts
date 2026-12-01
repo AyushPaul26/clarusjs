@@ -15,9 +15,9 @@ test('@context parses like an @input: name, type, optional default', () => {
   expect(parse("@context tabs: { id: string } = { id: 'x' }\n<p />", 'x.tscl').contexts).toMatchObject([{ name: 'tabs', default: "{ id: 'x' }" }])
 })
 
-test('@context in an island, a non-literal provide key and a name clash are located build errors', () => {
-  expect(compileError('<script>let n = state(0)</script>\n@context t: string\n<p />')).toMatch(/^x\.tscl:2:1 .*@context.*island/)
-  expect(compileError('<script>\n  provide(name, 1)\n</script>\n<p />')).toMatch(/^x\.tscl:2:3 .*provide.*string/)
+test('a provide key that is neither a string nor a typed key, and a name clash, are located build errors', () => {
+  // (An island may read context now (#692): the value at render, sent with its props. A key held in a name is a typed key.)
+  expect(compileError('<script>\n  provide(1 + 1, 1)\n</script>\n<p />')).toMatch(/^x\.tscl:2:3 .*provide is called with a key/)
   expect(compileError('@input t: string\n@context t: string\n<p />')).toMatch(/^x\.tscl:2:10 .*already/)
 })
 

@@ -1,0 +1,18 @@
+{{-- The form field recipe in use: the parent binds the value and listens for its events. --}}
+@import emailField from './api-email-field.tscl'
+<script lang="ts">
+  let email = state('')
+  let status = state('')
+</script>
+
+<form class="api-demo" (submit)="$event.preventDefault()">
+  <emailField
+    label="Email"
+    [required]="true"
+    [(value)]="email"
+    (invalid)="status = 'Invalid: ' + $event"
+    (valid)="status = 'Valid: ' + $event"
+  />
+  <p>Bound value: <code class="api-bound">{{ email || '(empty)' }}</code></p>
+  <p class="api-status" role="status">{{ status }}</p>
+</form>

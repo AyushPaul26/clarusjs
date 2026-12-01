@@ -3,7 +3,7 @@ import { render as __cl_render_step$counter } from '/src/components/step-counter
 
 export function attach(__cl_root, __cl_props = {}, __cl_state) {
   const __cl_class = __cl_props.__cl_class ? " " + __cl_props.__cl_class : ""
-  const __cl_cx = undefined
+  const __cl_cx = __cl_props.__cl_cx
   const total = state(__cl_state && "total" in __cl_state ? __cl_state.total : 0)
   const locked = state(__cl_state && "locked" in __cl_state ? __cl_state.locked : false)
 

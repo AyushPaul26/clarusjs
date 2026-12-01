@@ -1,0 +1,45 @@
+{{-- Recipe: a form field. Its value is a model (the parent binds it with [(value)]); it tells the parent when it leaves
+  the field valid or not. --}}
+<script lang="ts">
+  const props = props<{
+    /** The field's label. */
+    label: string
+    /** Whether it must be filled. */
+    required?: boolean
+  }>(() => ({ required: false }))
+  /** The address, two-way: the parent binds it with [(value)]. */
+  let value = model<string>(() => '')
+  const emit = events<{ invalid: string; valid: string }>()
+  let touched = state(false)
+  const problem = derived((): string => {
+    if (!value) return props.required ? 'Enter an address.' : ''
+    return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value) ? '' : 'That address needs an @ and a domain.'
+  })
+  function leave(): void {
+    touched = true
+    if (problem) emit('invalid', problem)
+    else emit('valid', value)
+  }
+</script>
+
+<label class="api-field">
+  <span>{{ props.label }}</span>
+  <input
+    type="email"
+    [required]="props.required"
+    [value]="value"
+    (input)="value = $event.target.value"
+    (blur)="leave()"
+    [aria-invalid]="touched && problem ? 'true' : 'false'"
+  />
+  @if (touched && problem) {
+    <small role="alert">{{ problem }}</small>
+  }
+</label>
+
+<style scoped>
+  .api-field { display: grid; gap: 4px; max-width: 320px; }
+  .api-field input { padding: 6px 8px; border: 1px solid var(--rule); border-radius: 6px; font: inherit; }
+  .api-field input[aria-invalid='true'] { border-color: light-dark(#cf222e, #ff7b72); }
+  .api-field small { color: light-dark(#cf222e, #ff7b72); }
+</style>

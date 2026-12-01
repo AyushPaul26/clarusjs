@@ -1,5 +1,7 @@
 // .tscl source → syntax tree. Pure: no file system, no JS parsing (expressions are kept as raw strings).
 import { ClarusError } from './errors.ts'
+import { stripTypes, StripError } from './strip-types.ts'
+import { factories } from './factories.ts'
 
 /**
  * An attribute in the syntax tree: static, an event `(x)`, a prop `[x]`, a two-way binding `[(x)]`, or a value with
@@ -47,10 +49,16 @@ export type TemplateNode =
   | { type: 'for'; item: string; list: string; track: string | null; headStart: number; itemStart: number; listStart: number; trackStart: number; aliases: ForAlias[]; children: TemplateNode[]; empty: TemplateNode[] | null; start: number; transition?: Transition }
 // model: declared with @model, the one kind of input a component may write (two-way binding, [(name)] at the use site).
 /**
+ * A component's script. `code` is JavaScript; with `lang="ts"` it's the TypeScript with its types turned to spaces
+ * (every position the same), `ts` is the TypeScript as written and `typeImports` its type-only imports (type checking
+ * reads those).
+ */
+export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** props()/model()/events() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ factoryRefs?: string[]; /** Where `export` starts on a type that stays in the script (type checking drops the keyword). */ stayingExports?: number[] }
+/**
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse
  */
-export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true }
+export type InputDecl = { name: string; type: string; default?: string; start: number; nameStart: number; typeStart: number; defaultStart?: number; model?: true; /** The `/** … *\/` right before it, as written: what editors show for it. */ doc?: string; /** A context read with a typed key: the key's expression (context(tabsKey)). */ key?: string; /** props<{ a?: T }>() without a default: optional all the same. */ optional?: true; /** A factory default as written, TypeScript (`default` is it stripped, for the compiler). */ defaultTs?: string }
 // @import type { A, B } from '…': types for @input declarations (erased from compiled output, used by type checking).
 export type TypeImport = { clause: string; from: string; start: number; clauseStart: number }
 // @import { a, b } from '…' or @import data from './x.json': values a template uses. Server-only in components
@@ -69,7 +77,7 @@ export type EventDecl = { name: string; type: string; start: number; nameStart: 
 // @type Name = … and @interface Name { … }: types for the file's @input props. Local: other files see them only
 // through the component's props; types to share go in a .ts file. Erased from compiled output, used by type checking.
 // `type`: what follows the name (and its type parameters): the aliased type, or the interface's `extends … { … }`.
-export type TypeDecl = { kind: 'type' | 'interface'; name: string; params?: string; type: string; start: number; nameStart: number; typeStart: number }
+export type TypeDecl = { kind: 'type' | 'interface'; name: string; params?: string; type: string; start: number; nameStart: number; typeStart: number; /** The `/** … *\/` right before it, as written. */ doc?: string }
 /**
  * A `.tscl` file's syntax tree, as `parse()` gives it: inputs, imports, the script, styles and template nodes.
  * @see https://clarusjs.com/reference/compiler#parse
@@ -84,9 +92,11 @@ export type ParsedFile = {
   typeImports: TypeImport[]
   types: TypeDecl[]
   dataImports: DataImport[]
-  script?: { code: string; start: number } // start = offset of the first char inside <script>
+  script?: Script // start = offset of the first char inside <script>
   /** <script server> (#430): runs at render on the server only. `tag` = offset of `<script`. */
-  serverScript?: { code: string; start: number; tag: number }
+  serverScript?: Script & { tag: number }
+  /** props<T>() in the script: the variable it's read through (props.name), and the props it holds. */
+  props?: { name: string; keys: string[] }
   // Top-level <style> blocks: `scoped` ones are scoped to the component; `global` and `plain` (no attribute) aren't.
   // `tag`: where the <style> tag starts.
   styles: { css: string; mode: 'scoped' | 'global' | 'plain'; start: number; tag: number }[]
@@ -105,13 +115,13 @@ export type ForAlias = { name: string; of: string; start: number }
 export const FOR_IMPLICIT = ['$index', '$count', '$first', '$last', '$even', '$odd']
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 const DATA_IMPORT_RE = /^@import\s+(\{[^}]*\})\s+from\s+(['"])(.+?)\2\s*$/d
-const IMPORT_TYPE_RE = /^@import\s+type\s+(\{[^}]*\}|[A-Za-z_$][\w$]*)\s+from\s+(['"])(.+?)\2\s*$/d
+const IMPORT_TYPE_RE = /^@import\s+type\s+(\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)\s+from\s+(['"])(.+?)\2\s*$/d
 const IMPORT_RE = /^@import\s+([A-Za-z_$][\w-]*)\s+from\s+(['"])(.+?)\2\s*$/
 const CSS_IMPORT_RE = /^@import\s+(['"])(.+?)\1\s*$/
 
-/** The local names an `@import type` clause brings in: `{ A, B as C }` → A, C; `D` → D. */
+/** The local names an `@import type` clause brings in: `{ A, B as C }` → A, C; `* as M` → M; `D` → D. */
 const typeNames = (clause: string) =>
-  clause.startsWith('{') ? clause.slice(1, -1).split(',').map((p) => p.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop()!.trim()).filter(Boolean) : [clause.trim()]
+  clause.startsWith('{') ? clause.slice(1, -1).split(',').map((p) => p.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop()!.trim()).filter(Boolean) : [clause.trim().replace(/^\*\s+as\s+/, '')]
 
 /**
  * A template's top-level nodes that render: no whitespace or comments, no <cl-head>, <script> or <style>. What one-root, @extends,
@@ -150,6 +160,37 @@ export function parse(source: string, file: string): ParsedFile {
   let i = 0
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
   const atLineStart = (at: number) => /^[ \t]*$/.test(source.slice(source.lastIndexOf('\n', at - 1) + 1, at))
+  // A /** … */ at the top, followed by a directive: that declaration's doc (kept for editors, not page text).
+  let doc: string | undefined
+  const docComment = (at: number): { text: string; end: number } | undefined => {
+    if (!source.startsWith('/**', at) || source.startsWith('/**/', at) || !atLineStart(at)) return undefined
+    const close = source.indexOf('*/', at + 3)
+    if (close === -1) return undefined
+    const next = /^\s*@(input|model|context|type|interface|import)\s/.exec(source.slice(close + 2))
+    return next && /\n/.test(next[0]) ? { text: source.slice(at, close + 2), end: close + 2 } : undefined
+  }
+  // <script> or <script lang="ts"> (types turned to spaces: the compiler reads JavaScript at the same positions).
+  const script = (code: string, start: number, attrs: Attr[]): Script => {
+    const lang = attrs.find((a) => a.name === 'lang')
+    if (!lang) return { code, start }
+    if (lang.kind !== 'static' || !['ts', 'typescript'].includes(String(lang.value))) fail('<script lang> takes "ts"', lang.start)
+    try {
+      const js = stripTypes(code)
+      // props()/model()/events(): the declarations @input, @model and @event make; their statements turn to spaces.
+      const made = factories(code, js.code) // defaults read from the JavaScript: 1 as number is 1
+      let jsCode = js.code
+      for (const [from, to] of made.blank) jsCode = jsCode.slice(0, from) + jsCode.slice(from, to).replace(/[^\n]/g, ' ') + jsCode.slice(to)
+      for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}) })
+      for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
+      for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
+      if (made.props) out.props = made.props
+      return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(js.stayingExports.length ? { stayingExports: js.stayingExports } : {}), ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs } : {}) }
+    } catch (e) {
+      if (e instanceof StripError) fail(e.message, start + e.pos)
+      throw e
+    }
+  }
+  const takeDoc = () => { const d = doc; doc = undefined; return d ? { doc: d } : {} }
 
   function directive(): void {
     const end = source.indexOf('\n', i) === -1 ? source.length : source.indexOf('\n', i)
@@ -251,7 +292,7 @@ export function parse(source: string, file: string): ParsedFile {
       if (!value) malformed()
       fallback = { default: value, defaultStart: at }
     }
-    ;(context ? out.contexts : out.inputs).push({ name, type, start: i, nameStart, typeStart, ...fallback, ...(model ? { model: true as const } : {}) })
+    ;(context ? out.contexts : out.inputs).push({ name, type, start: i, nameStart, typeStart, ...fallback, ...(model ? { model: true as const } : {}), ...takeDoc() })
     i = end
   }
 
@@ -288,7 +329,7 @@ export function parse(source: string, file: string): ParsedFile {
     if (!type || (kind === 'interface' && !type.includes('{'))) malformed()
     if (out.types.some((t) => t.name === name)) fail(`@type ${name} is declared twice`, i)
     if (out.typeImports.some((t) => typeNames(t.clause).includes(name))) fail(`@type ${name} is already imported with @import type`, i)
-    out.types.push({ kind, name, ...(params ? { params } : {}), type, start: i, nameStart, typeStart: pos })
+    out.types.push({ kind, name, ...(params ? { params } : {}), type, start: i, nameStart, typeStart: pos, ...takeDoc() })
     i = end
   }
 
@@ -647,8 +688,10 @@ export function parse(source: string, file: string): ParsedFile {
       } else if (parent?.block && source[i] === '}') {
         flush(); i++
         return nodes
+      } else if (!parent && source[i] === '/' && docComment(i)) {
+        flush(); const d = docComment(i)!; doc = d.text; i = d.end; textStart = i
       } else if (!parent && source[i] === '@' && atLineStart(i)) {
-        flush(); directive(); textStart = i
+        flush(); directive(); doc = undefined; textStart = i
       } else if (source.startsWith('{{', i)) {
         const end = holeEnd(i + 2)
         if (end === -1) fail('unclosed {{', i)
@@ -698,18 +741,18 @@ export function parse(source: string, file: string): ParsedFile {
           // <script server>: the component's server-only script (#430), run at render; it can await.
           if (parent) fail('<script server> must be at the top level (it runs once per render, before the template)', start)
           if (out.serverScript) fail('only one <script server> block is allowed', start)
-          const other = list.find((a) => a.name !== 'server')
-          if (other) fail('<script server> takes no other attributes', other.start)
+          const other = list.find((a) => a.name !== 'server' && a.name !== 'lang')
+          if (other) fail('<script server> takes no other attributes than lang="ts"', other.start)
           const end = source.indexOf('</script>', i)
           if (end === -1) fail('unclosed <script server>', start)
-          out.serverScript = { code: source.slice(i, end), start: i, tag: start }
+          out.serverScript = { ...script(source.slice(i, end), i, list), tag: start }
           i = end + '</script>'.length
         } else if (tag === 'script') {
           if (parent) fail('<script> must be at the top level (a component script); add `inline` for a script that runs where it stands', start)
           if (out.script) fail('only one <script> block is allowed', start)
           const end = source.indexOf('</script>', i)
           if (end === -1) fail('unclosed <script>', start)
-          out.script = { code: source.slice(i, end), start: i }
+          out.script = script(source.slice(i, end), i, list)
           i = end + '</script>'.length
         } else if (tag === 'style' && !parent) {
           // A top-level <style> is the component's stylesheet. One inside markup (a layout's <head>) stays HTML.

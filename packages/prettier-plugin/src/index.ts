@@ -93,16 +93,22 @@ function prepare(source: string, parsed: ParsedFile): { head: string; text: stri
 
   // Directives anywhere at the top level go to the head (mid-template, Prettier could join them to the text around
   // them), after the directives and {{-- --}} comments that lead the file.
+  const scriptHas = (p: typeof parsed, at: number) => [p.script, p.serverScript].some((s) => s && at >= s.start && at < s.start + s.code.length)
+  // A directive's /** … */ doc moves with it (the parser keeps it on the declaration only while it comes right before).
+  const withDoc = (d: { start: number; doc?: string }) => { const at = d.doc ? source.lastIndexOf(d.doc, d.start) : -1; return at === -1 ? d.start : at }
   const lineEnd = (at: number) => { const n = source.indexOf('\n', at); return n === -1 ? source.length : n }
   const directives: { start: number; end: number }[] = [
     ...[...parsed.imports, ...parsed.cssImports, ...parsed.typeImports, ...parsed.dataImports].map((d) => ({ start: d.start, end: lineEnd(d.start) })),
     // @context (#465) is shaped like an @input; a compiler without it has no field.
-    ...[...parsed.inputs, ...(parsed.contexts ?? [])].map((d) => ({ start: d.start, end: lineEnd(d.defaultStart !== undefined ? d.defaultStart + d.default!.length : d.typeStart + d.type.length) })),
-    ...parsed.types.map((d) => ({ start: d.start, end: lineEnd(d.typeStart + d.type.length) })),
+    ...[...parsed.inputs, ...(parsed.contexts ?? [])].map((d) => ({ start: withDoc(d), end: lineEnd(d.defaultStart !== undefined ? d.defaultStart + d.default!.length : d.typeStart + d.type.length) })),
+    ...parsed.types.map((d) => ({ start: withDoc(d), end: lineEnd(d.typeStart + d.type.length) })),
     // @event (#442) and @layout (#456); a compiler without them has neither field.
     ...(parsed.events ?? []).map((d) => ({ start: d.start, end: lineEnd(d.start) })),
     ...(parsed.layoutStart !== undefined ? [{ start: parsed.layoutStart, end: lineEnd(parsed.layoutStart) }] : []),
-  ].sort((a, b) => a.start - b.start)
+  ]
+    // props()/model()/events()/context() in a <script lang="ts"> declare inputs too: they're script, not directives
+    .filter((d) => !scriptHas(parsed, d.start))
+    .sort((a, b) => a.start - b.start)
   const head: string[] = []
   let bodyStart = 0
   for (;;) {

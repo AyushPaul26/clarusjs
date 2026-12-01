@@ -9,8 +9,8 @@ import { routeFromFile } from '../server/handler.ts'
 import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
-import { FOR_IMPLICIT, parse, type Attr, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, providesIn, referencesNames, splitImports, untypedParams } from '../compiler/script.ts'
+import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
+import { checkScript, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -123,16 +123,34 @@ export function generateTs(source: string, file: string, options: { loader?: str
   if (options.loader) emit(`import { load as __cl_load } from ${JSON.stringify(options.loader)}\n`)
   const script = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : null
   // provide's rules (#465), located like the build's.
-  const provides = !!parsed.script && !!script && providesIn(script, file, source, parsed.script.start)
+  const provides = (!!parsed.script && !!script && providesIn(script, file, source, parsed.script.start))
+    || (!!parsed.serverScript && providesIn(splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true), file, source, parsed.serverScript.start))
   if (parsed.script && script) {
     for (const imp of script.imports) {
       copy(imp.text, parsed.script.start + imp.start)
       emit('\n')
     }
+    if (parsed.script.ts) {
+      // lang="ts": its type-only imports and its top-level types, at the top (@input can use them).
+      // (A type that uses a script value, typeof item, isn't among them: it stays in the script, where the value is.)
+      for (const t of [...(parsed.script.typeImports ?? []), ...(parsed.script.typeDecls ?? [])]) {
+        if (parsed.script.ts.startsWith(t.text, t.start)) copy(t.text, parsed.script.start + t.start)
+        else emit(t.text) // import type { C } from …, gathered from `import { b, type C }`
+        emit('\n')
+      }
+    } else for (const line of scriptTypeImports(parsed.script.code)) emit(`${line}\n`) // JSDoc @import
   }
   // <script server> (#430): its imports at the top too (node: allowed: it runs on the server only).
   const serverScript = parsed.serverScript ? splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true) : null
   if (parsed.serverScript && serverScript) {
+    if (parsed.serverScript.ts) {
+      // lang="ts": its type-only imports and top-level types at the top, as for <script lang="ts">
+      for (const t of [...(parsed.serverScript.typeImports ?? []), ...(parsed.serverScript.typeDecls ?? [])]) {
+        if (parsed.serverScript.ts.startsWith(t.text, t.start)) copy(t.text, parsed.serverScript.start + t.start)
+        else emit(t.text)
+        emit('\n')
+      }
+    } else for (const line of scriptTypeImports(parsed.serverScript.code)) emit(`${line}\n`) // JSDoc @import
     for (const imp of serverScript.imports) {
       copy(imp.text, parsed.serverScript.start + imp.start)
       emit('\n')
@@ -141,6 +159,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
 
   // @type: local aliases (not exported: other files see them only through Inputs).
   for (const t of parsed.types) {
+    if (t.doc) emit(t.doc + '\n') // the directive's doc: hovers on the type show it
     emit(t.kind === 'interface' ? `interface ${t.name}${t.params ?? ''} ` : `type ${t.name}${t.params ?? ''} = `)
     copy(t.type, t.typeStart)
     emit('\n')
@@ -150,9 +169,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // No inputs: one hidden optional member, so Inputs isn't an empty type (which accepts any props unchecked).
   if (!parsed.inputs.length) emit('  __cl_none?: never\n')
   for (const input of parsed.inputs) {
+    // its doc: hovers and completions on the prop show it, in this component and where it's used
+    if (input.doc) emit(`  ${input.doc}\n`)
     emit('  ')
     copy(input.name, input.nameStart)
-    emit(input.default !== undefined ? '?: ' : ': ')
+    emit(input.default !== undefined || input.optional ? '?: ' : ': ')
     copy(input.type, input.typeStart)
     emit('\n')
   }
@@ -178,7 +199,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   emit('}\n')
   // provide(key, value) (#465). It's reserved: a script's own provide clashes with it, as in the build.
-  if (provides) emit('declare function provide(key: string, value: unknown): void\n')
+  if (provides) emit('declare function provide<T>(key: string | { readonly name: string; readonly __clContext?: T }, value: NoInfer<T>): void\n')
+  // context(tabsKey): the value's type, from the key
+  if (parsed.contexts.length) emit('declare function __cl_context<T>(fallback?: () => T): T\n')
+  if (parsed.contexts.some((c) => c.key)) emit('declare function __cl_publicKey(key: { readonly public: true }): void\n')
+  if (parsed.contexts.some((c) => c.key)) emit('type __cl_ContextOf<K> = K extends { readonly __clContext?: infer T } ? T : unknown\n')
   if (parsed.events.length) emit('declare const emit: <K extends keyof Events>(name: K, ...args: Events[K] extends void ? [value?: undefined, info?: { reason?: string; event?: Event }] : [value: Events[K], info?: { reason?: string; event?: Event }]) => boolean\n')
   let loaderSpan: [number, number] | undefined
   if (options.loader) {
@@ -214,31 +239,61 @@ export function generateTs(source: string, file: string, options: { loader?: str
       copy(input.name, input.nameStart)
       if (input.default !== undefined && input.defaultStart !== undefined) {
         emit(' = ')
-        copy(input.default, input.defaultStart)
+        copy(input.defaultTs ?? input.default, input.defaultStart) // as written: TypeScript checks it
       }
     })
     emit(' } = __cl_props\n')
     // An input the template doesn't read isn't an unused variable of this generated code.
     emit(`  __cl_use([${list.map((x) => x.name).join(', ')}])\n`)
   }
+  if (parsed.props) {
+    // props<T>(): read as props.name; a prop with a default is always there.
+    const defaulted = parsed.inputs.filter((i) => parsed.props!.keys.includes(i.name) && i.default !== undefined).map((i) => JSON.stringify(i.name))
+    const keys = parsed.props.keys.map((k) => JSON.stringify(k)).join(' | ') || 'never'
+    const d = defaulted.join(' | ') || 'never'
+    emit(`  const ${parsed.props.name}: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
+  }
   // @context (#465): typed like an input, read from the components around this one.
+  // An island reads context only through a public key (its value is written into the page): a type error at the key.
+  // (as the compiler decides it: a script with code beyond imports and declarations, events, or a model)
+  const island = (!!script && (/\S/.test(script.body) || parsed.events.length > 0)) || parsed.inputs.some((i) => i.model)
   for (const c of parsed.contexts) {
+    if (island && c.key) {
+      emit('  __cl_publicKey(')
+      copy(c.key, c.typeStart)
+      emit(')\n')
+    }
+    if (c.doc) emit(`  ${c.doc}\n`) // its doc: hovers on the context show it
     emit('  const ')
     copy(c.name, c.nameStart)
     emit(': ')
     copy(c.type, c.typeStart)
-    emit(' = ')
-    if (c.default !== undefined && c.defaultStart !== undefined) copy(c.default, c.defaultStart)
-    else emit('null!')
-    emit('\n')
+    // The fallback is checked against the type, but isn't the value: a provider may give any value of the type
+    // (`= 'light'` would narrow a 'light' | 'dark' context to 'light').
+    emit(` = __cl_context<${c.type}>(`) // T given, not inferred from the fallback
+    if (c.default !== undefined && c.defaultStart !== undefined) {
+      emit('() => (')
+      copy(c.defaultTs ?? c.default, c.defaultStart)
+      emit(')')
+    }
+    emit(')\n')
   }
   if (parsed.contexts.length) emit(`  __cl_use([${parsed.contexts.map((c) => c.name).join(', ')}])\n`)
   // A script in verbatim pieces: its imports (already at the top) are blanked, and untyped parameters annotated.
-  const copyScript = (from: { code: string; start: number }, split: { imports: { text: string; start: number }[]; body: string }) => {
-    const body = split.body
+  const copyScript = (from: Script, split: { imports: { text: string; start: number }[]; body: string }) => {
+    let body = split.body
+    // lang="ts": the TypeScript as written, wherever the JavaScript is (same positions). What moved to the top is a
+    // blank cut, so the pieces around it stay verbatim copies (hovers need those).
+    const moved = from.ts ? [...(from.typeImports ?? []), ...(from.typeDecls ?? [])].filter((t) => from.ts!.startsWith(t.text, t.start)) : []
+    // props()/model()/events() statements: declared above, from what they stand for
+    for (const [s, e] of from.factories ?? []) moved.push({ text: from.ts!.slice(s, e), start: s })
+    if (from.ts) body = body.split('').map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('') // UTF-16 code units, as positions are
     const cuts = [
-      ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: body.slice(imp.start, imp.start + imp.text.length) })),
-      ...untypedParams(from.code).map((e) => ({ ...e, end: e.at })),
+      ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),
+      // `export` on a type that stays here (export type Row = typeof item): the keyword can't be inside the check function
+      ...(from.ts ? (from.stayingExports ?? []).map((at) => ({ at, end: at + 'export'.length, text: '      ' })) : []),
+      ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: imp.text.replace(/[^\n]/g, ' ') })), // at the top already
+      ...(from.ts ? [] : scriptAnnotations(from.code).map((e) => ({ ...e, end: e.at }))), // TypeScript types itself
     ].sort((a, b) => a.at - b.at)
     let pos = 0
     for (const cut of cuts) {
@@ -554,35 +609,72 @@ function joinPath(dir: string, rel: string): string {
 export function viewsDeclaration(views: { file: string; source: string }[]): string {
   const lines = ['// Generated by clarusjs check: view name → inputs, for render() from clarusjs/views. Declarations only.']
   const entries: string[] = []
+  // Each module the views' types come from, imported once at the top: `import * as __cl_i0 from "…"`.
+  const modules = new Map<string, string>()
+  const moduleAlias = (from: string) => {
+    if (!modules.has(from)) modules.set(from, `__cl_i${modules.size}`)
+    return modules.get(from)!
+  }
+
   views.forEach(({ file, source }, i) => {
     let parsed
     try { parsed = parse(source, file) } catch { return }
     const ns = `__cl_v${i}`
     const body: string[] = []
-    for (const t of parsed.typeImports) {
-      // Relative paths are written from .clarusjs/, one level below the project root; so is the built-in ~/ (src/), which
-      // needs no paths entry. Other aliases stay as written: the project's own paths resolve them.
-      const from = t.from.startsWith('.') ? `../${joinPath(file.split('/').slice(0, -1).join('/'), t.from)}` : t.from.startsWith('~/') ? `../src/${t.from.slice(2)}` : t.from
+    const renames = new Map<string, string>() // default type imports: local name → mod.default
+    // A <script lang="ts">'s type-only imports count as @import type lines (props<T>() may use what they bring in).
+    const scriptImports = [parsed.script, parsed.serverScript].flatMap((s) => s?.typeImports ?? [])
+      .map((imp) => /^import\s+type\s+(\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s+(['"])(.+?)\2/.exec(imp.text))
+      .filter((m): m is RegExpExecArray => !!m).map((m) => ({ clause: m[1]!, from: m[3]! }))
+    // Relative paths are written from .clarusjs/, one level below the project root; so is the built-in ~/ (src/), which
+    // needs no paths entry. Other aliases stay as written: the project's own paths resolve them.
+    const fromHere = (spec: string) => (spec.startsWith('.') ? `../${joinPath(file.split('/').slice(0, -1).join('/'), spec)}` : spec.startsWith('~/') ? `../src/${spec.slice(2)}` : spec)
+    // A value import a script type names with typeof (theme: typeof themeKey): declared by its type, never imported.
+    const scriptTypes = [parsed.script, parsed.serverScript].flatMap((s) => (s?.typeDecls ?? []).map((d) => d.text)).join('\n') + parsed.inputs.map((i) => i.type).join('\n')
+    for (const s of [parsed.script, parsed.serverScript]) {
+      if (!s?.ts) continue
+      for (const m of s.code.matchAll(/^\s*import\s+(\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s+(['"])(.+?)\2/gm)) {
+        // import * as theme: typeof theme.themeKey needs the namespace itself
+        if (m[1]!.startsWith('*')) {
+          const local = m[1]!.replace(/^\*\s+as\s+/, '')
+          if (new RegExp(`\\btypeof\\s+${local.replace(/\$/g, '\\$')}\\b`).test(scriptTypes)) body.push(`  const ${local}: typeof import(${JSON.stringify(fromHere(m[3]!))})`)
+          continue
+        }
+        const names = m[1]!.startsWith('{')
+          ? m[1]!.slice(1, -1).split(',').map((p) => p.trim()).filter(Boolean).map((p) => { const [name, local = name] = p.split(/\s+as\s+/).map((x) => x.trim()); return { name: name!, local: local! } })
+          : [{ name: 'default', local: m[1]! }]
+        for (const { name, local } of names) if (new RegExp(`\\btypeof\\s+${local.replace(/\$/g, '\\$')}\\b`).test(scriptTypes)) body.push(`  const ${local}: typeof import(${JSON.stringify(fromHere(m[3]!))}).${name}`)
+      }
+    }
+    // Type imports as import aliases of a module imported once at the top (types only: this is a declaration file), so a
+    // generic keeps its parameters (Box<string>) and a namespace import works (Model.User).
+    for (const t of [...parsed.typeImports, ...scriptImports]) {
+      const mod = moduleAlias(fromHere(t.from))
       const clause = t.clause.trim()
       if (clause.startsWith('{')) {
         for (const part of clause.slice(1, -1).split(',').map((p) => p.trim().replace(/^type\s+/, '')).filter(Boolean)) {
           const [name, local = name] = part.split(/\s+as\s+/).map((x) => x.trim())
-          body.push(`  type ${local} = import(${JSON.stringify(from)}).${name}`)
+          body.push(`  import ${local} = ${mod}.${name}`)
         }
-      } else if (!clause.startsWith('*')) {
-        // ponytail: `* as N` type imports aren't carried into the registry; use named type imports for inputs.
-        body.push(`  type ${clause} = import(${JSON.stringify(from)}).default`)
-      }
+      } else if (clause.startsWith('*')) body.push(`  import ${clause.replace(/^\*\s+as\s+/, '')} = ${mod}`)
+      // a default export: its name in this view's types becomes mod.default (an alias can't name `default`, and a type
+      // alias would drop a generic's parameters), so Def<string> is __cl_i0.default<string>
+      else renames.set(clause, `${mod}.default`)
     }
     // @type aliases stay inside this view's namespace.
-    for (const t of parsed.types) body.push(t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
+    // and its top-level interfaces and type aliases, which inputs from props<T>() may name (interface User…)
+    for (const s of [parsed.script, parsed.serverScript]) for (const d of s?.typeDecls ?? []) body.push(`  ${d.text}`)
+    for (const t of parsed.types) body.push(...(t.doc ? [`  ${t.doc}`] : []), t.kind === 'interface' ? `  interface ${t.name}${t.params ?? ''} ${t.type}` : `  type ${t.name}${t.params ?? ''} = ${t.type}`)
     body.push(`  interface Inputs {`)
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
-    for (const input of parsed.inputs) body.push(`    ${input.name}${input.default !== undefined ? '?' : ''}: ${input.type}`)
+    for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${input.name}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
     body.push('  }')
-    lines.push(`declare namespace ${ns} {`, ...body, '}')
+    // A default import's name, as a type, wherever this view's types use it (not a property name, nor after a dot)
+    const renamed = (line: string) => [...renames].reduce((l, [local, to]) => l.replace(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$]|\\s*\\??:)`, 'g'), to), line)
+    lines.push(`declare namespace ${ns} {`, ...body.map((l) => (l.startsWith('  import ') ? l : renamed(l))), '}')
     entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs`)
   })
+  lines.splice(1, 0, ...[...modules].map(([from, alias]) => `import * as ${alias} from ${JSON.stringify(from)}`))
   lines.push("declare module 'clarusjs/views' {", '  interface Views {', ...entries, '  }', '}', 'export {}', '')
   return lines.join('\n')
 }

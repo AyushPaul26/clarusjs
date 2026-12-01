@@ -288,3 +288,24 @@ test('@transition around a @for: kept, laid out as a block, and stable', async (
   expect(out).toContain('@for (x of xs; track x) {')
   expect(await fmt(out)).toBe(out)
 })
+
+test('<script lang="ts"> is formatted as TypeScript: a generic call stays one, types are kept', async () => {
+  const out = await fmt('<script lang="ts">\nconst first=(list:Item[]):Item|undefined=>list[0]\nlet n=request<string>("/a")\ninterface User{name:string}\n</script>\n<p>{{ n }}</p>\n')
+  expect(out).toContain('const first = (list: Item[]): Item | undefined => list[0]')
+  expect(out).toContain('request<string>("/a")')
+  expect(out).toContain('interface User {')
+})
+
+test('props()/model()/events() in a <script lang="ts"> stay in the script (they declare inputs, but they are no directives)', async () => {
+  const src = '<script lang="ts">\n  const props = props<{\n    /** How many. */\n    max?: number\n  }>(() => ({ max: 5 }))\n  let open = model<boolean>(() => false)\n  const emit = events<{ rate: number }>()\n</script>\n<p>{{ props.max }}</p>\n'
+  const out = await fmt(src, { semi: false })
+  expect(out).toBe(src)
+  expect(await fmt(out, { semi: false })).toBe(out)
+})
+
+test('a directive\'s /** doc */ moves with it into the head, so it stays that directive\'s doc', async () => {
+  const src = '/** Where the count starts. */\n@input start: number = 0\n\n<p>{{ start }}</p>\n'
+  const out = await fmt(src, { semi: false })
+  expect(out).toContain('/** Where the count starts. */\n@input start: number = 0')
+  expect(parse(out, 'a.tscl').inputs[0]!.doc).toBe('/** Where the count starts. */')
+})

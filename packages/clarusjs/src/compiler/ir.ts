@@ -5,9 +5,9 @@ import { parseExpressionAt } from 'acorn'
 import { iconElement, type IconResolver } from './icon.ts'
 import { ClarusError } from './errors.ts'
 import { outerIndexIn } from './loops.ts'
-import { FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
+import { awaitLists, FOR_IMPLICIT, importNames, type Attr, type DataImport, type ImportDecl, type InputDecl, type ParsedFile, type TemplateNode } from './parse.ts'
 import { baseUrl, isBaseAttr } from '../runtime/attrs.ts'
-import { analyzeScript, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, referencesNames, scriptNames, serverScriptParts, splitImports, type Signals } from './script.ts'
+import { analyzeScript, hasStatements, provideGetters, providesIn, mutationsOf, writesTo, checkExpr, checkHandler, referencesNames, scriptNames, serverScriptParts, splitImports, type Signals } from './script.ts'
 
 export type IRNode =
   | { kind: 'static'; html: string }
@@ -44,6 +44,8 @@ export type ComponentIR = {
   file: string
   name: string // basename without .tscl
   inputs: InputDecl[]
+  /** props<T>() in the script: the object it's read through (props.name) and its keys. */
+  props?: { name: string; keys: string[] }
   /** `@extends tag`: the attribute names passed through to the root besides the usual ones. */
   extends?: string[]
   imports: ImportDecl[]
@@ -73,6 +75,22 @@ const ATTACH_MODES = ['load', 'idle', 'visible', 'interaction']
 export const SPREAD_REFUSED = new Set(['iframe', 'frame', 'embed', 'object', 'base', 'link', 'script', 'meta'])
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
+/** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
+function needsBrowser(nodes: TemplateNode[]): boolean {
+  return nodes.some((n) => {
+    const kids: TemplateNode[][] = []
+    if ('transition' in n && n.transition) return true
+    if (n.type === 'element') {
+      if (n.attrs.some((a) => a.kind === 'event' || a.kind === 'model' || (a.kind === 'prop' && (a.name === 'use' || a.name === 'engine')))) return true
+      kids.push(n.children)
+    } else if (n.type === 'if') kids.push(...n.branches.map((b) => b.children))
+    else if (n.type === 'for') kids.push(n.children, ...(n.empty ? [n.empty] : []))
+    else if (n.type === 'await') kids.push(...awaitLists(n))
+    else if (n.type === 'fill') kids.push(n.children)
+    return kids.some(needsBrowser)
+  })
+}
+
 /**
  * The body of each <svg> an <icon> became, emitted right after its open tag. Keyed by the element object itself, so
  * visit() must emit the open tag of the node it was given: a pass that copies the element first ({ ...node, attrs })
@@ -87,14 +105,17 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // An inner @for's $index on an outer loop's list (#585): the wrong row, silently.
   const outer = outerIndexIn(parsed.nodes)
   if (outer) fail(outer.message, outer.start)
-  // An island: it has a script, or a @model input (which it writes, even from an event handler alone).
+  const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
+  // An island: it has a script with code (more than imports, and the types and props()/context() declarations that are
+  // spaces by now), events it sends, or a @model input (which it writes, even from an event handler alone).
   // let: off while a fill that receives data inside an island is lowered, as plain server HTML (#472).
-  let stateful = !!parsed.script || parsed.inputs.some((i) => i.model)
+  let stateful = (!!parsed.script && (hasStatements(split.body) || parsed.events.length > 0 || needsBrowser(parsed.nodes))) || parsed.inputs.some((i) => i.model)
   // A component sends its events from its script (#442).
   if (parsed.events.length && !parsed.script) fail('@event needs a <script> that sends it with emit(\'name\', value)', parsed.events[0]!.start)
   // Context (#465): an island has no incoming context in the browser, so it can't read any yet.
   // ponytail: lift by serializing the island's incoming context into its props.
-  if (parsed.contexts.length && stateful) fail('@context is only for components without <script> or @model for now: an island has no context in the browser. Read it in a component without a script, or pass it in as a prop', parsed.contexts[0]!.start)
+  // An island's context is written into the page: only through a public typed key, which says the provider allows it.
+  if (stateful) for (const c of parsed.contexts) if (!c.key) fail(`context "${c.name}" is read in an island (a component with a <script> or @model), where its value is written into the page: read it through a typed key made public for that, contextKey<T>('${c.name}', { public: true }), or read it in a component without a script`, c.start)
   for (const c of parsed.contexts) if (parsed.inputs.some((i) => i.name === c.name)) fail(`"${c.name}" is already an @input`, c.nameStart)
   const warnings: ClarusError[] = []
   const ss = parsed.serverScript
@@ -104,12 +125,15 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const server = ss ? serverScriptParts(ss.code, file, source, ss.start) : undefined
   // This component's @model inputs: fields bound to them take their path from the parent (see modelPath).
   const modelNames = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
-  const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
   const signals: Signals = parsed.script ? analyzeScript(split.body, file, source, parsed.script.start) : new Map()
-  const provides = parsed.script ? providesIn(split, file, source, parsed.script.start) : false
+  // provide() in the script, or in a <script server> (where a session or other server-only value belongs)
+  const serverProvides = ss ? providesIn(splitImports(ss.code, file, source, ss.start, true), file, source, ss.start) : false
+  if (server && serverProvides) server.body = provideGetters(server.body)
+  const provides = (parsed.script ? providesIn(split, file, source, parsed.script.start) : false) || serverProvides
   // A hole is reactive if it reads anything the script declares: a signal directly, or a function/value that may read one.
   // text()'s effect tracks the real dependencies, so over-marking only costs a pair of comment markers.
-  const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code)]) : new Set<string>()
+  // props<T>()'s object too: its statement is spaces in the script, and reading it reads inputs
+  const scriptScope = parsed.script ? new Set([...signals.keys(), ...scriptNames(parsed.script.code), ...(parsed.props ? [parsed.props.name] : [])]) : new Set<string>()
   // An island's inputs are read-only signals its parent updates in place: what reads them is reactive, and writing
   // to one is an error (to change a value locally, copy it into state()).
   const inputNames = new Set(stateful ? parsed.inputs.filter((i) => !i.model).map((i) => i.name).filter((name) => !signals.has(name)) : [])
@@ -616,6 +640,7 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
     file,
     name: file.split('/').pop()!.replace(/\.tscl$/, ''),
     inputs: parsed.inputs,
+    ...(parsed.props ? { props: parsed.props } : {}),
     ...(parsed.extends ? { extends: Object.keys(extendedAttrs(parsed.extends.tag)) } : {}),
     imports: parsed.imports,
     script: parsed.script ? split.body : undefined,

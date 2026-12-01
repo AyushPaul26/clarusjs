@@ -1,0 +1,39 @@
+// <script lang="ts">: types stripped to spaces, so the JavaScript keeps every position.
+import { expect, test } from 'vitest'
+import { stripTypes, StripError } from '../../src/compiler/strip-types.ts'
+
+const strip = (code: string) => stripTypes(code).code
+
+test('type-only syntax becomes spaces; the rest, and every position, stays', () => {
+  const ts = "let x: number = 1\nfunction f<T>(a?: T, ...r: string[]): T { return a as T }\nconst y = g<string>(x)!\nconst w = <number>x\nconst s = {} satisfies object\nlet z!: string\ninterface I { a: 1 }\ntype K = 2\n"
+  const js = strip(ts)
+  expect(js).toHaveLength(ts.length)
+  expect(js.split('\n').map((l) => l.trimEnd())).toEqual([
+    'let x         = 1',
+    'function f   (a    , ...r          )    { return a      }',
+    'const y = g        (x)',
+    'const w =         x',
+    'const s = {}',
+    'let z',
+    '',
+    '',
+    '',
+  ])
+  expect(() => new Function(js.replace(/g\(/, '(()=>1)('))).not.toThrow()
+})
+
+test('type imports go (and are kept for type checking); value imports stay', () => {
+  const out = stripTypes("import type { A } from './a'\nimport { b, type C } from './b'\nexport type { A }\n")
+  expect(out.code.split('\n').map((l) => l.trimEnd())).toEqual(['', "import { b         } from './b'", '', ''])
+  expect(out.typeImports.map((i) => i.text)).toEqual(["import type { A } from './a'", "import type { C } from './b'"])
+})
+
+test('TypeScript that needs generated code is an error at its place', () => {
+  for (const [code, what] of [['enum E { A }', /an enum/], ['namespace N { export const a = 1 }', /a namespace/], ['class C { constructor(private a: number) {} }', /class modifiers|parameter property/]] as const) {
+    let err: unknown
+    try { strip(code) } catch (e) { err = e }
+    expect(err).toBeInstanceOf(StripError)
+    expect((err as Error).message).toMatch(what)
+  }
+  expect(() => strip('let x: = 1')).toThrow(/script:/)
+})
