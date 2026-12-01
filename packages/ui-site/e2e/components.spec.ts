@@ -564,3 +564,23 @@ test('drag and drop (#684): the pointer drags a card to another column; the keyb
   await expect(page.locator('[data-drag="Write the docs"]')).toBeFocused()
   await expect(page.locator('.board [role="status"]')).toHaveText('Dropped Write the docs in Doing, position 1 of 2')
 })
+
+test('sortable list (#685): the keyboard and the pointer reorder rows; [(value)] follows', async ({ page }) => {
+  await page.goto('/components/sortable-list')
+  await page.locator('cl-island[c="sortable-list"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const rows = page.locator('[data-part="sortable-item"]')
+  const order = page.locator('.order output')
+  await page.locator('[data-drag="design"]').focus()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Space')
+  await expect(order).toHaveText('build, design, test, ship')
+  await expect(page.locator('[data-drag="design"]')).toBeVisible()
+  // Pointer: ship dragged above build
+  const ship = page.locator('[data-drag="ship"]'), top = (await rows.first().boundingBox())!
+  await ship.hover()
+  await page.mouse.down()
+  await page.mouse.move(top.x + 20, top.y + 4, { steps: 8 })
+  await page.mouse.up()
+  await expect(order).toHaveText('ship, build, design, test')
+})

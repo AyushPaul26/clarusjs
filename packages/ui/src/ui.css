@@ -1057,6 +1057,28 @@
     box-shadow: inset 0 2px 0 var(--ui-accent);
   }
   /* end part */
+  /* part: sortable-list */
+  /* Sortable list: rows in a column, each a handle-less card to drag; the drag-drop rules mark the grabbed row and
+     where it would land. */
+  :where([data-part='sortable-list']) {
+    max-width: 100%;
+  }
+  :where([data-part='sortable-items']) {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :where([data-part='sortable-item']) {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: calc(var(--ui-radius) - 2px);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  /* end part */
   /* part: sidebar */
   /* Sidebar: inline beside the page on wide screens (hidden when collapsed: its data-state, or data-sidebar on <html>
      from the remembered choice); on phones a popover panel from the left. */

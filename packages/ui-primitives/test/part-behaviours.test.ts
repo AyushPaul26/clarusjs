@@ -457,3 +457,15 @@ test('#680 autocomplete [inline]: the first suggestion starting with what\'s typ
   input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }))
   expect(input.value).toBe('Be')
 })
+
+test('#685 sortable list: the keyboard moves an item; [value] follows the new order', async () => {
+  await mounted('sortable-list', { label: 'Steps', value: ['one', 'two', 'three'] })
+  const item = (v: string) => document.querySelector<HTMLElement>(`[data-drag="${v}"]`)!
+  const press = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  press(item('one'), ' ')
+  press(item('one'), 'ArrowDown')
+  press(item('one'), 'ArrowDown')
+  press(item('one'), ' ')
+  await new Promise((r) => setTimeout(r))
+  expect([...document.querySelectorAll('[data-drag]')].map((e) => e.getAttribute('data-drag'))).toEqual(['two', 'three', 'one'])
+})

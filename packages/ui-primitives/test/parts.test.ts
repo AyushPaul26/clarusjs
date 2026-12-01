@@ -411,3 +411,10 @@ test('#683 navigation menu: a nav list of links and triggers; each trigger a pop
   expect(statefulOf('nav-menu-trigger')).toBe(false)
   expect(statefulOf('nav-menu-panel')).toBe(false)
 })
+
+test('#685 sortable list: a named list (one drop zone) of draggable, focusable items in [value]\'s order; an island', async () => {
+  const html = await render('sortable-list', { label: 'Priorities', value: ['b', 'a'], labels: { a: 'Alpha', b: 'Beta' } })
+  expect(html).toMatch(/^<div data-part="sortable-list"><ul data-drop="list" aria-label="Priorities" data-part="sortable-items">/)
+  expect([...html.matchAll(/<li data-part="sortable-item" data-drag="(\w)" tabindex="0">(\w+)</g)].map((m) => `${m[1]}=${m[2]}`)).toEqual(['b=Beta', 'a=Alpha'])
+  expect(statefulOf('sortable-list')).toBe(true)
+})
