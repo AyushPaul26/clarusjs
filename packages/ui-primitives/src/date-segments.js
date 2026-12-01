@@ -12,7 +12,9 @@
  */
 function parts(locale, options) {
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).formatToParts(Date.UTC(2001, 10, 22, 15, 4, 5)).map((p) =>
-    p.type === 'literal' ? { type: 'literal', text: p.value } : { type: /** @type {SegmentType} */ (p.type) })
+    // Spaces as plain spaces: ICU versions differ (newer ones put U+202F before AM/PM), and the server's and the
+    // browser's must write the same text
+    p.type === 'literal' ? { type: 'literal', text: p.value.replace(/\s/g, ' ') } : { type: /** @type {SegmentType} */ (p.type) })
 }
 
 /**

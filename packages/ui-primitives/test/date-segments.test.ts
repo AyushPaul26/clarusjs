@@ -39,3 +39,13 @@ test('typing: digits build the value; it\'s done when full or when another digit
   // a year takes four digits
   expect(typeDigit('202', '4', 1, 9999, 4)).toEqual({ value: 2024, buffer: '', done: true })
 })
+
+test('#725: separators are the same whatever the ICU: a narrow no-break space (newer ICU, before AM/PM) is a plain space', () => {
+  const real = Intl.DateTimeFormat.prototype.formatToParts
+  Intl.DateTimeFormat.prototype.formatToParts = function (d) { return real.call(this, d).map((p) => (p.type === 'literal' ? { ...p, value: p.value.replace(' ', ' ') } : p)) }
+  try {
+    expect(timeOrder('en-US').map((p) => (p.type === 'literal' ? p.text : p.type)).join('')).toBe('hour:minute dayPeriod')
+  } finally {
+    Intl.DateTimeFormat.prototype.formatToParts = real
+  }
+})
