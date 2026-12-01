@@ -498,7 +498,7 @@ test('#444: (submit.prevent) types $event as the submit, and $values as the form
 `,
   })
   expect(check({ root: wrong, typescript }).diagnostics).toEqual([
-    expect.objectContaining({ line: 4, code: 'TS2339', message: expect.stringContaining("'key' does not exist on type '__cl_Event<\"submit\"") }),
+    expect.objectContaining({ line: 4, code: 'TS2339', message: expect.stringContaining("'key' does not exist on type 'SubmitEvent & { target: any; currentTarget: HTMLFormElement; }'") }), // the event itself, not a helper's name
   ])
 })
 

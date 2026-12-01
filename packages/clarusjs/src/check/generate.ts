@@ -109,8 +109,16 @@ export function generateTs(source: string, file: string, options: { loader?: str
   // A name the DOM doesn't know is a custom event (a child island's CustomEvent, with its detail).
   // currentTarget is the element the handler is on (an unknown tag: HTMLElement). Helper types are exported only so a
   // file that doesn't use one isn't an unused declaration under noUnusedLocals.
+  // $event's type written out, not as a helper type: a hover then shows the event (MouseEvent & { … }), not the helper's
+  // name. Each conditional sits in a mapped type over its one key, so TypeScript doesn't check the branch not taken
+  // (HTMLElementEventMap['my-event'] would be an error) and indexing them resolves to the type itself.
+  const eventType = (type: string, tag: string) => {
+    const k = JSON.stringify(type), t = JSON.stringify(tag)
+    // The whole type inside both (the tag's, then the event's), so it's built afresh with currentTarget resolved too
+    const el = `T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : T extends keyof SVGElementTagNameMap ? SVGElementTagNameMap[T] : HTMLElement`
+    return `{ [K in ${k}]: { [T in ${t}]: (K extends keyof HTMLElementEventMap ? HTMLElementEventMap[K] : CustomEvent) & { target: any; currentTarget: ${el} } }[${t}] }[${k}]`
+  }
   emit('export type __cl_El<T extends string> = T extends keyof HTMLElementTagNameMap ? HTMLElementTagNameMap[T] : T extends keyof SVGElementTagNameMap ? SVGElementTagNameMap[T] : HTMLElement\n')
-  emit('export type __cl_Event<K extends string, E = HTMLElement> = (K extends keyof HTMLElementEventMap ? HTMLElementEventMap[K] : CustomEvent) & { target: any; currentTarget: E }\n')
   for (const t of parsed.typeImports) {
     emit('import type ')
     copy(t.clause, t.clauseStart)
@@ -563,7 +571,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             const { type, mods } = splitEvent(a.name)
             const wrong = modifierError(type, mods)
             if (wrong) throw new ClarusError(wrong, file, source, a.start)
-            emit(`  ;(($event: __cl_Event<${JSON.stringify(type)}, __cl_El<${JSON.stringify(node.tag.toLowerCase())}>>, $values: Record<string, any>) => { `)
+            emit(`  ;(($event: ${eventType(type, node.tag.toLowerCase())}, $values: Record<string, any>) => { `)
             guarded()
             emit('{ ')
             copy(a.expr, at(a.expr, attrValueStart(a)))

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Hover on `$event` shows the event itself (`PointerEvent & { … currentTarget: HTMLButtonElement }`), and type errors name it, instead of an internal `__cl_Event<…>` type.
 - `effect()` in a component's script needs no import, like `state()` and `derived()`: no more "Cannot find name 'effect'".
 
 ## 0.5.0
