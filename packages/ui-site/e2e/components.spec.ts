@@ -576,6 +576,8 @@ test('sortable list (#685): the keyboard and the pointer reorder rows; [(value)]
   await page.keyboard.press('Space')
   await expect(order).toHaveText('build, design, test, ship')
   await expect(page.locator('[data-drag="design"]')).toBeVisible()
+  // The rows slide to their places (FLIP): measured mid-slide, they'd be off by part of a row
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
   // Pointer: ship dragged above build
   const ship = page.locator('[data-drag="ship"]'), top = (await rows.first().boundingBox())!
   await ship.hover()
