@@ -30,7 +30,7 @@
   <head>
     <pageHead [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.path" />
   </head>
-  <body class="lesson-page">
+  <body class="lesson-page" [data-code-groups]="props.config.codeGroups">
     <a class="skip-link" href="#content">Skip to content</a>
     <header class="lesson-header">
       <a class="leave" [href]="lessonOf(props.config, props.path).leave" aria-label="Leave the lesson">

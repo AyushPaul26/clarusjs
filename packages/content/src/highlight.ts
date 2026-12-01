@@ -29,7 +29,9 @@ import githubDark from 'shiki/themes/github-dark-default.mjs'
 import githubLight from 'shiki/themes/github-light-default.mjs'
 
 // .tscl templates read like Angular's: {{ }}, [prop], (event) and @if/@for, so they borrow its grammar.
-const ALIASES: Record<string, string> = { tscl: 'angular-html', ts: 'typescript', js: 'javascript', sh: 'bash', shell: 'bash', zsh: 'bash', md: 'markdown', yml: 'yaml' }
+const ALIASES: Record<string, string> = { tscl: 'angular-html', ts: 'typescript', js: 'javascript', sh: 'bash', shell: 'bash', zsh: 'bash', md: 'markdown', yml: 'yaml',
+  // File extensions Shiki has no alias for (<<< snippets take the language from the extension): C and C++ headers and sources
+  h: 'c', hh: 'cpp', hpp: 'cpp', hxx: 'cpp', cc: 'cpp', cxx: 'cpp' }
 
 // One change for WCAG AA: the light theme's comments (#6e7781, 4.55:1 on white, less on any tinted line) use GitHub's
 // newer muted grey (#59636e, 5.9:1). Every other token in both themes already passes on its theme's background.

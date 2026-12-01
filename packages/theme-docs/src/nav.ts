@@ -71,6 +71,11 @@ export type ThemeConfig = {
   /** A search button (and Ctrl/⌘K, /) in the header; the index comes from the themeDocs() Vite plugin. */
   search?: boolean
   /**
+   * How a `::: code-group`'s tabs lay out when they don't fit: `'wrap'` onto more rows (the default), or `'scroll'`, one
+   * row that scrolls sideways with the code staying in place. A group's own `:scroll` or `:wrap` wins.
+   */
+  codeGroups?: 'wrap' | 'scroll'
+  /**
    * Page changes animate as view transitions where the browser has them (a cross-fade; `::view-transition-*` rules in
    * the site's CSS change it). Needs fragment navigation or client routes; no animation with reduced motion.
    */

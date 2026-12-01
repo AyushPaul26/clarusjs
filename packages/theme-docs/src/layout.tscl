@@ -35,7 +35,7 @@
   <head>
     <pageHead [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.url || props.path" />
   </head>
-  <body>
+  <body [data-code-groups]="props.config.codeGroups">
     {{-- First in the tab order: keyboard and screen reader users jump past the header and page list. --}}
     <a class="skip-link" href="#content">Skip to content</a>
     <siteHeader [config]="props.config" [path]="props.path" [app]="props.app">@slot('end') {<slot name="header-end"></slot>}</siteHeader>
