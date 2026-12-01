@@ -1,0 +1,68 @@
+@import './drag-drop.css'
+
+<script lang="ts">
+  import { dragDrop } from '@clarusjs/ui-primitives/drag-drop.js'
+  type Column = 'todo' | 'doing' | 'done'
+  const COLUMNS: Column[] = ['todo', 'doing', 'done']
+  const NAMES: Record<Column, string> = { todo: 'To do', doing: 'Doing', done: 'Done' }
+  let board = state<Record<Column, string[]>>({ todo: ['Write the docs', 'Fix the build'], doing: ['Review the pull request'], done: ['Ship 0.20'] })
+  function wire(el: HTMLElement): () => void {
+    return dragDrop(el, {
+      onDrop: ({ item, from, to, index }) => {
+        const card = item.dataset.drag!
+        const next = { ...board, [from.dataset.drop as Column]: board[from.dataset.drop as Column].filter((c) => c !== card) }
+        const into = [...next[to.dataset.drop as Column]]
+        into.splice(index, 0, card)
+        board = { ...next, [to.dataset.drop as Column]: into }
+        // The card is a new element in its new column: focus follows it
+        queueMicrotask(() => el.querySelector<HTMLElement>(`[data-drag="${CSS.escape(card)}"]`)?.focus())
+      },
+    })
+  }
+</script>
+
+<div class="demo board" [use]="wire">
+  @for (col of COLUMNS; track col) {
+    <section>
+      <p class="title">{{ NAMES[col] }}</p>
+      <ul [data-drop]="col" [aria-label]="NAMES[col]">
+        @for (card of board[col]; track card) {
+          <li [data-drag]="card" tabindex="0">{{ card }}</li>
+        }
+      </ul>
+    </section>
+  }
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: var(--ui-space-4);
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  .title {
+    margin: 0 0 var(--ui-space-2);
+    font-weight: 600;
+  }
+  ul {
+    display: grid;
+    gap: var(--ui-space-2);
+    min-height: 120px;
+    margin: 0;
+    padding: var(--ui-space-2);
+    list-style: none;
+    border-radius: var(--ui-radius);
+    background: var(--ui-muted-bg);
+  }
+  li {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: calc(var(--ui-radius) - 2px);
+    background: var(--ui-bg);
+  }
+</style>

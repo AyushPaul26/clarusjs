@@ -48,9 +48,12 @@
       min-height: var(--ui-control-md);
       padding: 0 calc(var(--ui-space) * 3.5);
       border: 1px solid transparent;
-      /* Corners from a button group, if it's in one (it sets these: a parent's rules can't reach a component's own). */
-      border-radius: var(--ui-group-radius-start, var(--ui-radius)) var(--ui-group-radius-end, var(--ui-radius))
-        var(--ui-group-radius-end, var(--ui-radius)) var(--ui-group-radius-start, var(--ui-radius));
+      /* Corners from a button group, if it's in one (it sets these: a parent's rules can't reach a component's own);
+         start and end of the line, so right to left mirrors them. */
+      border-start-start-radius: var(--ui-group-radius-start, var(--ui-radius));
+      border-end-start-radius: var(--ui-group-radius-start, var(--ui-radius));
+      border-start-end-radius: var(--ui-group-radius-end, var(--ui-radius));
+      border-end-end-radius: var(--ui-group-radius-end, var(--ui-radius));
       background: var(--ui-accent);
       color: var(--ui-accent-fg);
       font: 600 var(--ui-font-size)/1 var(--ui-font);

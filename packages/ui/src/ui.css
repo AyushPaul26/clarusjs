@@ -183,6 +183,10 @@
     box-shadow: var(--ui-shadow);
     font: calc(var(--ui-font-size) + 1px)/1.5 var(--ui-font);
   }
+  /* A modal one centres above the on-screen keyboard (--ui-keyboard-inset, from virtual-keyboard.js; 0 without it). */
+  :where([data-part='dialog']:modal) {
+    bottom: var(--ui-keyboard-inset, 0px);
+  }
   /* The backdrop: a black scrim, dimmed by --ui-backdrop-opacity and blurred by --ui-backdrop-blur (it reads them from
      its dialog). data-backdrop on the dialog picks a variant; set the knobs on :root for a site-wide default. */
   :where([data-part='dialog'])::backdrop {
@@ -220,7 +224,7 @@
   :where([data-part='dialog'][data-side='left']),
   :where([data-part='dialog'][data-side='right']) {
     width: min(24rem, 100%);
-    height: 100dvh;
+    height: calc(100dvh - var(--ui-keyboard-inset, 0px));
   }
   :where([data-part='dialog'][data-side='top']),
   :where([data-part='dialog'][data-side='bottom']) {
@@ -240,7 +244,7 @@
     animation: ui-sheet-top 0.2s ease-out;
   }
   :where([data-part='dialog'][data-side='bottom']) {
-    inset: auto 0 0 0;
+    inset: auto 0 var(--ui-keyboard-inset, 0px) 0;
     animation: ui-sheet-bottom 0.2s ease-out;
   }
   @keyframes ui-sheet-left { from { transform: translateX(-100%); } }
@@ -283,6 +287,26 @@
   }
   /* end part */
 
+  /* part: preview-card */
+  /* Preview card: a popover card beside its link, which is underlined dotted to say there's more on hover. */
+  :where([data-part='preview-card']) {
+    width: max-content;
+    max-width: 320px;
+    margin: var(--ui-space-2);
+    padding: var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-popover);
+    color: var(--ui-popover-fg);
+    box-shadow: var(--ui-shadow);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='preview-card-trigger']) {
+    text-decoration-line: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 0.2em;
+  }
+  /* end part */
   /* part: menu */
   /* Menu: the list below its trigger, items as full-width rows; the focused one is tinted. */
   :where([data-part='menu']) {
@@ -320,6 +344,92 @@
   }
   /* end part */
 
+  /* part: menubar */
+  /* Menubar: its menus' triggers in a row, quiet until hovered or open. */
+  :where([data-part='menubar']) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-1);
+    padding: var(--ui-space-1);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+  }
+  :where([data-part='menubar']) :where([data-part='trigger']) {
+    padding: var(--ui-space-1) var(--ui-space-3);
+    border: 0;
+    background: transparent;
+    color: var(--ui-fg);
+    font-weight: 500;
+  }
+  :where([data-part='menubar']) :where([data-part='trigger']):is(:hover, [aria-expanded='true']) {
+    background: var(--ui-muted-bg);
+  }
+  /* end part */
+  /* part: nav-menu */
+  /* Navigation menu: links and triggers in a row; a line under the open trigger, moving to the next one (the island
+     sets --ui-nav-indicator-x and --ui-nav-indicator-width); the panels open under the whole bar. */
+  :where([data-part='nav-menu']) {
+    position: relative;
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='nav-menu']) > :where([data-part='nav-list']) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-1);
+    margin: 0;
+    padding: var(--ui-space-1);
+    list-style: none;
+  }
+  :where([data-part='nav-list']) :where([data-part='nav-trigger'], a) {
+    display: inline-flex;
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border: 0;
+    border-radius: calc(var(--ui-radius) - 2px);
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  :where([data-part='nav-list']) :where([data-part='nav-trigger'], a):hover {
+    background: var(--ui-muted-bg);
+  }
+  :where([data-part='nav-indicator']) {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: var(--ui-nav-indicator-width, 0);
+    height: 2px;
+    background: var(--ui-accent);
+    opacity: 0;
+    transform: translateX(var(--ui-nav-indicator-x, 0));
+    transition: transform 200ms ease, width 200ms ease, opacity 150ms;
+  }
+  :where([data-part='nav-menu'][data-open]) > :where([data-part='nav-indicator']) {
+    opacity: 1;
+  }
+  :where([data-part='nav-panel']) {
+    margin: var(--ui-space-1) 0 0;
+    padding: var(--ui-space-4);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-popover);
+    color: var(--ui-popover-fg);
+    box-shadow: var(--ui-shadow);
+  }
+  /* end part */
+  /* part: context-menu */
+  /* Context menu: what it holds keeps the browser from showing its own long-press callout (iOS), so a long press opens
+     the menu; the menu itself is the menu's own list. */
+  :where([data-part='context-menu']) {
+    -webkit-touch-callout: none;
+  }
+  /* end part */
   /* part: accordion */
   /* Accordion. */
   :where([data-part='accordion-item']) {
@@ -421,13 +531,13 @@
     display: inline-flex;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):not(:first-child) {
-    margin-left: calc(var(--ui-space) * -0.25);
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
+    margin-inline-start: calc(var(--ui-space) * -0.25);
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):not(:last-child) {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):focus-visible {
     position: relative;
@@ -435,6 +545,50 @@
   }
   /* end part */
 
+  /* part: toolbar */
+  /* Toolbar: its controls in a row (a column when vertical), separators between groups; its own buttons and links are
+     quiet until hovered. */
+  :where([data-part='toolbar']) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-1);
+    padding: var(--ui-space-1);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='toolbar'][data-orientation='vertical']) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  :where([data-part='toolbar']) > :where(button:not([data-part]), a[href]) {
+    padding: var(--ui-space-1) var(--ui-space-2);
+    border: 0;
+    border-radius: calc(var(--ui-radius) - 2px);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  :where([data-part='toolbar']) > :where(button:not([data-part]), a[href]):hover {
+    background: var(--ui-muted-bg);
+  }
+  :where([data-part='toolbar']) > :where([data-part='toolbar-separator']) {
+    align-self: stretch;
+    width: 1px;
+    margin: 0 var(--ui-space-1);
+    background: var(--ui-border);
+  }
+  :where([data-part='toolbar'][data-orientation='vertical']) > :where([data-part='toolbar-separator']) {
+    width: auto;
+    height: 1px;
+    margin: var(--ui-space-1) 0;
+  }
+  /* end part */
   /* part: switch-checkbox */
   /* Switch and checkbox: the native input, tinted; the label next to it. */
   :where([data-part='switch'], [data-part='checkbox']) {
@@ -464,18 +618,18 @@
     content: '';
     position: absolute;
     top: 2px;
-    left: 2px;
+    inset-inline-start: 2px;
     width: 16px;
     height: 16px;
     border-radius: 999px;
     background: var(--ui-bg);
-    transition: transform 150ms;
+    transition: inset-inline-start 150ms;
   }
   :where([data-part='switch']) input:checked {
     background: var(--ui-accent);
   }
   :where([data-part='switch']) input:checked::after {
-    transform: translateX(16px);
+    inset-inline-start: calc(100% - 18px);
   }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     opacity: 0.55;
@@ -632,6 +786,55 @@
   }
   /* end part */
 
+  /* part: date-time-field */
+  /* Date and time fields: the segments in one bordered control, like a text field; the focused segment is highlighted
+     and empty ones show their placeholder, muted. */
+  :where([data-part='date-field'], [data-part='time-field']) {
+    display: grid;
+    gap: var(--ui-space-1);
+    max-width: 360px;
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']) {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    min-height: var(--ui-control-h, var(--ui-control-md));
+    padding: 0 var(--ui-space-2);
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within {
+    border-color: var(--ui-ring);
+    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+  }
+  :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: calc(var(--ui-space) * 6);
+    min-height: calc(var(--ui-space) * 6);
+    padding: 0 calc(var(--ui-space) * 0.5);
+    border-radius: 4px;
+  }
+  :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']):focus-visible {
+    outline: none;
+    background: var(--ui-accent);
+    color: var(--ui-accent-fg);
+  }
+  :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment'][data-placeholder]:not(:focus-visible), [data-part='literal']) {
+    color: var(--ui-muted);
+  }
+  :where([data-part='date-field'][data-invalid]) > :where([data-part='segments']) {
+    border-color: var(--ui-danger);
+  }
+  :where([data-part='date-field'][data-disabled], [data-part='time-field'][data-disabled]) > :where([data-part='segments']) {
+    opacity: 0.5;
+  }
+  /* end part */
   /* part: chips */
   /* Chips in a control, beside the field you type in (combobox, chip input). */
   :where([data-part='input']) {
@@ -649,7 +852,8 @@
     display: inline-flex;
     align-items: center;
     gap: calc(var(--ui-space) * 0.5);
-    padding: 0 calc(var(--ui-space) * 0.5) 0 var(--ui-space-2);
+    padding-block: 0;
+    padding-inline: var(--ui-space-2) calc(var(--ui-space) * 0.5);
     border-radius: 999px;
     background: var(--ui-accent-soft);
     font-size: calc(var(--ui-font-size) - 1px);
@@ -727,6 +931,24 @@
   }
   /* end part */
 
+  /* part: autocomplete */
+  /* Autocomplete: a text field (the field's control) with its suggestions below (the combobox's list and options). */
+  :where([data-part='autocomplete']) {
+    display: grid;
+    gap: var(--ui-space-1);
+    max-width: 360px;
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='autocomplete']) > :where([data-part='listbox']) {
+    margin: 0;
+    list-style: none;
+  }
+  :where([data-part='autocomplete']) :where([data-part='option']) {
+    padding: var(--ui-space-1) var(--ui-space-2);
+    border-radius: calc(var(--ui-radius) - 2px);
+  }
+  /* end part */
   /* part: chip-input */
   /* Chip input: what's typed becomes a chip in the control; a hint below. */
   :where([data-part='chip-input']) {
@@ -819,6 +1041,164 @@
     font-variant-numeric: tabular-nums;
   }
   /* end part */
+  /* part: drag-drop */
+  /* Drag and drop: items show they can be grabbed (and keep a touch drag from scrolling the page); the grabbed one
+     lifts; the zone under it is outlined, and a line marks where it would land. */
+  :where([data-drag]) {
+    cursor: grab;
+    touch-action: none;
+  }
+  :where([data-drag]):focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
+  }
+  :where([data-drag][data-grabbed]) {
+    position: relative;
+    z-index: 1;
+    cursor: grabbing;
+    box-shadow: var(--ui-shadow);
+  }
+  :where([data-drop][data-over]) {
+    outline: 2px dashed var(--ui-ring);
+    outline-offset: 2px;
+  }
+  :where([data-drop-before]) {
+    box-shadow: inset 0 2px 0 var(--ui-accent);
+  }
+  /* end part */
+  /* part: sortable-list */
+  /* Sortable list: rows in a column, each a handle-less card to drag; the drag-drop rules mark the grabbed row and
+     where it would land. */
+  :where([data-part='sortable-list']) {
+    max-width: 100%;
+  }
+  :where([data-part='sortable-items']) {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  :where([data-part='sortable-item']) {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: calc(var(--ui-radius) - 2px);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  /* end part */
+  /* part: swipe */
+  /* Swipe: an element dragged along one axis keeps the page scrolling along the other, follows the finger while
+     swiped, and slides back when let go short. */
+  :where([data-swipe='x']) {
+    touch-action: pan-y;
+  }
+  :where([data-swipe='y']) {
+    touch-action: pan-x;
+  }
+  :where([data-swipe]:not([data-swiping])) {
+    transition: transform 200ms ease;
+  }
+  :where([data-swiping]) {
+    cursor: grabbing;
+    user-select: none;
+  }
+  /* end part */
+  /* part: virtual-list */
+  /* Virtual list: a scrolling box (its scroll stays its own) of rows, divided by lines; a focused row is outlined
+     inside the box, where it isn't clipped. */
+  :where([data-part='virtual-list']) {
+    max-height: 24rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='virtual-list']) :where([data-index]) {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border-bottom: 1px solid var(--ui-border);
+  }
+  :where([data-part='virtual-list']) :where([data-index]:focus-visible) {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: -2px;
+  }
+  /* end part */
+  /* part: virtual-grid */
+  /* Virtual grid: a scrolling box of rows of cells, one height (36px: the behaviour's rowSize); the header row
+     stays at the top; a focused cell is outlined inside itself. */
+  :where([data-part='virtual-grid']) {
+    max-height: 24rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='virtual-grid']) :where([role='row']) {
+    display: flex;
+    width: max-content;
+  }
+  :where([data-part='virtual-grid']) :where([role='gridcell'], [role='columnheader']) {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 36px;
+    padding: 0 var(--ui-space-2);
+    border-inline-end: 1px solid var(--ui-border);
+    border-bottom: 1px solid var(--ui-border);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  :where([data-part='grid-header']) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ui-muted-bg);
+    font-weight: 600;
+  }
+  :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: -2px;
+  }
+  /* end part */
+  /* part: form-errors */
+  /* Form errors: the summary after a failed submit, edged in the danger colour; each message a link to its field. */
+  :where([data-part='form-errors']) {
+    display: grid;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-3) var(--ui-space-4);
+    border: 1px solid var(--ui-danger);
+    border-inline-start-width: 4px;
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='form-errors'][hidden]) {
+    display: none;
+  }
+  :where([data-part='form-errors-title']) {
+    margin: 0;
+    font-weight: 600;
+  }
+  :where([data-part='form-errors']) :where(ul) {
+    margin: 0;
+    padding-inline-start: 1.25em;
+  }
+  :where([data-part='form-errors']) :where(a) {
+    color: inherit;
+    text-decoration-color: var(--ui-danger);
+    text-underline-offset: 2px;
+  }
+  /* end part */
   /* part: sidebar */
   /* Sidebar: inline beside the page on wide screens (hidden when collapsed: its data-state, or data-sidebar on <html>
      from the remembered choice); on phones a popover panel from the left. */
@@ -861,7 +1241,7 @@
       inset: auto;
       width: 240px;
       height: auto;
-      border-right: 1px solid var(--ui-sidebar-border);
+      border-inline-end: 1px solid var(--ui-sidebar-border);
     }
     :where([data-part='sidebar'][data-state='collapsed']),
     :where(:root[data-sidebar='collapsed'] [data-part='sidebar']) {
@@ -874,20 +1254,23 @@
   @media (max-width: 767px) {
     :where([data-part='sidebar']):popover-open {
       display: flex;
-      inset: 0 auto 0 0;
+      inset-block: 0;
+      inset-inline: 0 auto;
       width: min(18rem, 85vw);
       height: 100dvh;
-      border-right: 1px solid var(--ui-sidebar-border);
+      border-inline-end: 1px solid var(--ui-sidebar-border);
       box-shadow: var(--ui-shadow);
     }
   }
   /* end part */
 
   /* part: toast */
-  /* Toast: messages stacked at the bottom-right corner, above the page; each a card with its action and a close. */
+  /* Toast: messages stacked in the bottom corner on the end side (right; left, right to left), above the page; each a
+     card with its action and a close. */
   :where([data-part='toast-region']) {
     position: fixed;
-    inset: auto 16px 16px auto;
+    inset-block: auto calc(16px + var(--ui-keyboard-inset, 0px));
+    inset-inline: auto 16px;
     z-index: 50;
     width: min(22rem, calc(100vw - 32px));
   }
@@ -934,25 +1317,25 @@
     border-color: transparent;
   }
   :where([data-part='toast'])[data-type='success'] {
-    border-left: 4px solid var(--ui-success);
+    border-inline-start: 4px solid var(--ui-success);
   }
   :where([data-part='toast'])[data-type='success'] :where([data-part='toast-icon']) {
     color: var(--ui-success);
   }
   :where([data-part='toast'])[data-type='error'] {
-    border-left: 4px solid var(--ui-danger);
+    border-inline-start: 4px solid var(--ui-danger);
   }
   :where([data-part='toast'])[data-type='error'] :where([data-part='toast-icon']) {
     color: var(--ui-danger);
   }
   :where([data-part='toast'])[data-type='warning'] {
-    border-left: 4px solid var(--ui-warning);
+    border-inline-start: 4px solid var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='warning'] :where([data-part='toast-icon']) {
     color: var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='info'] {
-    border-left: 4px solid var(--ui-accent);
+    border-inline-start: 4px solid var(--ui-accent);
   }
   :where([data-part='toast'])[data-type='info'] :where([data-part='toast-icon']) {
     color: var(--ui-accent);

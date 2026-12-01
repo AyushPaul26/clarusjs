@@ -27,8 +27,8 @@
       : ' ' +
         (side === 'top' || side === 'bottom'
           ? align === 'start'
-            ? 'span-right'
-            : 'span-left'
+            ? 'span-x-end'
+            : 'span-x-start'
           : align === 'start'
             ? 'span-bottom'
             : 'span-top')) +

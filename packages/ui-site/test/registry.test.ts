@@ -552,7 +552,7 @@ test('tailwind: each component\'s Tailwind twin (<name>.tw.tscl) takes the same 
   const decls = (text: string) => [...text.matchAll(/^@(input|model|event) ([\w]+)[^\n]*$/gm)].map((m) => m[0].replace(/\s+/g, ' ')).sort()
   const twins = components.filter((e) => e.tailwind?.length)
   // Every component that owns its markup has one (and so do the parts given a Tailwind stylesheet).
-  const owners = components.filter((e) => /<style scoped>/.test(source(e.files[0]!)) && !/@clarusjs\/ui-primitives\//.test(source(e.files[0]!))).map((e) => e.name)
+  const owners = components.filter((e) => e.files.length && /<style scoped>/.test(source(e.files[0]!)) && !/@clarusjs\/ui-primitives\//.test(source(e.files[0]!))).map((e) => e.name)
   expect(owners.filter((n) => !twins.some((t) => t.name === n))).toEqual([])
   for (const e of twins) {
     const tw = e.tailwind!

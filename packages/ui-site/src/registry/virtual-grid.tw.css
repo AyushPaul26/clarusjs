@@ -1,0 +1,47 @@
+/*
+  The Tailwind version of virtual-grid's styles: the same selectors and look as its CSS, written with Tailwind (v4) utilities.
+  Import it where Tailwind runs, e.g. after tailwind.css. The --ui- tokens still set every colour, size and font.
+*/
+@reference "tailwindcss";
+/*
+  Virtual grid: the same rules as @clarusjs/ui's ui.css for virtual-grid.js from @clarusjs/ui-primitives.
+  Copy it into src/components/ui/, @import it once, and change it to change the look.
+*/
+
+@layer theme, base, components, utilities;
+@layer components {
+  /* Focus is always visible, on every part and what's inside it. */
+  :where([data-part]):focus-visible,
+  :where([data-part]) :focus-visible {
+    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+  }
+  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+    @apply outline-none;
+  }
+
+  /* Virtual grid: a scrolling box of rows of cells, one height (36px: the behaviour's rowSize); the header row
+     stays at the top; a focused cell is outlined inside itself. */
+  :where([data-part='virtual-grid']) {
+    @apply max-h-96 overflow-auto overscroll-contain border border-solid border-(color:--ui-border) rounded-(--ui-radius) bg-(color:--ui-bg) text-(color:--ui-fg) font-normal text-(length:--ui-font-size) leading-[normal] font-(family-name:--ui-font) tabular-nums;
+  }
+  :where([data-part='virtual-grid']) :where([role='row']) {
+    @apply flex w-max;
+  }
+  :where([data-part='virtual-grid']) :where([role='gridcell'], [role='columnheader']) {
+    @apply box-border flex flex-none items-center h-9 py-0 px-(--ui-space-2) [border-inline-end:1px_solid_var(--ui-border)] [border-bottom:1px_solid_var(--ui-border)] overflow-hidden whitespace-nowrap;
+  }
+  :where([data-part='grid-header']) {
+    @apply sticky top-0 z-1 bg-(color:--ui-muted-bg) font-semibold;
+  }
+  :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
+    @apply outline-2 outline-solid outline-(color:--ui-ring) -outline-offset-2;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part]),
+    :where([data-part]) * {
+      @apply transition-none!;
+    }
+  }
+}

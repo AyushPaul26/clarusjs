@@ -1,0 +1,137 @@
+{{--
+  Time field (#679): a time typed in segments (hour, minute, optional second, and AM/PM where the locale uses a 12-hour
+  clock), the date field's keys: ↑ ↓ step (wrapping), PageUp/PageDown by ten, Home/End to the ends; digits fill a
+  segment and move on; on AM/PM, ↑ ↓ switch it and "a" or "p" set it. Bind [(value)]: 24-hour 'HH:MM' (or 'HH:MM:SS'
+  with [seconds]) once every segment is filled, '' until then. [name] sends it with a form. The locale is fixed
+  ('en-US' unless given) so the server and the browser write the same segments.
+
+  <time-field id="start" label="Starts at" name="start" [(value)]="event.start" />
+--}}
+<script lang="ts">
+  import { untrack } from 'clarusjs/runtime'
+  import { step, timeOrder, typeDigit } from './date-segments.js'
+  const { id, label, name = '', locale = 'en-US', seconds = false, disabled = false } = props<{
+    id: string
+    /** The field's name, for the group and its segments. */
+    label: string
+    /** Sends the value ('HH:MM', 24-hour) with a form. */
+    name?: string
+    /** The segments' order, separators, and 12- or 24-hour clock. */
+    locale?: string
+    /** A seconds segment; the value is then 'HH:MM:SS'. */
+    seconds?: boolean
+    disabled?: boolean
+  }>()
+  /** 'HH:MM' or 'HH:MM:SS' (24-hour), or '' while a segment is empty. */
+  let value = model<string>(() => '')
+
+  type Kind = 'hour' | 'minute' | 'second' | 'dayPeriod'
+  const order = timeOrder(locale, seconds) as ({ type: Kind } | { type: 'literal'; text: string })[]
+  const twelve = order.some((p) => p.type === 'dayPeriod')
+  // The locale's own AM and PM
+  const periods = [Date.UTC(2001, 0, 1, 1), Date.UTC(2001, 0, 1, 13)].map((t) =>
+    new Intl.DateTimeFormat(locale, { hour: 'numeric', hour12: true, timeZone: 'UTC' }).formatToParts(t).find((p) => p.type === 'dayPeriod')?.value ?? '')
+  type Parts = Record<Kind, number | null>
+  const read = (time: string): Parts => {
+    const m = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(time)
+    if (!m) return { hour: null, minute: null, second: null, dayPeriod: null }
+    const h = Number(m[1])
+    return { hour: twelve ? h % 12 || 12 : h, minute: Number(m[2]), second: m[3] ? Number(m[3]) : seconds ? 0 : null, dayPeriod: twelve ? (h >= 12 ? 1 : 0) : null }
+  }
+  let parts = state(read(value))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const time = derived(() => {
+    const { hour, minute, second, dayPeriod } = parts
+    if (hour === null || minute === null || (seconds && second === null) || (twelve && dayPeriod === null)) return ''
+    const h = twelve ? (hour % 12) + (dayPeriod ? 12 : 0) : hour
+    return `${pad(h)}:${pad(minute)}${seconds ? `:${pad(second!)}` : ''}`
+  })
+
+  const low = (k: Kind) => (k === 'hour' && twelve ? 1 : 0)
+  const high = (k: Kind) => (k === 'hour' ? (twelve ? 12 : 23) : k === 'dayPeriod' ? 1 : 59)
+  const PLACEHOLDER: Record<Kind, string> = { hour: 'hh', minute: 'mm', second: 'ss', dayPeriod: '--' }
+  const NAME: Record<Kind, string> = { hour: 'hour', minute: 'minute', second: 'second', dayPeriod: 'AM/PM' }
+  const shown = (k: Kind) => (parts[k] === null ? PLACEHOLDER[k] : k === 'dayPeriod' ? periods[parts[k]!]! : pad(parts[k]!))
+  const spoken = (k: Kind) => (parts[k] === null ? 'Empty' : k === 'dayPeriod' ? periods[parts[k]!]! : String(parts[k]))
+
+  function set(k: Kind, n: number | null): void {
+    parts = { ...parts, [k]: n }
+    value = time
+  }
+  // The parent's new value into the segments; only value is followed (as in the date field)
+  effect(() => {
+    const next = value
+    untrack(() => { if (next !== time) parts = read(next) })
+  })
+
+  let typed = ''
+  function key(event: KeyboardEvent, k: Kind): void {
+    if (disabled) return
+    const self = (event.target as Element).closest<HTMLElement>('[role="spinbutton"]')!
+    const segments = [...(self.parentElement?.querySelectorAll<HTMLElement>('[role="spinbutton"]') ?? [])]
+    const at = segments.indexOf(self)
+    const move = (by: number) => segments[at + by]?.focus()
+    const rtl = self.closest<HTMLElement>('[dir]')?.dir === 'rtl'
+    if (k === 'dayPeriod' && /^[ap]$/i.test(event.key)) {
+      event.preventDefault()
+      set(k, event.key.toLowerCase() === 'a' ? 0 : 1)
+      return
+    }
+    if (/^\d$/.test(event.key) && k !== 'dayPeriod') {
+      event.preventDefault()
+      const t = typeDigit(typed, event.key, low(k), high(k), 2)
+      typed = t.buffer
+      set(k, t.value)
+      if (t.done) move(1)
+      return
+    }
+    const keys: Record<string, () => void> = {
+      ArrowUp: () => set(k, step(parts[k], 1, low(k), high(k))),
+      ArrowDown: () => set(k, step(parts[k], -1, low(k), high(k))),
+      PageUp: () => set(k, step(parts[k], 10, low(k), high(k))),
+      PageDown: () => set(k, step(parts[k], -10, low(k), high(k))),
+      Home: () => set(k, low(k)),
+      End: () => set(k, high(k)),
+      // Right to left (the nearest dir), the next segment is to the left
+      ArrowRight: () => move(rtl ? -1 : 1),
+      ArrowLeft: () => move(rtl ? 1 : -1),
+      Backspace: () => { typed = typed.slice(0, -1); set(k, typed ? Number(typed) : null) },
+      Delete: () => { typed = ''; set(k, null) },
+    }
+    if (!keys[event.key]) return
+    event.preventDefault()
+    if (event.key !== 'Backspace') typed = ''
+    keys[event.key]!()
+  }
+  const leave = () => { typed = '' }
+</script>
+
+<div data-part="time-field" role="group" [aria-labelledby]="id + '-label'" [data-filled]="time ? '' : false" [data-disabled]="disabled ? '' : false">
+  <span [id]="id + '-label'" data-part="label">{{ label }}</span>
+  <div data-part="segments">
+    @for (seg of order; track $index) {
+      @if (seg.type === 'literal') {
+        <span data-part="literal" aria-hidden="true">{{ seg.text }}</span>
+      } @else {
+        <span
+          role="spinbutton"
+          data-part="segment"
+          [data-segment]="seg.type"
+          [tabindex]="disabled ? -1 : 0"
+          [aria-label]="NAME[seg.type]"
+          [aria-valuemin]="low(seg.type)"
+          [aria-valuemax]="high(seg.type)"
+          [aria-valuenow]="parts[seg.type] ?? undefined"
+          [aria-valuetext]="spoken(seg.type)"
+          [aria-disabled]="disabled ? 'true' : undefined"
+          [data-placeholder]="parts[seg.type] === null ? '' : false"
+          (keydown)="key($event, seg.type)"
+          (blur)="leave()"
+        >{{ shown(seg.type) }}</span>
+      }
+    }
+  </div>
+  @if (name) {
+    <input type="hidden" [name]="name" [value]="time" />
+  }
+</div>

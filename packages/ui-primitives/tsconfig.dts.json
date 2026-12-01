@@ -9,7 +9,15 @@
   },
   "files": [
     "src/index.js",
-    "src/resize-column.js"
+    "src/resize-column.js",
+    "src/checkbox-group-key.js",
+    "src/date-segments.js",
+    "src/nav-menu-key.js",
+    "src/drag-drop.js",
+    "src/swipe.js",
+    "src/virtual-list.js",
+    "src/virtual-grid.js",
+    "src/virtual-keyboard.js"
   ],
   "include": []
 }

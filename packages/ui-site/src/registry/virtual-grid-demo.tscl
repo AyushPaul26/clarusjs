@@ -1,0 +1,46 @@
+@import './virtual-grid.css'
+
+<script lang="ts">
+  import { virtualGrid, type GridRange, type Span } from '@clarusjs/ui-primitives/virtual-grid.js'
+  const ROWS = 10000
+  const ROW = 36 // the rows' height in virtual-grid.css
+  const WIDTHS = [140, ...Array.from({ length: 25 }, () => 96)]
+  const NAMES = ['Region', ...Array.from({ length: 25 }, (_, i) => `Week ${i + 1}`)]
+  const cell = (r: number, c: number) => (c === 0 ? `Store ${r + 1}` : String((r * 37 + c * 101) % 1000))
+  const indices = (s: Span) => Array.from({ length: s.end - s.start }, (_, i) => s.start + i)
+  const pad = (s: Span) => `padding-left: ${s.before}px; padding-right: ${s.after}px`
+  let range = state<GridRange>({ rows: { start: 0, end: 12, before: 0, after: (ROWS - 12) * ROW }, cols: { start: 0, end: 6, before: 0, after: WIDTHS.slice(6).reduce((a, b) => a + b, 0) } })
+  const wire = (el: HTMLElement): (() => void) =>
+    virtualGrid(el, { rows: () => ROWS, cols: WIDTHS.length, rowSize: ROW, colSize: WIDTHS, stickyTop: ROW, onRange: (r) => { range = r } })
+</script>
+
+<div class="demo">
+  <div data-part="virtual-grid" role="grid" aria-label="Sales by week" [aria-rowcount]="ROWS + 1" [aria-colcount]="WIDTHS.length" tabindex="0" [use]="wire">
+    <div role="rowgroup" data-part="grid-header">
+      <div role="row" aria-rowindex="1" [style]="pad(range.cols)">
+        @for (c of indices(range.cols); track c) {
+          <div role="columnheader" [aria-colindex]="c + 1" [style]="'width: ' + WIDTHS[c] + 'px'">{{ NAMES[c] }}</div>
+        }
+      </div>
+    </div>
+    <div role="rowgroup" [style]="'padding-top: ' + range.rows.before + 'px; padding-bottom: ' + range.rows.after + 'px'">
+      @for (r of indices(range.rows); track r) {
+        <div role="row" [aria-rowindex]="r + 2" [style]="pad(range.cols)">
+          @for (c of indices(range.cols); track c) {
+            <div role="gridcell" [aria-colindex]="c + 1" [data-row]="r" [data-col]="c" tabindex="-1" [style]="'width: ' + WIDTHS[c] + 'px'">{{ cell(r, c) }}</div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>
+
+<style scoped>
+  :scope {
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+</style>

@@ -1,0 +1,43 @@
+@import './toggle.css'
+@import './date-field.css'
+@import uiSwitch from './switch.tscl'
+@import uiToggleGroup from '@clarusjs/ui-primitives/toggle-group.tscl'
+@import uiToggleItem from '@clarusjs/ui-primitives/toggle-item.tscl'
+@import uiDateField from '@clarusjs/ui-primitives/date-field.tscl'
+
+<div class="demo">
+  @for (dir of ['ltr', 'rtl']; track dir) {
+    <section [dir]="dir" [aria-label]="dir === 'rtl' ? 'Right to left' : 'Left to right'">
+      <p class="title">{{ dir === 'rtl' ? 'Right to left' : 'Left to right' }}</p>
+      <uiToggleGroup [label]="'Size ' + dir" value="s">
+        <uiToggleItem value="s">Small</uiToggleItem>
+        <uiToggleItem value="m">Medium</uiToggleItem>
+        <uiToggleItem value="l">Large</uiToggleItem>
+      </uiToggleGroup>
+      <uiSwitch [label]="'Notifications ' + dir" [checked]="true" />
+      <uiDateField [id]="'due-' + dir" [label]="'Due ' + dir" />
+    </section>
+  }
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--ui-space-6);
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  section {
+    display: grid;
+    gap: var(--ui-space-4);
+    justify-items: start;
+  }
+  .title {
+    margin: 0;
+    font-weight: 600;
+  }
+</style>

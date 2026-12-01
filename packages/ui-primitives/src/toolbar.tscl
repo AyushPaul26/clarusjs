@@ -1,0 +1,30 @@
+{{--
+  Toolbar (#676): a row of controls that is one Tab stop; the arrow keys move between its buttons, links, checkboxes and
+  radios (rovingFocus: Home and End too, flipped in right-to-left text). Text fields and selects keep their own arrow
+  keys, and their own Tab stop. Put single <toggle>s in it rather than a <toggle-group>: the toolbar is the one stop.
+
+  <toolbar label="Formatting">
+    <toggle aria-label="Bold" [(pressed)]="bold">B</toggle>
+    <toolbar-separator />
+    <button type="button">Undo</button>
+  </toolbar>
+--}}
+<script lang="ts">
+  import { rovingFocus } from '@clarusjs/ui-primitives'
+  const { label, orientation = 'horizontal', loop = true } = props<{
+    /** What the toolbar is for, as its accessible name. */
+    label: string
+    /** Which arrow keys move: left and right, or up and down. */
+    orientation?: 'horizontal' | 'vertical'
+    /** From the last control on to the first, and back. */
+    loop?: boolean
+  }>()
+  const ITEMS = 'button, a[href], [role="button"], input[type="checkbox"], input[type="radio"]'
+  function wire(el: HTMLElement): () => void {
+    return rovingFocus(el, { items: ITEMS, orientation, loop })
+  }
+</script>
+
+<div role="toolbar" data-part="toolbar" [aria-label]="label" [aria-orientation]="orientation" [data-orientation]="orientation" [use]="wire">
+  <slot />
+</div>

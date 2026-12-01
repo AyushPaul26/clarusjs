@@ -376,3 +376,137 @@ test('#715 review: checkbox group\'s "all" box is mixed from the moment it appea
   expect(box.indeterminate).toBe(true)
   expect(box.checked).toBe(false)
 })
+
+test('#678 date field: typing fills segments and moves on; arrows step and wrap; the day stays in its month; Backspace empties', async () => {
+  await mounted('date-field', { id: 'd', label: 'Date', name: 'd' })
+  const seg = (t: string) => document.querySelector<HTMLElement>(`[data-segment="${t}"]`)!
+  const hidden = () => document.querySelector<HTMLInputElement>('input[type="hidden"]')!.value
+  const press = (t: string, k: string) => seg(t).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  seg('month').focus()
+  press('month', '3') // can't take a second digit: done, on to the day
+  expect(document.activeElement).toBe(seg('day'))
+  press('day', '9')
+  for (const k of '2024') press('year', k)
+  expect(hidden()).toBe('2024-03-09')
+  expect(seg('month').textContent).toBe('03')
+  expect(seg('month').getAttribute('aria-valuetext')).toBe('March')
+  // ↑ on December wraps to January
+  for (let i = 0; i < 9; i++) press('month', 'ArrowUp')
+  expect(seg('month').textContent).toBe('12')
+  press('month', 'ArrowUp')
+  expect(seg('month').textContent).toBe('01')
+  // the 31st of January, then February (2024: a leap year): the 29th
+  press('day', 'End')
+  expect(seg('day').textContent).toBe('31')
+  press('month', 'ArrowUp')
+  expect(hidden()).toBe('2024-02-29')
+  // Backspace empties a segment: no value until it's filled again
+  press('year', 'Delete')
+  expect(seg('year').textContent).toBe('yyyy')
+  expect(hidden()).toBe('')
+})
+
+test('#679 time field: typing fills hour and minute, ↑ on AM/PM switches it, the value is 24-hour', async () => {
+  await mounted('time-field', { id: 't', label: 'Time', name: 't' })
+  const seg = (t: string) => document.querySelector<HTMLElement>(`[data-segment="${t}"]`)!
+  const hidden = () => document.querySelector<HTMLInputElement>('input[type="hidden"]')!.value
+  const press = (t: string, k: string) => seg(t).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  press('hour', '9') // can't be followed (12-hour clock): on to minutes
+  expect(document.activeElement).toBe(seg('minute'))
+  press('minute', '4'); press('minute', '5')
+  press('dayPeriod', 'p')
+  expect(hidden()).toBe('21:45')
+  press('dayPeriod', 'ArrowUp')
+  expect(seg('dayPeriod').textContent).toBe('AM')
+  expect(hidden()).toBe('09:45')
+  press('hour', 'End') // 12 AM is midnight
+  expect(hidden()).toBe('00:45')
+})
+
+test('#680 autocomplete: typing filters the suggestions; ↓ and Enter take one; Escape closes; inline completion selects the rest', async () => {
+  await mounted('autocomplete', { id: 'c', label: 'City', suggestions: ['Berlin', 'Bern', 'Bonn', 'Paris'] })
+  const input = document.querySelector<HTMLInputElement>('input')!
+  const list = document.querySelector<HTMLElement>('[role="listbox"]')!
+  const type = (text: string) => { input.value = text; input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text.slice(-1) })) }
+  const press = (k: string) => input.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  const options = () => [...list.querySelectorAll('[role="option"]')].map((o) => o.textContent)
+  type('be')
+  expect(list.hidden).toBe(false)
+  expect(input.getAttribute('aria-expanded')).toBe('true')
+  expect(options()).toEqual(['Berlin', 'Bern'])
+  press('ArrowDown'); press('ArrowDown')
+  expect(input.getAttribute('aria-activedescendant')).toBe(list.querySelectorAll('[role="option"]')[1]!.id)
+  press('Enter')
+  expect(input.value).toBe('Bern')
+  expect(list.hidden).toBe(true)
+  type('Pa')
+  press('Escape')
+  expect(list.hidden).toBe(true)
+  expect(input.value).toBe('Pa') // free text: what's typed stays
+})
+
+test('#680 autocomplete [inline]: the first suggestion starting with what\'s typed fills in, the rest selected', async () => {
+  await mounted('autocomplete', { id: 'c', label: 'City', inline: true, suggestions: ['Berlin', 'Bern'] })
+  const input = document.querySelector<HTMLInputElement>('input')!
+  input.value = 'Ber'
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'r' }))
+  expect(input.value).toBe('Berlin')
+  expect([input.selectionStart, input.selectionEnd]).toEqual([3, 6])
+  // Deleting doesn't complete again
+  input.value = 'Be'
+  input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }))
+  expect(input.value).toBe('Be')
+})
+
+test('#685 sortable list: the keyboard moves an item; [value] follows the new order', async () => {
+  await mounted('sortable-list', { label: 'Steps', value: ['one', 'two', 'three'] })
+  const item = (v: string) => document.querySelector<HTMLElement>(`[data-drag="${v}"]`)!
+  const press = (el: Element, k: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+  press(item('one'), ' ')
+  press(item('one'), 'ArrowDown')
+  press(item('one'), 'ArrowDown')
+  press(item('one'), ' ')
+  await new Promise((r) => setTimeout(r))
+  expect([...document.querySelectorAll('[data-drag]')].map((e) => e.getAttribute('data-drag'))).toEqual(['two', 'three', 'one'])
+})
+
+test('#686 toast: swiped sideways, it is dismissed', async () => {
+  const { toast, clearToasts } = await import('../src/toast.js')
+  clearToasts()
+  const { attach } = await client('toast-region')
+  document.body.innerHTML = regionHtml
+  attach(document.querySelector('cl-island')!, {})
+  toast('Swipe me')
+  const item = document.querySelector('[data-part="toast"]') as HTMLElement
+  expect(item.dataset.swipe).toBe('x')
+  const p = (type: string, x: number, t: number) => {
+    const e = new PointerEvent(type, { clientX: x, bubbles: true, pointerId: 1 })
+    Object.defineProperty(e, 'timeStamp', { value: t })
+    item.dispatchEvent(e)
+  }
+  p('pointerdown', 0, 0)
+  p('pointermove', 30, 20)
+  p('pointerup', 60, 40)
+  expect(shown()).toEqual([])
+})
+
+test('#689 date field and time field, right to left: ← moves to the next segment, → back', async () => {
+  for (const name of ['date-field', 'time-field']) {
+    await mounted(name, { id: 'f', label: 'When' })
+    document.body.setAttribute('dir', 'rtl')
+    const segs = [...document.querySelectorAll<HTMLElement>('[role="spinbutton"]')]
+    segs[0]!.focus()
+    segs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(document.activeElement, name).toBe(segs[1])
+    segs[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(document.activeElement, name).toBe(segs[0])
+    document.body.removeAttribute('dir')
+  }
+})
+
+test('#691 form errors: a link focuses its field', async () => {
+  await mounted('form-errors', { errors: [{ path: 'email', message: 'Enter an email' }], ids: { email: 'acct-email' } })
+  document.body.insertAdjacentHTML('beforeend', '<input id="acct-email" />')
+  ;(document.querySelector('[data-part="form-errors"] a') as HTMLElement).click()
+  expect(document.activeElement?.id).toBe('acct-email')
+})

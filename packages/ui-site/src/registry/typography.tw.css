@@ -49,7 +49,7 @@
   }
 
   :where([data-part='prose']) :where(ul, ol) {
-    @apply pl-[1.5em];
+    @apply ps-[1.5em];
   }
   :where([data-part='prose']) :where(ul) {
     @apply list-disc;
@@ -68,7 +68,7 @@
   }
 
   :where([data-part='prose']) :where(blockquote) {
-    @apply pl-[1em] border-l-3 [border-left-style:solid] border-l-(color:--ui-border) text-(color:--ui-muted) italic;
+    @apply ps-[1em] border-s-3 [border-inline-start-style:solid] border-s-(color:--ui-border) text-(color:--ui-muted) italic;
   }
 
   :where([data-part='prose']) :where(code) {
@@ -88,7 +88,7 @@
     @apply w-full border-collapse text-[0.95em];
   }
   :where([data-part='prose']) :where(th, td) {
-    @apply py-[0.5em] px-[0.75em] border-b [border-bottom-style:solid] border-b-(color:--ui-border) text-left;
+    @apply py-[0.5em] px-[0.75em] border-b [border-bottom-style:solid] border-b-(color:--ui-border) text-start;
   }
   :where([data-part='prose']) :where(th) {
     @apply font-semibold;

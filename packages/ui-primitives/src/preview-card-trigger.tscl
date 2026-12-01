@@ -1,0 +1,47 @@
+{{--
+  Preview card trigger (#681): the link its <preview-card> previews, and the card's anchor. Browsers with interest
+  invokers (interestfor, made for link previews) show and hide the card themselves, with the delays as CSS
+  (interest-delay). Elsewhere this small island does: open [openDelay] ms after the pointer comes, at once on focus;
+  kept open while the pointer is on the card; closed [closeDelay] ms after it leaves both, on Escape, or on blur.
+--}}
+<script lang="ts">
+  const { target, href, openDelay = 600, closeDelay = 300 } = props<{
+    /** The card's id. */
+    target: string
+    href: string
+    /** How long the pointer rests on the link before the card opens, in ms. */
+    openDelay?: number
+    /** How long after the pointer leaves the link and the card it closes, in ms. */
+    closeDelay?: number
+  }>()
+  function wire(el: HTMLAnchorElement): () => void {
+    if ('interestForElement' in el) return () => {} // the browser does it
+    const card = () => document.getElementById(target) as (HTMLElement & { showPopover(): void; hidePopover(): void }) | null
+    let timer = 0
+    const later = (fn: () => void, ms: number) => { clearTimeout(timer); timer = window.setTimeout(fn, ms) }
+    const open = () => { const c = card(); if (c && !c.matches(':popover-open')) c.showPopover() }
+    const close = () => { clearTimeout(timer); const c = card(); if (c?.matches(':popover-open')) c.hidePopover() }
+    const leave = () => later(close, closeDelay)
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') close() }
+    // Focus leaving for the card keeps it open; anywhere else closes it
+    const blur = (event: FocusEvent) => { if (!card()?.contains(event.relatedTarget as Node)) close() }
+    const c = card()
+    const on: [EventTarget | null, string, EventListener][] = [
+      [el, 'pointerenter', () => later(open, openDelay)],
+      [el, 'pointerleave', leave],
+      [el, 'focus', open],
+      [el, 'blur', blur as EventListener],
+      [el, 'keydown', key as EventListener],
+      [c, 'pointerenter', () => clearTimeout(timer)],
+      [c, 'pointerleave', leave],
+      [c, 'keydown', key as EventListener],
+    ]
+    for (const [t, type, fn] of on) t?.addEventListener(type, fn)
+    return () => {
+      clearTimeout(timer)
+      for (const [t, type, fn] of on) t?.removeEventListener(type, fn)
+    }
+  }
+</script>
+
+<a [href]="href" [interestfor]="target" data-part="preview-card-trigger" [style]="'anchor-name: --' + target + '; interest-delay: ' + openDelay + 'ms ' + closeDelay + 'ms'" [use]="wire"><slot /></a>

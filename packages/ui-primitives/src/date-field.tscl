@@ -1,0 +1,138 @@
+{{--
+  Date field (#678): a date typed in segments (month, day, year), in the locale's order with its separators, each a
+  spinbutton: ↑ ↓ step (wrapping), PageUp/PageDown by ten, Home/End to the ends; digits fill a segment and move on when
+  it's full; Backspace clears; ← → and Tab go between segments. Bind [(value)]: 'YYYY-MM-DD' once every segment is
+  filled, '' until then. The day keeps within its month (31 March → 30 April). [name] sends the value with a form;
+  data-invalid marks a date before [min] or after [max]. The locale is fixed ('en-US' unless given) so the server and
+  the browser write the same segments.
+
+  <date-field id="dob" label="Date of birth" name="dob" [(value)]="person.born" />
+--}}
+<script lang="ts">
+  import { untrack } from 'clarusjs/runtime'
+  import { dateOrder, daysIn, step, typeDigit } from './date-segments.js'
+  const { id, label, name = '', locale = 'en-US', min = '', max = '', disabled = false } = props<{
+    id: string
+    /** The field's name, for the group and its segments. */
+    label: string
+    /** Sends the value ('YYYY-MM-DD') with a form. */
+    name?: string
+    /** The segments' order and separators. */
+    locale?: string
+    /** The earliest date ('YYYY-MM-DD'); an earlier one is invalid. */
+    min?: string
+    /** The latest date ('YYYY-MM-DD'). */
+    max?: string
+    disabled?: boolean
+  }>()
+  /** 'YYYY-MM-DD', or '' while a segment is empty. */
+  let value = model<string>(() => '')
+
+  type Kind = 'year' | 'month' | 'day'
+  const order = dateOrder(locale) as ({ type: Kind } | { type: 'literal'; text: string })[]
+  const read = (iso: string): Record<Kind, number | null> => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso)
+    return m ? { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) } : { year: null, month: null, day: null }
+  }
+  let parts = state(read(value))
+  const pad = (n: number, width: number) => String(n).padStart(width, '0')
+  const iso = derived(() => (parts.year !== null && parts.month !== null && parts.day !== null ? `${pad(parts.year, 4)}-${pad(parts.month, 2)}-${pad(parts.day, 2)}` : ''))
+  const invalid = derived(() => !!iso && ((!!min && iso < min) || (!!max && iso > max)))
+
+  const WIDTH: Record<Kind, number> = { year: 4, month: 2, day: 2 }
+  const PLACEHOLDER: Record<Kind, string> = { year: 'yyyy', month: 'mm', day: 'dd' }
+  const NAME: Record<Kind, string> = { year: 'year', month: 'month', day: 'day' }
+  const low = (_k: Kind) => 1
+  const high = (k: Kind) => (k === 'year' ? 9999 : k === 'month' ? 12 : daysIn(parts.year, parts.month))
+  const monthName = (m: number) => new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, m - 1, 1))
+  const shown = (k: Kind) => (parts[k] === null ? PLACEHOLDER[k] : pad(parts[k]!, WIDTH[k]))
+  const spoken = (k: Kind) => (parts[k] === null ? 'Empty' : k === 'month' ? monthName(parts[k]!) : String(parts[k]))
+
+  /** A segment set; the day kept within its month; the value follows once every segment is filled. */
+  function set(k: Kind, n: number | null): void {
+    const next = { ...parts, [k]: n }
+    if (next.day !== null) next.day = Math.min(next.day, daysIn(next.year, next.month))
+    parts = next
+    value = iso
+  }
+  // The parent's new value (a reset, a date picked elsewhere) into the segments. Only value is followed (untrack): a
+  // segment typed changes iso before set() writes value, and that's no reason to read the old value back.
+  effect(() => {
+    const next = value
+    untrack(() => { if (next !== iso) parts = read(next) })
+  })
+
+  let typed = ''
+  function key(event: KeyboardEvent, k: Kind): void {
+    if (disabled) return
+    // Handlers are delegated (currentTarget is the island): the segment is the event's target
+    const self = (event.target as Element).closest<HTMLElement>('[role="spinbutton"]')!
+    const segments = [...(self.parentElement?.querySelectorAll<HTMLElement>('[role="spinbutton"]') ?? [])]
+    const at = segments.indexOf(self)
+    const move = (by: number) => segments[at + by]?.focus()
+    const rtl = self.closest<HTMLElement>('[dir]')?.dir === 'rtl'
+    const keys: Record<string, () => void> = {
+      ArrowUp: () => set(k, step(parts[k], 1, low(k), high(k))),
+      ArrowDown: () => set(k, step(parts[k], -1, low(k), high(k))),
+      PageUp: () => set(k, step(parts[k], 10, low(k), high(k))),
+      PageDown: () => set(k, step(parts[k], -10, low(k), high(k))),
+      Home: () => set(k, low(k)),
+      End: () => set(k, high(k)),
+      // Right to left (the nearest dir), the next segment is to the left
+      ArrowRight: () => move(rtl ? -1 : 1),
+      ArrowLeft: () => move(rtl ? 1 : -1),
+      Backspace: () => { typed = typed.slice(0, -1); set(k, typed ? Number(typed) || null : null) },
+      Delete: () => { typed = ''; set(k, null) },
+    }
+    if (/^\d$/.test(event.key)) {
+      event.preventDefault()
+      const t = typeDigit(typed, event.key, low(k), high(k), WIDTH[k])
+      typed = t.buffer
+      set(k, t.value)
+      if (t.done) move(1)
+      return
+    }
+    if (!keys[event.key]) return
+    event.preventDefault()
+    if (!event.key.startsWith('Arrow') || event.key === 'ArrowUp' || event.key === 'ArrowDown') typed = event.key === 'Backspace' ? typed : ''
+    keys[event.key]!()
+  }
+  const leave = () => { typed = '' }
+</script>
+
+<div
+  data-part="date-field"
+  role="group"
+  [aria-labelledby]="id + '-label'"
+  [data-filled]="iso ? '' : false"
+  [data-invalid]="invalid ? '' : false"
+  [data-disabled]="disabled ? '' : false"
+>
+  <span [id]="id + '-label'" data-part="label">{{ label }}</span>
+  <div data-part="segments">
+    @for (seg of order; track $index) {
+      @if (seg.type === 'literal') {
+        <span data-part="literal" aria-hidden="true">{{ seg.text }}</span>
+      } @else {
+        <span
+          role="spinbutton"
+          data-part="segment"
+          [data-segment]="seg.type"
+          [tabindex]="disabled ? -1 : 0"
+          [aria-label]="NAME[seg.type]"
+          [aria-valuemin]="low(seg.type)"
+          [aria-valuemax]="high(seg.type)"
+          [aria-valuenow]="parts[seg.type] ?? undefined"
+          [aria-valuetext]="spoken(seg.type)"
+          [aria-disabled]="disabled ? 'true' : undefined"
+          [data-placeholder]="parts[seg.type] === null ? '' : false"
+          (keydown)="key($event, seg.type)"
+          (blur)="leave()"
+        >{{ shown(seg.type) }}</span>
+      }
+    }
+  </div>
+  @if (name) {
+    <input type="hidden" [name]="name" [value]="iso" />
+  }
+</div>

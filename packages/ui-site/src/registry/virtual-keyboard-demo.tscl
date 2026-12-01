@@ -1,0 +1,46 @@
+@import './sheet.css'
+@import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
+@import uiDialogTrigger from '@clarusjs/ui-primitives/dialog-trigger.tscl'
+@import uiDialogClose from '@clarusjs/ui-primitives/dialog-close.tscl'
+
+<script lang="ts">
+  import { keyboardInset } from '@clarusjs/ui-primitives/virtual-keyboard.js'
+  // Once per page is enough: a layout's island is the usual place
+  const follow = (): (() => void) => keyboardInset()
+</script>
+
+<div class="demo" [use]="follow">
+  <p>On a phone, open the reply and type: the sheet stays above the keyboard.</p>
+  <uiDialogTrigger target="demo-reply">Reply</uiDialogTrigger>
+  <uiDialog id="demo-reply" data-side="bottom">
+    @slot('title') {
+      Reply
+    }
+    <label for="demo-reply-text">Message</label>
+    <textarea id="demo-reply-text" rows="3" placeholder="Thanks, see you Friday"></textarea>
+    <uiDialogClose target="demo-reply">Send</uiDialogClose>
+  </uiDialog>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    justify-items: start;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  p {
+    margin: 0;
+  }
+  textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-block: var(--ui-space-2) var(--ui-space-3);
+    font: inherit;
+  }
+</style>

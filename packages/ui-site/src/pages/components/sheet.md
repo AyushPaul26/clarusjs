@@ -13,7 +13,7 @@ description: "A dialog against one side of the screen, for navigation, filters o
 
 ## Usage
 
-The parts come from `@clarusjs/ui-primitives`; the look is `sheet.css`, imported once.
+The parts come from `@clarusjs/ui-primitives`; the look is `sheet.css`, imported once. Without JavaScript it opens and closes (Escape, a click outside, its close button); `swipeToClose(dialog)` from `@clarusjs/ui-primitives/swipe.js` adds dragging it toward its side to close it, as the demo does (see [Swipe](/components/swipe)).
 
 <<< ../../registry/sheet-demo.tscl
 

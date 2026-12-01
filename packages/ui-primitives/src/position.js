@@ -35,9 +35,13 @@ export function position(floating, anchor, options = {}) {
     const size = side === 'top' || side === 'bottom' ? f.height : f.width
     if (flip && room[side] < size && room[opposite[side]] > room[side]) side = opposite[side]
     const vertical = side === 'top' || side === 'bottom'
-    const along = (start = 0, length = 0, own = 0) => (align === 'start' ? start : align === 'end' ? start + length - own : start + (length - own) / 2)
-    const top = side === 'bottom' ? a.bottom + offset : side === 'top' ? a.top - offset - f.height : along(a.top, a.height, f.height)
-    const left = side === 'right' ? a.right + offset : side === 'left' ? a.left - offset - f.width : along(a.left, a.width, f.width)
+    /** @param {string} at */
+    const along = (at, start = 0, length = 0, own = 0) => (at === 'start' ? start : at === 'end' ? start + length - own : start + (length - own) / 2)
+    // Along a top or bottom side, start is the line's start: the right edge right to left (the nearest dir)
+    const rtl = /** @type {HTMLElement | null} */ (floating.closest('[dir]'))?.dir === 'rtl'
+    const x = rtl && align !== 'center' ? (align === 'start' ? 'end' : 'start') : align
+    const top = side === 'bottom' ? a.bottom + offset : side === 'top' ? a.top - offset - f.height : along(align, a.top, a.height, f.height)
+    const left = side === 'right' ? a.right + offset : side === 'left' ? a.left - offset - f.width : along(x, a.left, a.width, f.width)
     const s = floating.style
     s.position = 'fixed'
     s.top = `${Math.round(top)}px`
@@ -48,7 +52,7 @@ export function position(floating, anchor, options = {}) {
     s.setProperty('--anchor-height', `${a.height}px`)
     s.setProperty('--available-height', `${Math.max(vertical ? room[side] : vh, 0)}px`)
     s.setProperty('--available-width', `${Math.max(vertical ? vw : room[side], 0)}px`)
-    s.setProperty('--transform-origin', vertical ? `${align === 'start' ? 'left' : align === 'end' ? 'right' : 'center'} ${opposite[side]}` : `${opposite[side]} center`)
+    s.setProperty('--transform-origin', vertical ? `${x === 'start' ? 'left' : x === 'end' ? 'right' : 'center'} ${opposite[side]}` : `${opposite[side]} center`)
   }
   place()
   const options_ = { passive: true, capture: true }
