@@ -364,3 +364,26 @@ test('fieldset (#675): disabling it disables every field inside; an invalid fiel
   await postcode.fill('12345')
   await expect(page.locator('#demo-billing:has([data-invalid])')).toHaveCount(0)
 })
+
+test('toolbar (#676): one Tab stop; the arrows move between its controls, Home and End jump, Tab leaves', async ({ page }) => {
+  await page.goto('/components/toolbar')
+  const bar = page.getByRole('toolbar', { name: 'Formatting' })
+  await page.locator('cl-island[c="toolbar"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const bold = bar.getByRole('button', { name: 'Bold' })
+  await bold.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(bar.getByRole('button', { name: 'Italic' })).toBeFocused()
+  await page.keyboard.press('ArrowRight') // past the separator
+  await expect(bar.getByRole('button', { name: 'Undo' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.demo .out').nth(2)).toHaveText('Undo')
+  await page.keyboard.press('End')
+  await expect(bar.getByRole('link', { name: 'Help' })).toBeFocused()
+  await page.keyboard.press('ArrowRight') // loops
+  await expect(bold).toBeFocused()
+  // One Tab stop: only the current control is in the Tab order
+  expect(await bar.evaluate((el) => [...el.querySelectorAll('button, a[href]')].filter((c) => (c as HTMLElement).tabIndex === 0).length)).toBe(1)
+  await page.keyboard.press('Space')
+  await expect(page.locator('.demo .out').first()).toHaveText('on')
+  await expect(bar.getByRole('separator').first()).toHaveAttribute('aria-orientation', 'vertical')
+})

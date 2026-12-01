@@ -308,3 +308,14 @@ test('#675 fieldset: a native fieldset and legend (disabled disables every contr
     + '<p id="bill-description" data-part="description">As on your card.</p><input></fieldset>')
   expect(statefulOf('fieldset')).toBe(false) // validity rolls up in CSS (:has([data-invalid])), disabling is the browser's
 })
+
+test('#676 toolbar: role toolbar, named and oriented, its controls one Tab stop (an island); a separator across it', async () => {
+  expect(await render('toolbar', { label: 'Formatting' }, { default: '<button>B</button>' })).toBe(
+    '<div role="toolbar" data-part="toolbar" aria-label="Formatting" aria-orientation="horizontal" data-orientation="horizontal"><button>B</button></div>')
+  expect(await render('toolbar', { label: 'Tools', orientation: 'vertical' }, { default: '' })).toContain('aria-orientation="vertical"')
+  expect(statefulOf('toolbar')).toBe(true)
+  // A separator runs across the toolbar: vertical in a row of buttons
+  expect(await render('toolbar-separator', {})).toBe('<div role="separator" data-part="toolbar-separator" aria-orientation="vertical"></div>')
+  expect(await render('toolbar-separator', { orientation: 'horizontal' })).toContain('aria-orientation="horizontal"')
+  expect(statefulOf('toolbar-separator')).toBe(false)
+})
