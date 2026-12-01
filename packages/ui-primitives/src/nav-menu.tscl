@@ -1,0 +1,78 @@
+{{--
+  Navigation menu (#683): site navigation with dropdown panels (a mega menu). Its links stay links and its triggers
+  buttons, no menu roles (WAI-ARIA's disclosure navigation): Tab goes through them all. Each <nav-menu-trigger> opens
+  its <nav-menu-panel> as a popover, so a click, Escape, a click outside and one panel at a time are the browser's, and
+  the panels' links work without JavaScript. Every panel opens in the same place, under the whole bar. This island
+  adds hover (after a short delay; at once from one open panel to another), closing after the pointer leaves, and an
+  indicator under the open trigger that moves from one to the next.
+
+  <nav-menu id="main" label="Main">
+    <li><nav-menu-trigger target="products">Products</nav-menu-trigger><nav-menu-panel id="products">…links…</nav-menu-panel></li>
+    <li><a href="/pricing">Pricing</a></li>
+  </nav-menu>
+--}}
+<script lang="ts">
+  import { navMenuKey } from './nav-menu-key.js'
+  const { id, label, openDelay = 150, closeDelay = 300 } = props<{
+    /** Names the bar its panels are anchored to; unique on the page. */
+    id: string
+    /** The navigation's name (several on a page each need one). */
+    label: string
+    /** How long the pointer rests on a trigger before its panel opens, in ms. */
+    openDelay?: number
+    /** How long after the pointer leaves the bar and the panel it closes, in ms. */
+    closeDelay?: number
+  }>()
+  provide(navMenuKey, { id })
+
+  function wire(nav: HTMLElement): () => void {
+    const triggers = () => [...nav.querySelectorAll<HTMLElement>('[data-part="nav-trigger"]')]
+    const panelOf = (t: Element) => document.getElementById(t.getAttribute('popovertarget') ?? '') as HTMLElement | null
+    const isOpen = (p: HTMLElement | null) => !!p?.matches(':popover-open')
+    const openTrigger = () => triggers().find((t) => isOpen(panelOf(t)))
+    const indicator = nav.querySelector<HTMLElement>('[data-part="nav-indicator"]')
+    let timer = 0
+    const later = (fn: () => void, ms: number) => { clearTimeout(timer); timer = window.setTimeout(fn, ms) }
+    const show = (t: HTMLElement) => { const p = panelOf(t); if (p && !isOpen(p)) p.showPopover() }
+    const hide = () => { const t = openTrigger(); if (t) panelOf(t)?.hidePopover() }
+
+    // The indicator under the open trigger; aria-expanded and data-open in step with the panels
+    const sync = () => {
+      const open = openTrigger()
+      for (const t of triggers()) t.setAttribute('aria-expanded', String(t === open))
+      nav.toggleAttribute('data-open', !!open)
+      if (indicator && open) {
+        const n = nav.getBoundingClientRect(), r = open.getBoundingClientRect()
+        indicator.style.setProperty('--ui-nav-indicator-x', `${r.left - n.left}px`)
+        indicator.style.setProperty('--ui-nav-indicator-width', `${r.width}px`)
+      }
+    }
+    const enter = (event: PointerEvent) => {
+      const t = (event.target as Element).closest<HTMLElement>('[data-part="nav-trigger"]')
+      if (!t || !nav.contains(t)) { clearTimeout(timer); return }
+      if (openTrigger()) { clearTimeout(timer); show(t) } // from one open panel to the next: at once
+      else later(() => show(t), openDelay)
+    }
+    const leave = () => later(hide, closeDelay)
+    const panels = triggers().map(panelOf).filter((p): p is HTMLElement => !!p)
+    nav.addEventListener('pointerover', enter)
+    nav.addEventListener('pointerleave', leave)
+    for (const p of panels) {
+      p.addEventListener('toggle', sync)
+      p.addEventListener('pointerenter', () => clearTimeout(timer))
+      p.addEventListener('pointerleave', leave)
+    }
+    sync()
+    return () => {
+      clearTimeout(timer)
+      nav.removeEventListener('pointerover', enter)
+      nav.removeEventListener('pointerleave', leave)
+      for (const p of panels) { p.removeEventListener('toggle', sync); p.removeEventListener('pointerleave', leave) }
+    }
+  }
+</script>
+
+<nav data-part="nav-menu" [aria-label]="label" [style]="'anchor-name: --' + id" [use]="wire">
+  <ul data-part="nav-list"><slot /></ul>
+  <span data-part="nav-indicator" aria-hidden="true"></span>
+</nav>

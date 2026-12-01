@@ -515,3 +515,28 @@ test('menubar (#682): ← → between menus; ↓ opens one; inside, → opens th
   await expect(page.locator('#demo-mb-edit-list')).toBeVisible()
   await expect(page.locator('#demo-mb-file-list')).toBeHidden()
 })
+
+test('navigation menu (#683): links stay links; a click or hover opens a panel under the bar; the indicator follows; Escape closes', async ({ page }) => {
+  await page.goto('/components/nav-menu')
+  await page.locator('cl-island[c="nav-menu"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const nav = page.getByRole('navigation', { name: 'Example site' })
+  await expect(nav.getByRole('link', { name: 'Pricing' })).toBeVisible()
+  expect(await nav.getByRole('menuitem').count()).toBe(0) // no menu roles
+  const products = nav.getByRole('button', { name: 'Products' })
+  await products.click()
+  const panel = page.locator('#demo-nav-products')
+  await expect(panel).toBeVisible()
+  await expect(products).toHaveAttribute('aria-expanded', 'true')
+  const bar = (await nav.boundingBox())!, box = (await panel.boundingBox())!
+  expect(Math.abs(box.width - bar.width)).toBeLessThan(2) // as wide as the bar, under it
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1)
+  const x = () => nav.locator('[data-part="nav-indicator"]').evaluate((el) => getComputedStyle(el).getPropertyValue('--ui-nav-indicator-x'))
+  const first = await x()
+  // From one open panel, hovering the next trigger switches at once; the indicator moves
+  await nav.getByRole('button', { name: 'Learn' }).hover()
+  await expect(page.locator('#demo-nav-learn')).toBeVisible()
+  await expect(panel).toBeHidden()
+  expect(await x()).not.toBe(first)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#demo-nav-learn')).toBeHidden()
+})

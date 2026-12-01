@@ -1,0 +1,9 @@
+{{-- Navigation menu trigger (#683): the button that opens its <nav-menu-panel> (popovertarget). No JavaScript of its own. --}}
+<script lang="ts">
+  const { target } = props<{
+    /** Its panel's id. */
+    target: string
+  }>()
+</script>
+
+<button type="button" [popovertarget]="target" [aria-controls]="target" aria-expanded="false" data-part="nav-trigger"><slot /></button>

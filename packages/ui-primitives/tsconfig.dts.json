@@ -11,7 +11,8 @@
     "src/index.js",
     "src/resize-column.js",
     "src/checkbox-group-key.js",
-    "src/date-segments.js"
+    "src/date-segments.js",
+    "src/nav-menu-key.js"
   ],
   "include": []
 }

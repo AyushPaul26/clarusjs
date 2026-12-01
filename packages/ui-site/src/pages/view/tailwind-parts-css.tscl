@@ -13,6 +13,7 @@
 @import '~/registry/autocomplete.css'
 @import '~/registry/preview-card.css'
 @import '~/registry/menubar.css'
+@import '~/registry/nav-menu.css'
 @import '~/registry/context-menu.css'
 @import '~/registry/editor.css'
 @import uiCheckbox from '~/registry/checkbox.tscl'
@@ -34,6 +35,9 @@
 @import uiPreviewCard from '@clarusjs/ui-primitives/preview-card.tscl'
 @import uiPreviewCardTrigger from '@clarusjs/ui-primitives/preview-card-trigger.tscl'
 @import uiMenubar from '@clarusjs/ui-primitives/menubar.tscl'
+@import uiNavMenu from '@clarusjs/ui-primitives/nav-menu.tscl'
+@import uiNavMenuTrigger from '@clarusjs/ui-primitives/nav-menu-trigger.tscl'
+@import uiNavMenuPanel from '@clarusjs/ui-primitives/nav-menu-panel.tscl'
 @import editorField from '@clarusjs/editor/components/field.tscl'
 @import editorToolbar from '@clarusjs/editor/components/toolbar.tscl'
 @import editorTool from '@clarusjs/editor/components/tool.tscl'
@@ -106,6 +110,7 @@
     <uiCombobox [id]="'p-many'" [label]="'Fruits'" [options]="fruits" [multiple]="true" [values]="['apple', 'pear']" />
   </div>
   <div data-sample="chip-input"><uiChipInput id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
+  <div data-sample="nav-menu"><uiNavMenu id="p-nav" label="Sample"><li><uiNavMenuTrigger target="p-nav-a">A</uiNavMenuTrigger><uiNavMenuPanel id="p-nav-a"><a href="#a">Link</a></uiNavMenuPanel></li><li><a href="#b">B</a></li></uiNavMenu></div>
   <div data-sample="menubar"><uiMenubar label="Bar"><uiMenu id="p-mb"><uiMenuTrigger role="menuitem">File</uiMenuTrigger><uiMenuList><uiMenuItem value="a">A</uiMenuItem></uiMenuList></uiMenu></uiMenubar></div>
   <div data-sample="preview-card"><uiPreviewCardTrigger target="p-card" href="#x">link</uiPreviewCardTrigger><uiPreviewCard id="p-card">Card</uiPreviewCard></div>
   <div data-sample="autocomplete"><uiAutocomplete id="p-ac" label="City" placeholder="Berlin" value="Ber" /></div>

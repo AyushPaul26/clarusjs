@@ -392,3 +392,22 @@ test('#682 menubar: role menubar, named, around menus whose triggers are menu it
   expect(html).toMatch(/^<div role="menubar" data-part="menubar" aria-label="Editor"><div data-part="menu"><button type="button" id="file-trigger" popovertarget="file-list"[^>]*role="menuitem"/)
   expect(statefulOf('menubar')).toBe(true)
 })
+
+test('#683 navigation menu: a nav list of links and triggers; each trigger a popovertarget button for a panel anchored to the bar', async () => {
+  const page = `@import navMenu from './nav-menu.tscl'
+@import navMenuTrigger from './nav-menu-trigger.tscl'
+@import navMenuPanel from './nav-menu-panel.tscl'
+<navMenu id="main" label="Main">
+  <li><navMenuTrigger target="products">Products</navMenuTrigger><navMenuPanel id="products"><a href="/a">A</a></navMenuPanel></li>
+  <li><a href="/pricing">Pricing</a></li>
+</navMenu>
+`
+  const html = await renderPage(page, ['nav-menu', 'nav-menu-trigger', 'nav-menu-panel'])
+  expect(html).toMatch(/^<nav data-part="nav-menu" aria-label="Main" style="anchor-name: --main"><ul data-part="nav-list">/)
+  expect(html).toContain('<button type="button" popovertarget="products" aria-controls="products" aria-expanded="false" data-part="nav-trigger">Products</button>')
+  expect(html).toContain('<div id="products" popover="auto" data-part="nav-panel" style="position-anchor: --main; position-area: bottom span-all; width: anchor-size(width)"><a href="/a">A</a></div>')
+  expect(html).toContain('<span data-part="nav-indicator" aria-hidden="true"></span></nav>')
+  expect(statefulOf('nav-menu')).toBe(true)
+  expect(statefulOf('nav-menu-trigger')).toBe(false)
+  expect(statefulOf('nav-menu-panel')).toBe(false)
+})
