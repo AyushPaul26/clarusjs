@@ -1,0 +1,23 @@
+{{-- Recipe: the same kind of component in plain JavaScript. Types come from @input and JSDoc; check and the editor read
+  them as they read TypeScript. --}}
+/** Where the count starts. */
+@input start: number = 0
+/** How much each click adds. */
+@input step: number = 1
+
+<script>
+  let count = state(start)
+  /**
+   * The count after `times` more clicks.
+   * @param {number} times
+   * @returns {number}
+   */
+  function ahead(times) {
+    return count + times * step
+  }
+</script>
+
+<p class="api-counter">
+  <button type="button" (click)="count = ahead(1)">+{{ step }}</button>
+  <output>{{ count }}</output> (in three clicks: {{ ahead(3) }})
+</p>

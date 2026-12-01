@@ -3247,3 +3247,59 @@ test('<script lang="ts">: the star rating island is written in TypeScript and sh
   await expect(island.locator('button.on')).toHaveCount(3) // hovered = 3, from the stripped script
   await expect(island.locator('button').first()).toHaveAttribute('aria-label', '1 star') // label(), typed
 })
+
+test('component API recipes (#694): each recipe works live, below the code it is', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const res = await page.goto('/guide/component-api-recipes')
+  const html = (await res!.text()).replace(/<pre[\s\S]*?<\/pre>/g, '') // the page, without the source it shows
+  // the code shown is the component's own source
+  await expect(page.locator('.code-block').filter({ hasText: 'const props = props<Props>(() => ({ tone: \'neutral\' }))' })).toHaveCount(1)
+  // documented props: static badges (a script that only declares ships nothing)
+  const badges = page.locator('.api-badge')
+  await expect(badges).toHaveCount(4)
+  await expect(badges.nth(1)).toContainText('Inbox')
+  await expect(badges.nth(1).locator('b')).toHaveText('3')
+  await expect(badges.nth(2)).toHaveAttribute('data-tone', 'success')
+  expect(html).not.toMatch(/<cl-island c="[^"]*api-badge/)
+  // the form field: the parent's value follows, and the events say valid or not
+  const field = page.locator('.api-field input')
+  await expect(page.locator('cl-island[c*="api-email-demo"]')).toHaveAttribute('data-cl-ready', '')
+  await field.fill('ada')
+  await expect(page.locator('.api-bound')).toHaveText('ada')
+  await field.blur()
+  await expect(page.locator('.api-field [role="alert"]')).toContainText('needs an @')
+  await expect(page.locator('.api-status')).toHaveText('Invalid: That address needs an @ and a domain.')
+  await field.fill('ada@example.com')
+  await field.blur()
+  await expect(page.locator('.api-status')).toHaveText('Valid: ada@example.com')
+  // context: the readers get the theme and the name; the token never reaches the page
+  await expect(page.locator('.api-section .api-note strong')).toHaveText('dark')
+  await expect(page.locator('.api-section .api-greeting strong')).toHaveText('Ada')
+  expect(html).not.toContain('never-in-the-page')
+  expect(html).not.toMatch(/<cl-island c="[^"]*api-(themed-note|greeting)/)
+  // TypeScript island: add, toggle, filter
+  await expect(page.locator('cl-island[c*="api-todo"]')).toHaveAttribute('data-cl-ready', '')
+  const input = page.getByRole('textbox', { name: 'New to-do' })
+  for (const text of ['Write docs', 'Ship']) { await input.fill(text); await page.getByRole('button', { name: 'Add' }).click() }
+  await page.locator('.api-list label', { hasText: 'Ship' }).locator('input').check()
+  await page.locator('.api-filters button', { hasText: 'done' }).click()
+  await expect(page.locator('.api-list li')).toHaveText(['Ship'])
+  // plain JavaScript: inputs and JSDoc
+  await expect(page.locator('.api-counter output')).toHaveText('10')
+  await expect(page.locator('.api-counter')).toContainText('in three clicks: 25')
+  await page.locator('.api-counter button').click()
+  await expect(page.locator('.api-counter output')).toHaveText('15')
+  expect(errors).toEqual([])
+})
+
+test('component API recipes (#694): updating context: the reader asks with an event, the provider sets it, the note follows', async ({ page }) => {
+  await page.goto('/guide/component-api-recipes#updating-context-the-provider-owns-it')
+  const sw = page.locator('.api-switch')
+  await expect(page.locator('cl-island[c*="api-theme-switch"]')).toHaveAttribute('data-cl-ready', '')
+  await expect(sw.locator('.api-note strong')).toHaveText('light')
+  await sw.getByRole('button', { name: 'Dark' }).click()
+  await expect(sw).toHaveAttribute('data-theme', 'dark')
+  await expect(sw.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(sw.locator('.api-note strong')).toHaveText('dark')
+})

@@ -13,3 +13,5 @@ Context:
 - **Typed keys:** from `contextKey<T>('name')` (in `clarusjs/runtime`), they give the providing and the reading components one name and one type, with `provide(themeKey, value)` and `context(themeKey, () => fallback)`.
 - **Islands can read context, through a public key only:** `contextKey<T>('theme', { public: true })`. An island's context is written into the page, so the key says it may be. Reading by name in an island is a build error. A key that isn't public is a type error in `clarusjs check`, and the island refuses to render. Components without a script read any context, as before.
 - **The value is a snapshot at render,** sent with the island's props.
+
+A script that only declares (types, `props()`, `context()` and imports) leaves a component static: like one written with `@input`, it ships no JavaScript. `model()`, `events()` or any other code make it an island.

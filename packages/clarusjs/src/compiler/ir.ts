@@ -89,9 +89,11 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   // An inner @for's $index on an outer loop's list (#585): the wrong row, silently.
   const outer = outerIndexIn(parsed.nodes)
   if (outer) fail(outer.message, outer.start)
-  // An island: it has a script, or a @model input (which it writes, even from an event handler alone).
+  const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
+  // An island: it has a script with code (more than imports, and the types and props()/context() declarations that are
+  // spaces by now), events it sends, or a @model input (which it writes, even from an event handler alone).
   // let: off while a fill that receives data inside an island is lowered, as plain server HTML (#472).
-  let stateful = !!parsed.script || parsed.inputs.some((i) => i.model)
+  let stateful = (!!parsed.script && (/\S/.test(split.body) || parsed.events.length > 0)) || parsed.inputs.some((i) => i.model)
   // A component sends its events from its script (#442).
   if (parsed.events.length && !parsed.script) fail('@event needs a <script> that sends it with emit(\'name\', value)', parsed.events[0]!.start)
   // Context (#465): an island has no incoming context in the browser, so it can't read any yet.
@@ -107,7 +109,6 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const server = ss ? serverScriptParts(ss.code, file, source, ss.start) : undefined
   // This component's @model inputs: fields bound to them take their path from the parent (see modelPath).
   const modelNames = new Set(parsed.inputs.filter((i) => i.model).map((i) => i.name))
-  const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
   const signals: Signals = parsed.script ? analyzeScript(split.body, file, source, parsed.script.start) : new Map()
   const provides = parsed.script ? providesIn(split, file, source, parsed.script.start) : false
   // A hole is reactive if it reads anything the script declares: a signal directly, or a function/value that may read one.

@@ -1,0 +1,21 @@
+{{-- Recipe: a section that provides a theme (a public key: islands may read it) and the session (a private key: only
+  components without a script read it, so only what they render reaches the page). --}}
+<script lang="ts">
+  import { sessionKey, themeKey } from '../context-keys.ts'
+  const props = props<{
+    /** The section's colour scheme, for everything inside it. */
+    theme?: 'light' | 'dark'
+  }>(() => ({ theme: 'light' }))
+  provide(themeKey, props.theme)
+  // In a real site this comes from the request (a load function, or a <script server>).
+  provide(sessionKey, { name: 'Ada', token: 'never-in-the-page' })
+</script>
+
+<section class="api-section" [data-theme]="props.theme">
+  <slot />
+</section>
+
+<style scoped>
+  .api-section { padding: 12px 16px; border: 1px solid var(--rule); border-radius: 8px; display: grid; gap: 8px; }
+  .api-section[data-theme='dark'] { background: #1f2328; color: #f0f6fc; }
+</style>

@@ -1,0 +1,19 @@
+{{-- Recipe: updating context. The provider owns the value in state; provide() hands its children a getter, so what this
+  island renders reads the current theme. The picker asks for a change with an event. --}}
+@import themePicker from './api-theme-picker.tscl'
+@import themedNote from './api-themed-note.tscl'
+<script lang="ts">
+  import { themeKey } from '../context-keys.ts'
+  let theme = state<'light' | 'dark'>('light')
+  provide(themeKey, theme)
+</script>
+
+<div class="api-switch" [data-theme]="theme">
+  <themePicker [current]="theme" (pick)="theme = $event" />
+  <themedNote />
+</div>
+
+<style scoped>
+  .api-switch { padding: 12px 16px; border: 1px solid var(--rule); border-radius: 8px; }
+  .api-switch[data-theme='dark'] { background: #1f2328; color: #f0f6fc; }
+</style>

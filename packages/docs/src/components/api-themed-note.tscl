@@ -1,0 +1,8 @@
+{{-- Recipe: reads the section's theme through a typed key. Declarations only, so it's static: it renders on the server and
+  ships nothing. --}}
+<script lang="ts">
+  import { themeKey } from '../context-keys.ts'
+  const theme = context(themeKey, () => 'light')
+</script>
+
+<p class="api-note">This note was rendered for the <strong>{{ theme }}</strong> theme.</p>

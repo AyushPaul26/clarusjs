@@ -1,0 +1,93 @@
+---
+title: "Component API recipes"
+group: "Templates"
+order: 15
+description: "Whole components declaring their API in the script: a form field with a model and events, documented props, context through typed keys, TypeScript islands, and the same in plain JavaScript."
+---
+
+# Component API recipes
+
+<p class="lead">Each recipe is a real component, its code read from this site's source as the page is built, and its result live below it. They use <a href="/reference/runtime#props"><code>props()</code></a>, <a href="/reference/runtime#model"><code>model()</code></a>, <a href="/reference/runtime#events"><code>events()</code></a> and <a href="/reference/runtime#context"><code>context()</code></a> in a <code>&lt;script lang="ts"&gt;</code>; the last one shows the same in plain JavaScript.</p>
+
+## Documented props: required, optional, defaulted
+
+A badge with a label it can't do without, a count it may show, and a colour most callers leave alone. The JSDoc on each member is what people using the component see when they hover a prop or pick it from completion, so it says why, not only what.
+
+<<< @/src/components/api-badge.tscl [api-badge.tscl]
+
+<p class="api-row"><apiBadge label="New" /> <apiBadge label="Inbox" [count]="3" /> <apiBadge label="Shipped" tone="success" /> <apiBadge label="Failing" tone="danger" [count]="2" /></p>
+
+- **Why the callback for defaults:** each render gets fresh values (a default list isn't shared between uses), and a default for a required prop, or a misspelt one, is an error.
+- **Why it ships nothing:** its script only declares (types and `props()`), so the badge stays static, like one written with `@input`. A `model()`, `events()` or any other code makes it an island.
+- **Variants:** with `@input label: string` and a `/** … */` above each line, the same badge works without `lang="ts"`. An optional prop with no default (`count`) is `undefined` when left out; check for it as the template does.
+
+## A form field: a model and events
+
+A field the parent binds with `[(value)]`, that tells the parent whether the address was valid when the reader left it.
+
+<<< @/src/components/api-email-field.tscl [api-email-field.tscl]
+
+<<< @/src/components/api-email-demo.tscl [api-email-demo.tscl]
+
+<apiEmailDemo />
+
+- **`model()` names the binding:** `let value = model<string>(…)` is what a parent binds as `[(value)]`. Assigning to it in the field (`value = $event.target.value`) updates the parent's `email`.
+- **`events()` lists what it sends:** `emit('invalid', problem)` is type-checked against `{ invalid: string; valid: string }`. A misspelt name or a number instead of a string is an error.
+- **Variants:** for a whole form, bind each field to a property (`[(value)]="form.email"`), or use [`clarusjs/forms`](/guide/form-validation) when rules and server errors are involved.
+
+## A theme and a session through context
+
+A section provides two things to everything inside it: its colour scheme, which islands may read, and the signed-in reader, which must not reach the page. The keys live in a `.ts` module both sides import, so a value of the wrong type is an error where it's provided.
+
+<<< @/src/context-keys.ts [src/context-keys.ts]
+
+<<< @/src/components/api-section.tscl [api-section.tscl]
+
+<<< @/src/components/api-themed-note.tscl [api-themed-note.tscl]
+
+<<< @/src/components/api-greeting.tscl [api-greeting.tscl]
+
+<apiSection theme="dark"><apiThemedNote /><apiGreeting /></apiSection>
+
+- **Public or not is the key's choice:** `themeKey` is public, so an island could read it too (its value travels with the island's props). `sessionKey` isn't, so only components without a script read it, and only what they render (the name) is in the page. The token never is.
+- **The readers ship nothing:** their scripts only declare, so they're static.
+- **Variants:** for tabs or an accordion, the parent provides the open item and each item reads it ([Context](/guide/context)). Without a fallback, `context(key)` throws if nothing provides it, which suits a value a component can't work without.
+
+## Updating context: the provider owns it
+
+A section whose theme a reader can change. The value lives in the provider's state; the picker inside asks for a change with an event, and the note shows the current theme.
+
+<<< @/src/components/api-theme-switch.tscl [api-theme-switch.tscl]
+
+<<< @/src/components/api-theme-picker.tscl [api-theme-picker.tscl]
+
+<apiThemeSwitch />
+
+- **The provider writes, readers ask:** `provide(themeKey, theme)` hands children a getter, not a copy, so what the island renders reads the theme as it is now. A reader never assigns to a context; it sends an event (`pick`) and the provider sets its state.
+- **Why not a setter in the context:** an island's context is sent in the page as a snapshot, and a function can't be.
+- **Variants:** for islands that aren't inside the provider and must stay in sync as things change in the browser, use a [store](/guide/stores) (`shared()`) instead of context. Context is for values decided at render. See [updating context](/guide/context#updating-context).
+
+## TypeScript in an island
+
+A to-do list: its data typed once in a `.ts` module, state typed where inference can't tell, and a union with its values where another language would use an `enum`.
+
+<<< @/src/recipe-types.ts [src/recipe-types.ts]
+
+<<< @/src/components/api-todo.tscl [api-todo.tscl]
+
+<apiTodo />
+
+- **`state<Todo[]>([])`:** an empty list could hold anything, so it says what. `state(0)` or `state('')` need no type: inference has it.
+- **No `enum`:** an `enum` needs generated code, which a `<script lang="ts">` doesn't support. `FILTERS` (the values, `as const`) and `Filter` (the type, from them) do the same with types only.
+- **Variants:** a helper used by several components goes in the `.ts` module with the types, typed there once.
+
+## The same in plain JavaScript
+
+A counter without `lang="ts"`: its inputs are `@input` lines, documented the same way, and its function is typed with JSDoc, which `clarusjs check` and your editor read like TypeScript.
+
+<<< @/src/components/api-counter-js.tscl [api-counter-js.tscl]
+
+<apiCounterJs [start]="10" [step]="5" />
+
+- **When to stay in JavaScript:** a component with little logic, or a project that doesn't type-check. Everything above works with directives and JSDoc; `lang="ts"` adds annotations, interfaces and generics in the script.
+- **Variants:** `@typedef` (with `@property`) defines a shape in the script, and `/** @import { Todo } from '../recipe-types.ts' */` brings in a type, as in the [type checking](/guide/type-checking#jsdoc) guide.

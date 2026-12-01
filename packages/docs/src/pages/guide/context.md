@@ -82,4 +82,25 @@ In an island, read it with [`context()`](/reference/runtime#context):
 
 Without a fallback, reading a context no component around provides is an error that names it. Reading through a key that isn't public is a type error in `clarusjs check` and your editor, and the island refuses to render.
 
+## Updating context {since=0.20.0}
+
+The component that provides a value owns it. Readers never assign to a context; how an update reaches them depends on where they are.
+
+- **Inside the providing island:** keep the value in state and provide it. `provide(themeKey, theme)` hands children a getter, not a copy, so what the island renders reads the value as it is now.
+
+  ```tscl
+  <script lang="ts">
+    import { themeKey } from '../context-keys.ts'
+    let theme = state<'light' | 'dark'>('light')
+    provide(themeKey, theme)
+  </script>
+  <button (click)="theme = theme === 'light' ? 'dark' : 'light'">Toggle</button>
+  <themedNote />
+  ```
+
+- **A reader that wants a change asks for it** with an event, and the provider sets its state: `emit('pick', 'dark')` in the reader, `(pick)="theme = $event"` on it in the provider. A setter in the context won't do for islands: their context is sent in the page as a snapshot, and a function can't be.
+- **Islands elsewhere on the page that must stay in sync** as things change in the browser: use a [store](/guide/stores) (a module's `state()`, read with `shared()`), not context. An island reading context keeps the value it was rendered with.
+
+The [component API recipes](/guide/component-api-recipes#updating-context-the-provider-owns-it) have the whole example, live.
+
 Context is passed with each render, never stored globally, so it works the same for pages that wait on data and on any server runtime.

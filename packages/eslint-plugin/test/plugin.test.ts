@@ -117,3 +117,8 @@ test('props()/model()/events() in <script lang="ts">: props, the model and emit 
   const src = '<script lang="ts">\n  const props = props<{ name?: string }>(() => ({ name: "x" }))\n  let open = model<boolean>(() => false)\n  const emit = events<{ pick: string }>()\n  function go() { open = !open; emit("pick", props.name) }\n</script>\n<button (click)="go()">{{ props.name }}</button>\n'
   expect(run(src, { 'no-undef': 'error' })).toEqual([])
 })
+
+test('a key used only by context(), and state<T>() assigned in the template, are neither unused nor prefer-const', () => {
+  const src = "<script lang=\"ts\">\n  import { themeKey } from './keys.ts'\n  const theme = context(themeKey, () => 'light')\n  let mode = state<'a' | 'b'>('a')\n</script>\n<button (click)=\"mode = 'b'\">{{ theme }} {{ mode }}</button>\n"
+  expect(run(src, { 'no-unused-vars': 'error', 'prefer-const': 'error', 'clarusjs/template': 'error' } as never).map((m) => `${m.ruleId}: ${m.message}`)).toEqual([])
+})
