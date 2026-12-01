@@ -39,7 +39,7 @@ export function htmlExpr(nodes: IRNode[], rw: Rewriter = asWritten, top?: Server
     if (n.kind === 'attr' && n.name === '...' && 'expr' in n.value && n.value.expr === '__cl_attrs') return `__cl_passedHtml(${n.base ? `__cl_baseAttrs(${JSON.stringify(n.base)}, __cl_attrs)` : '__cl_attrs'}, ${JSON.stringify((n.skip ?? []).filter((x) => x !== 'engine' && x !== 'use' && !x.includes('.')))})` // the root's own attributes win (@extends passes any of its element's); [engine], [use], [class.x] aren't attributes
     if (n.kind === 'attr' && n.name === '...') return `__cl_spreadHtml(${n.base ? `__cl_baseAttrs(${JSON.stringify(n.base)}, ${attrValueExpr(n.value, rw.expr)})` : attrValueExpr(n.value, rw.expr)}, ${JSON.stringify(n.skip ?? [])}, ${JSON.stringify(n.tag)}${rw === asWritten && n.where ? `, ${JSON.stringify(n.where)}` : ''})` // the place, for warnings: server code only
     if (n.kind === 'attr' && n.content) return '""' // a textarea's value: its text, after the tag
-    if (n.kind === 'attr') return `__cl_attrHtml(${JSON.stringify(n.name)}, ${attrValueExpr(n.value, rw.expr)}${tagArg(n)})`
+    if (n.kind === 'attr') return `__cl_attrHtml(${JSON.stringify(n.name)}, ${attrValue(n, rw.expr)}${tagArg(n)})`
     if (n.kind === 'if') {
       if (n.block === -1) {
         // Outside islands: a plain choice, no markers.
@@ -113,6 +113,12 @@ export function whichExpr(n: Extract<IRNode, { kind: 'if' }>, rw: Rewriter): str
 export function attrValueExpr(value: Extract<IRNode, { kind: 'attr' }>['value'], rewrite: (e: string) => string): string {
   if ('expr' in value) return `(${rewrite(value.expr)})`
   return `[${value.parts.map((p) => (typeof p === 'string' ? JSON.stringify(p) : `(${rewrite(p.expr)})`)).join(', ')}].join("")`
+}
+
+/** An attribute's value, through baseUrl() when it's a URL attribute under a base. */
+export function attrValue(n: Extract<IRNode, { kind: 'attr' }>, rewrite: (e: string) => string): string {
+  const value = attrValueExpr(n.value, rewrite)
+  return n.base ? `__cl_baseUrl(${JSON.stringify(n.base)}, ${JSON.stringify(n.name)}, ${value})` : value
 }
 
 /** The element's tag, passed only for attributes whose meaning depends on it (SVG animation values). */
