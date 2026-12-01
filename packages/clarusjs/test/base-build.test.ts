@@ -106,10 +106,10 @@ test('#659: a public file named like the base is a warning too, a redirect is na
   }
 })
 
-test('#659: a broken link to the base root names the line it is written on, not the first line with a slash', async () => {
+test('#659: a broken link to the base root names the line it is written on, not the first line with a slash or a longer URL', async () => {
   const root = app({
     'public/logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
-    'src/pages/about.tscl': '<html><head><title>About</title><link rel="icon" href="/logo.svg"></head><body>\n<p>One / two</p>\n<a href="/">Home</a>\n</body></html>',
+    'src/pages/about.tscl': '<html><head><title>About</title><link rel="icon" href="/logo.svg"></head><body>\n<p>One / two <img src="/docs/logo.svg" alt=""></p>\n<a href="/">Home</a>\n</body></html>',
   })
   const build = (await createBuilder({ root, configFile: false, base: '/docs/', logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
   await expect(build).rejects.toThrow(/src\/pages\/about\.tscl:3: /)

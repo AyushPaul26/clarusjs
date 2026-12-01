@@ -29,3 +29,12 @@ test('a base of several segments is matched whole', () => {
 test('a redirect\'s old path is named as a redirect, not a route', () => {
   expect(baseClashes('/docs/', ['/guide'], [], ['/docs/old', '/old'])).toEqual(['redirect from /docs/old starts with the base /docs/'])
 })
+
+test('review: parameters anywhere across a base of several segments, matched segment by segment', () => {
+  expect(baseClashes('/en/guide/', ['/[lang]/[section]', '/en/[section]', '/[lang]/guide/x', '/en/other', '/[lang]', '/[...rest]'], [])).toEqual([
+    'route /[lang]/[section] starts with the base /en/guide/ when lang is "en" and section is "guide"',
+    'route /en/[section] starts with the base /en/guide/ when section is "guide"',
+    'route /[lang]/guide/x starts with the base /en/guide/ when lang is "en"',
+    'route /[...rest] starts with the base /en/guide/ when rest starts with "en/guide"',
+  ])
+})

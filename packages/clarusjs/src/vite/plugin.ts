@@ -717,10 +717,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           const rel = relative(builder.config.root, file).split(sep).join('/')
           // the source has the link without the base the build gave it
           const written = href.startsWith(builder.config.base) ? href.slice(builder.config.base.length - 1) : href
-          // The link as a whole value: quoted ("/x", '/x') or a Markdown link's target ((/x)). A plain substring only for
-          // a longer path: the base root's written form, '/', is in almost every line.
-          const mentions = (l: string, x: string) => ['"', "'"].some((q) => l.includes(q + x + q)) || l.includes(`](${x})`) || l.includes(`](${x} `) || (x.length > 1 && l.includes(x))
-          const line = readFileSync(file, 'utf8').split('\n').findIndex((l) => mentions(l, href) || mentions(l, written))
+          // The link as a whole value: quoted ("/x", '/x') or a Markdown link's target ((/x)); else, for a longer path, a
+          // substring (the base root's written form, '/', is in almost every line).
+          // Every line for the complete value first: '/docs/' is also inside '/docs/logo.svg' on an earlier line.
+          const whole = (l: string, x: string) => ['"', "'"].some((q) => l.includes(q + x + q)) || l.includes(`](${x})`) || l.includes(`](${x} `)
+          const lines = readFileSync(file, 'utf8').split('\n')
+          let line = lines.findIndex((l) => whole(l, href) || whole(l, written))
+          if (line === -1) line = lines.findIndex((l) => (href.length > 1 && l.includes(href)) || (written.length > 1 && l.includes(written)))
           return line === -1 ? `${rel} (${page})` : `${rel}:${line + 1}`
         }
         const errors: string[] = []
