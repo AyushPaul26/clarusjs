@@ -205,3 +205,61 @@ test('#728 dev: a component stylesheet outside server.fs.allow is never served (
     await s.close()
   }
 }, 30_000)
+
+// Review on #726: edits the style-only path must not take
+async function devServer(setup: (w: ReturnType<typeof app>['w']) => void) {
+  const st = app()
+  setup(st.w)
+  const s = await createServer({ root: st.root, configFile: false, customLogger: quiet, plugins: [clarusjs()], server: { port: 0 } })
+  await s.listen()
+  const address = s.httpServer!.address()
+  const url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
+  const got: HotPayload[] = []
+  const hot = s.environments.client.hot
+  const send = hot.send.bind(hot)
+  hot.send = ((p: HotPayload) => { got.push(p); send(p) }) as typeof hot.send
+  return { st, s, url, got }
+}
+
+test('review: a component whose <style> was empty is linked already; its first rule reaches the page as a stylesheet update', async () => {
+  const { st, s, url, got } = await devServer((w) => w('src/components/note.tscl', '<p>note</p>\n<style>\n</style>\n'))
+  try {
+    expect(await (await fetch(`${url}/`)).text()).toContain('/src/components/note.tscl.css')
+    await fetch(`${url}/src/components/note.tscl.css`, { headers: { accept: 'text/css' } })
+    got.length = 0
+    st.w('src/components/note.tscl', '<p>note</p>\n<style>\n  p { color: rgb(4, 4, 4); }\n</style>\n')
+    await until(() => got.some((p) => p.type === 'update'))
+    expect(got.flatMap((p) => (p.type === 'update' ? p.updates : [])).map((u) => u.type)).toContain('css-update')
+    expect(await (await fetch(`${url}/src/components/note.tscl.css`, { headers: { accept: 'text/css' } })).text()).toMatch(/rgb\(4, 4, 4\)/)
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('review: an island gaining its first <style> reloads the page (its swap adds no <link>)', async () => {
+  const { st, s, url, got } = await devServer(() => {})
+  try {
+    await fetch(`${url}/`)
+    await fetch(`${url}/src/components/counter.tscl?import`)
+    got.length = 0
+    st.w('src/components/counter.tscl', '<script>\n  let count = state(0)\n</script>\n<button (click)="count++">{{ count }}</button>\n<style scoped>\n  button { color: rgb(5, 5, 5); }\n</style>\n')
+    await until(() => got.some((p) => p.type === 'full-reload'))
+    expect(got.some((p) => p.type === 'full-reload')).toBe(true)
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('review: <style> text inside a <script> is script: changing it is not a style-only edit', async () => {
+  const { st, s, url, got } = await devServer((w) => w('src/components/counter.tscl', "<script>\n  let html = state('<style>A</style>')\n</script>\n<button (click)=\"html = ''\">{{ html }}</button>\n<style scoped>\n  button { color: red; }\n</style>\n"))
+  try {
+    await fetch(`${url}/`)
+    await fetch(`${url}/src/components/counter.tscl?import`)
+    got.length = 0
+    st.w('src/components/counter.tscl', "<script>\n  let html = state('<style>B</style>')\n</script>\n<button (click)=\"html = ''\">{{ html }}</button>\n<style scoped>\n  button { color: red; }\n</style>\n")
+    await until(() => got.some((p) => p.type === 'update' && p.updates.some((u) => u.type === 'js-update')))
+    expect(got.flatMap((p) => (p.type === 'update' ? p.updates : [])).some((u) => u.type === 'js-update')).toBe(true) // the island updates itself
+  } finally {
+    await s.close()
+  }
+}, 30_000)

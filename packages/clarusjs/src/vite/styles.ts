@@ -4,22 +4,25 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
 import { compile } from '../compiler/index.ts'
 import type { Files } from './graph.ts'
-import { iconsFor, scopeFor, STYLES_FILE } from './shared.ts'
+import { normalizePath } from 'vite'
+import { iconsFor, real, scopeFor, STYLES_FILE } from './shared.ts'
 
 /**
  * Each component's compiled CSS by file, with the source it came from: a change recompiles only the file that changed
  * (a site with hundreds of styled components otherwise compiles all of them on every edit).
  */
-const compiledStyles = new Map<string, { text: string; css: string }>()
+const compiledStyles = new Map<string, { text: string; scope: string; css: string }>()
 
 /** A component's compiled CSS ('' without a top-level <style>), from the cache while its source is unchanged. */
 export function componentCss(root: string, files: Files, file: string, text = files.read(file, root)): string {
   // Only a top-level <style> gives a component CSS: most files (every Markdown page) have none, so skip compiling.
   if (!/<style[\s>]/i.test(text)) return ''
+  // The scope comes from the path relative to the app root: one file in two apps (a workspace) has two.
+  const scope = scopeFor(root, file)
   const known = compiledStyles.get(file)
-  if (known?.text === text) return known.css
-  const css = compile(text, { file, target: 'client', scope: scopeFor(root, file), icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
-  compiledStyles.set(file, { text, css })
+  if (known?.text === text && known.scope === scope) return known.css
+  const css = compile(text, { file, target: 'client', scope, icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
+  compiledStyles.set(file, { text, scope, css })
   return css
 }
 
@@ -30,6 +33,20 @@ export function componentCss(root: string, files: Files, file: string, text = fi
  */
 export const STYLE_SUFFIX = '.css'
 
+/**
+ * The order components' styles come in, the same in dev (a link each) and in a build (one stylesheet), so rules of equal
+ * specificity resolve alike: src/ files in the order src/ lists them, then the rest (packages) by path.
+ */
+export function styleOrder(root: string, files: Pick<Files, 'find'>): (a: string, b: string) => number {
+  const key = (f: string) => normalizePath(real(f))
+  const order = new Map(files.find(resolve(root, 'src')).map((f, i) => [key(f), i]))
+  return (a, b) => {
+    const [x, y] = [order.get(key(a)) ?? Infinity, order.get(key(b)) ?? Infinity]
+    if (x !== y) return x < y ? -1 : 1
+    return key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0
+  }
+}
+
 /** Write .clarusjs/styles.css (the build's one stylesheet) from every component under src/; false when none has a <style>. */
 export function writeStyles(root: string, files: Files): boolean {
   let css = ''
@@ -37,7 +54,7 @@ export function writeStyles(root: string, files: Files): boolean {
   // relative paths rewritten from the component's folder to .clarusjs/ ("tailwindcss" and URLs stay as written).
   const head = new Set<string>()
   const outDir = resolve(root, '.clarusjs')
-  for (const file of files.components(root)) {
+  for (const file of [...files.components(root)].sort(styleOrder(root, files))) {
     try {
       let out = componentCss(root, files, file)
       if (!out) continue

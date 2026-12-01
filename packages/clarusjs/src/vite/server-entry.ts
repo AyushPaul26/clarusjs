@@ -1,6 +1,6 @@
 // The server entry (virtual:clarusjs/server-entry): the fetch handler with every page, loader, endpoint and guard, and
 // the URLs each page links: its stylesheets, the island loader, the router or fragment navigator, client pages.
-import { relative, resolve, sep } from 'node:path'
+import { relative, sep } from 'node:path'
 import { normalizePath } from 'vite'
 import { routeFromFile } from '../server/handler.ts'
 import type { ModeTable } from '../server/modes.ts'
@@ -8,7 +8,7 @@ import type { Alias } from './aliases.ts'
 import { clientPages, componentLoaderOf, pageGraph, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
 import { clientUrlFor, here, LOADER_ENTRY, NAV_ENTRY, real, ROUTER_ENTRY, STYLES_ENTRY } from './shared.ts'
-import { componentCss, STYLE_SUFFIX } from './styles.ts'
+import { componentCss, STYLE_SUFFIX, styleOrder } from './styles.ts'
 
 /** What the server entry is generated from. `urls`: the client build's URLs by entry name or source key; none in dev. */
 export type EntryContext = {
@@ -41,15 +41,15 @@ export function serverEntry({ root, files, aliases, modes, extensions, options, 
   // Dev (#728): each component the page uses that has a <style>, as its own stylesheet, in the order the build's one
   // stylesheet has them (so rules of equal specificity come out the same), after the page's imported sheets.
   // The components the pages use (not every reachable one: walking them all costs most of a rebuild), each with a
-  // <style>, ordered as src/ lists them, then the rest (packages) by path.
+  // <style>, in the build's order (styleOrder): as src/ lists them, then the rest (packages) by path.
   const pageOf = new Map(files.pages(root).map((p) => [routeFromFile(`/${relative(root, p).split(sep).join('/')}`), p]))
   const key = (f: string) => normalizePath(real(f))
   const used = new Map<string, string>()
   if (!urls) for (const [route, { components }] of graph) for (const f of [...components, pageOf.get(route) ?? '']) if (f && !used.has(key(f))) used.set(key(f), f)
-  const order = new Map(urls ? [] : files.find(resolve(root, 'src')).map((f, i) => [key(f), i]))
+  const order = styleOrder(root, files)
   const styled = [...used.keys()]
     .filter((k) => { try { return componentCss(root, files, used.get(k)!) !== '' } catch { return false } })
-    .sort((a, b) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity) || (a < b ? -1 : a > b ? 1 : 0))
+    .sort((a, b) => order(used.get(a)!, used.get(b)!))
   for (const [route, { css: sheets, components }] of graph) {
     const own = new Set([...components, pageOf.get(route) ?? ''].map(key))
     const mine = styled.filter((k) => own.has(k)).map((k) => clientUrlFor(root, used.get(k)!).replace(/\?.*$/, '') + STYLE_SUFFIX)

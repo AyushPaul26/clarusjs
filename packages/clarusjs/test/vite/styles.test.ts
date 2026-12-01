@@ -1,0 +1,29 @@
+// Component styles (#728 review): compiled CSS is cached per source and per scope; dev and build order them alike.
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { expect, test } from 'vitest'
+import { componentCss, styleOrder } from '../../src/vite/styles.ts'
+import type { Files } from '../../src/vite/graph.ts'
+
+const files = (found: string[] = []) => ({ read: (f: string) => readFileSync(f, 'utf8'), layouts: () => undefined, names: () => undefined, find: () => found }) as unknown as Files
+
+test('one component used by two apps is compiled for each app\'s scope (the cache knows the scope)', () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarus-styles-'))
+  const shared = resolve(dir, 'shared/card.tscl')
+  mkdirSync(resolve(dir, 'shared'), { recursive: true })
+  writeFileSync(shared, '<p>card</p>\n<style scoped>\n  p { color: red; }\n</style>\n')
+  const a = componentCss(resolve(dir, 'app-a'), files(), shared)
+  const b = componentCss(resolve(dir, 'apps/app-b'), files(), shared) // deeper: another relative path, another scope
+  const scope = (css: string) => /cl-c-[\w-]+/.exec(css)?.[0]
+  expect(scope(a)).toBeTruthy()
+  expect(scope(b)).toBeTruthy()
+  // Each app's scope comes from the path relative to its root: different roots, different scopes
+  expect(scope(a)).not.toBe(scope(b))
+})
+
+test('styleOrder: src/ files in the order src/ lists them, then the rest (packages) by path, the same for dev and build', () => {
+  const root = '/app'
+  const order = styleOrder(root, files(['/app/src/b.tscl', '/app/src/a.tscl']))
+  expect(['/pkg/z/x.tscl', '/app/src/a.tscl', '/pkg/a/y.tscl', '/app/src/b.tscl'].sort(order)).toEqual(['/app/src/b.tscl', '/app/src/a.tscl', '/pkg/a/y.tscl', '/pkg/z/x.tscl'])
+})

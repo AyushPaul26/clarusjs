@@ -9,27 +9,35 @@ export type StyleEdits = {
   compiled(file: string, source: string): void
   /** Did the file's latest edit change only the CSS inside its <style> blocks? Asked once per edit by each environment. */
   styleOnly(file: string): boolean
+  /** Did it gain its first <style>, or lose its last? The pages' stylesheet links change, so the page reloads. */
+  linksChanged(file: string): boolean
 }
 
 /** Tells an edit that only changed a component's styles from one that changed its markup. */
 export function styleEdits(): StyleEdits {
   const compiledSource = new Map<string, string>()
-  const verdicts = new Map<string, { text: string; styleOnly: boolean }>()
-  const withoutStyles = (text: string) => text.replace(/<style[\s>][\s\S]*?<\/style>/gi, '')
-  const hasStyle = (text: string) => /<style[\s>]/i.test(text)
+  const verdicts = new Map<string, { text: string; styleOnly: boolean; linksChanged: boolean }>()
+  // The source outside its <script> blocks (a script's '<style>' string is script), and each of those parts' styles
+  const parts = (text: string) => text.split(/(<script\b[\s\S]*?<\/script>)/i)
+  const withoutStyles = (text: string) => parts(text).map((p, i) => (i % 2 ? p : p.replace(/<style[\s>][\s\S]*?<\/style>/gi, ''))).join('')
+  const hasStyle = (text: string) => parts(text).some((p, i) => !(i % 2) && /<style[\s>]/i.test(p))
+  const verdict = (file: string) => {
+    let text: string
+    try { text = readFileSync(file, 'utf8') } catch { return { styleOnly: false, linksChanged: false } }
+    const known = verdicts.get(file)
+    if (known?.text === text) return known
+    const before = compiledSource.get(file)
+    const linksChanged = before !== undefined && hasStyle(before) !== hasStyle(text)
+    // A first <style>, or the last one gone, isn't style-only either: the page needs a link added or removed.
+    const styleOnly = before !== undefined && !linksChanged && hasStyle(text) && withoutStyles(before) === withoutStyles(text)
+    const result = { text, styleOnly, linksChanged }
+    verdicts.set(file, result)
+    return result
+  }
   return {
     compiled: (file, source) => { compiledSource.set(file, source) },
-    styleOnly(file) {
-      let text: string
-      try { text = readFileSync(file, 'utf8') } catch { return false }
-      const known = verdicts.get(file)
-      if (known?.text === text) return known.styleOnly
-      const before = compiledSource.get(file)
-      // A first <style>, or the last one gone: the pages' stylesheet links change, so it isn't style-only.
-      const verdict = before !== undefined && hasStyle(before) && hasStyle(text) && withoutStyles(before) === withoutStyles(text)
-      verdicts.set(file, { text, styleOnly: verdict })
-      return verdict
-    },
+    styleOnly: (file) => verdict(file).styleOnly,
+    linksChanged: (file) => verdict(file).linksChanged,
   }
 }
 
@@ -53,6 +61,8 @@ export function hotUpdate(environment: string, { file, modules, server }: HotUpd
   const mod = env.moduleGraph.getModuleById(entry)
   if (mod) env.moduleGraph.invalidateModule(mod)
   if (isRunnableDevEnvironment(env)) { const evaluated = env.runner.evaluatedModules.getModuleById(entry); if (evaluated) env.runner.evaluatedModules.invalidateModule(evaluated) }
-  if ([...(server.environments.client.moduleGraph.getModulesByFile(file) ?? [])].some((m) => m.id && m.type === 'js')) return
+  // An island swaps itself in place, but its swap adds no <link>: a first <style> (or the last one gone) reloads.
+  const island = [...(server.environments.client.moduleGraph.getModulesByFile(file) ?? [])].some((m) => m.id && m.type === 'js')
+  if (island && !(isComponent(file) && edits.linksChanged(file))) return
   server.environments.client.hot.send({ type: 'full-reload' })
 }
