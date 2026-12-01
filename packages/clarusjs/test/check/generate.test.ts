@@ -510,3 +510,9 @@ test('#594 review: a script error that mentions @input doesn\'t make tolerant re
   expect(errors).toEqual([expect.objectContaining({ message: expect.stringMatching(/^TypeScript syntax in a <script>.*a type annotation/) })])
   expect(result!.code).toMatch(/\bn: number/) // the input is still there
 })
+
+test('effect() without an import type-checks, as state() and derived() do; its callback\'s cleanup and its stop are typed', () => {
+  expect(check({
+    'a.tscl': '<script lang="ts">\n  let n = state(0)\n  function wire(el: HTMLElement): () => void {\n    const stop = effect(() => { el.textContent = String(n); return () => {} })\n    return stop\n  }\n</script>\n<p [use]="wire" (click)="n++">x</p>\n',
+  })).toEqual([])
+})

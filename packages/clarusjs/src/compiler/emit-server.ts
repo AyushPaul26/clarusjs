@@ -32,6 +32,8 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   for (const imp of ir.imports) out += `import { render as ${renderName(imp.name)} } from '${imp.from}${renderImports ? '?render' : ''}'\n`
   for (const d of ir.dataImports) out += `import ${d.clause} from '${d.from}'\n`
   for (const line of ir.scriptImports) out += `${line}\n`
+  // effect() used without an import: the runtime's, as on the client (it runs once while the script runs)
+  if (ir.effect) out += `import { effect } from 'clarusjs/runtime'\n`
   for (const line of ir.server?.imports ?? []) out += `${line}\n`
 
   // An island carries the class its parent passed to the browser, which re-renders its blocks with it.

@@ -216,6 +216,20 @@ export function wrapExpr(expr: string): string {
   return t === 'SequenceExpression' || t === 'ObjectExpression' ? `(${expr})` : expr
 }
 
+/**
+ * Whether a script calls a runtime function it didn't import or declare at its top level: effect(), which (like
+ * state() and derived()) a script uses without importing. `imports` are the script's import statements.
+ */
+export function usesRuntime(code: string, imports: readonly string[], name: string): boolean {
+  if (scriptNames(code).has(name) || imports.some((line) => scriptNames(line).has(name))) return false
+  let found = false
+  print(parseScript(code), code, (node, parent, key) => {
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === name && !isBinding(parent, key)) found = true
+    return undefined
+  })
+  return found
+}
+
 /** Names declared at the top level of <script>: variables, functions, classes. */
 export function scriptNames(code: string): Set<string> {
   const names = new Set<string>()

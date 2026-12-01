@@ -10,7 +10,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { modifierError, splitEvent } from '../compiler/events.ts'
 import { outerIndexIn } from '../compiler/loops.ts'
 import { FOR_IMPLICIT, parse, type Attr, type Script, type TemplateNode, type Transition } from '../compiler/parse.ts'
-import { checkScript, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports } from '../compiler/script.ts'
+import { checkScript, providesIn, referencesNames, scriptAnnotations, scriptTypeImports, splitImports, usesRuntime } from '../compiler/script.ts'
 
 /**
  * [virtual offset, length, source offset, exact, source length]. Exact spans are verbatim copies (offsets map one to
@@ -81,6 +81,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit('declare function state<T>(value: T): T extends never[] ? any[] : T\n')
   emit('declare function derived<T>(fn: () => T): T\n')
   emit('declare function shared<T>(store: { get(): T }): T\n')
+  // effect() is used without importing it too (the compiler adds the import); not when the script imports it itself
+  if (parsed.script && usesRuntime(parsed.script.code, [], 'effect')) emit('declare function effect(fn: () => void | (() => void)): () => void\n')
   emit('declare function __cl_use(value: unknown): void\n')
   emit('declare const __cl_bool: boolean\n') // a row's $first…: boolean, not narrowed to false
   // @transition (name, options): typed as clarusjs/motion takes them. Declared only where used, so a file without one
