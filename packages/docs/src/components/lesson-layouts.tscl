@@ -1,0 +1,34 @@
+{{-- A picture of the two lesson layouts (guide/docs-theme): a step's text and code beside each other, or in reading order.
+  Drawn with boxes, so it can't fall behind the theme the way a screenshot would. Static. --}}
+<div class="lesson-layouts">
+  <figure class="ll-split">
+    <div class="ll-page">
+      <div class="ll-text"><b>Step text</b><i></i><i></i><i></i><i></i></div>
+      <div class="ll-side"><span class="ll-code">code</span><span class="ll-result">result</span></div>
+    </div>
+    <figcaption><code>'split'</code>: text on the left, its code and results beside it</figcaption>
+  </figure>
+  <figure class="ll-stacked">
+    <div class="ll-page">
+      <div class="ll-text"><b>Step text</b><i></i><i></i></div>
+      <span class="ll-code">code</span>
+      <div class="ll-text"><i></i><i></i></div>
+      <span class="ll-result">result</span>
+    </div>
+    <figcaption><code>'stacked'</code>: everything in reading order, as on a phone</figcaption>
+  </figure>
+</div>
+
+<style scoped>
+  .lesson-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
+  figure { margin: 0; }
+  .ll-page { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; min-height: 150px; align-content: start; }
+  .ll-split .ll-page { grid-template-columns: 1fr 1fr; }
+  .ll-text, .ll-side { display: grid; gap: 6px; align-content: start; }
+  .ll-text b { font-size: 12px; }
+  .ll-text i { display: block; height: 6px; border-radius: 3px; background: var(--rule); }
+  .ll-code, .ll-result { display: block; padding: 10px; border-radius: 6px; font: 12px var(--font-mono, monospace); }
+  .ll-code { background: var(--accent-soft); color: var(--accent); }
+  .ll-result { border: 1px dashed var(--rule); }
+  figcaption { margin-top: 6px; font-size: 13px; }
+</style>
