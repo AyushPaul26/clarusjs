@@ -145,6 +145,31 @@ A `(name)` the component doesn't declare as an event is the DOM event on what it
 
 For a value the child edits, like a form field, bind it two ways with a model instead (`model<T>()`, see [Forms](./forms.md)). Use both together when the parent needs the value and to hear what happened.
 
+## On an element: `[use]`
+
+`[use]="fn"` hands an element to a function once the island attaches, for what a template can't say: focus it, measure it, start a third-party widget on it, or wire a behaviour from [`@clarusjs/ui-primitives`](/guide/ui-primitives).
+
+```tscl
+<script lang="ts">
+  function grow(el: HTMLTextAreaElement) {
+    const fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' }
+    el.addEventListener('input', fit)
+    fit()
+    return () => el.removeEventListener('input', fit) // when the element goes
+  }
+</script>
+<textarea [use]="grow"></textarea>
+```
+
+- **`fn(element)` runs in the browser,** once, after the island (or the `@if` branch, or the `@for` row) around it is wired, so it can set state the island shows. Not again when state it reads changes. On the server nothing runs: the element renders as written, with a `data-cl-u` marker.
+- **What it returns, a function, runs when the element goes:** its `@if` branch closes, its `@for` row is removed, or the island leaves the page.
+- **Several:** `[use]="[focusReturn, grow]"` runs each, and each one's cleanup.
+- **Typed by the element:** `clarusjs check` types `el` by its tag, so `(el) => el.rows` on a `<p>` is an error.
+- **It makes the component an island,** script or not: the function runs in the browser.
+- **Not in a fill that receives data** from an island's `<slot>` (`@slot('x', { item }) { … }`), as with handlers there ([Slots](/guide/slots)): put the element outside the `@slot`.
+
+All of an island's cleanups, and when each runs, are listed in the [runtime reference](/reference/runtime#when-cleanups-run).
+
 ## The window and the document
 
 To listen beyond the island, for a shortcut or a resize, add the listener in the script and remove it when the island goes away:
@@ -162,7 +187,7 @@ To listen beyond the island, for a shortcut or a resize, add the listener in the
 </script>
 ```
 
-The script also runs on the server, where there is no `window`: `browser` (from `clarusjs/runtime`) is true only in the browser. `onDispose` runs when the island is removed, after a navigation for example.
+The script also runs on the server, where there is no `window`: `browser` (from `clarusjs/runtime`) is true only in the browser. `onDispose` runs when the island is removed, after a navigation for example ([when cleanups run](/reference/runtime#when-cleanups-run)).
 
 ## Timers: a live clock
 
