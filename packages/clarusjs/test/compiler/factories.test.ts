@@ -117,3 +117,21 @@ test('review (#670): an island sends a context only if the provider opted in too
   const sneaky = compile(reader('sneakyKey'), { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
   await expect((async () => (await importCode(sneaky, 'cx-sneaky', deps)).render({}, undefined, { cx: { session: 'x', [Symbol.for('clarusjs.publicContext')]: new Set(['session']) } }))()).rejects.toThrow(/isn't public/)
 })
+
+test('a script holding only props(), context() and types leaves the component static: nothing ships', async () => {
+  const badge = `<script lang="ts">
+  import { themeKey } from './keys.ts'
+  interface Props { label: string; tone?: 'neutral' | 'danger' }
+  const props = props<Props>(() => ({ tone: 'neutral' }))
+  const theme = context(themeKey, () => 'light')
+</script>
+<span [data-tone]="props.tone" [class]="theme">{{ props.label }}</span>
+`
+  expect(compile(badge, { file: 'badge.tscl', target: 'client' }).code.trim()).toBe('export {}')
+  const server = compile(badge, { file: 'badge.tscl', target: 'server' }).code
+  const html = await (await importCode(server, 'static-badge', { './keys.ts': 'export const themeKey = { name: "theme" }\n' })).render({ label: 'New' }, undefined, { cx: { theme: 'dark' } })
+  expect(html).not.toContain('<cl-island')
+  expect(html).toMatch(/<span data-tone="neutral" class="dark[^"]*">New<\/span>/) // a private key is fine: nothing reaches the page but the HTML
+  // model() or events() still make an island (the parent binds it, or it sends)
+  expect(compile('<script lang="ts">\n  let open = model<boolean>(() => false)\n</script>\n<p>{{ open }}</p>', { file: 'm.tscl', target: 'client' }).code).toContain('export function attach')
+})

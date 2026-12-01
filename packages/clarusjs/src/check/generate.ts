@@ -254,7 +254,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   }
   // @context (#465): typed like an input, read from the components around this one.
   // An island reads context only through a public key (its value is written into the page): a type error at the key.
-  const island = !!parsed.script || parsed.inputs.some((i) => i.model)
+  // (as the compiler decides it: a script with code beyond imports and declarations, events, or a model)
+  const island = (!!script && (/\S/.test(script.body) || parsed.events.length > 0)) || parsed.inputs.some((i) => i.model)
   for (const c of parsed.contexts) {
     if (island && c.key) {
       emit('  __cl_publicKey(')
