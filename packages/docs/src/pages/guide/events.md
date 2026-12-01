@@ -2,7 +2,7 @@
 title: "Events"
 group: "Interactivity"
 order: 6
-description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with @event and emit(), and listen to the window or document."
+description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with events() and emit(), and listen to the window or document."
 ---
 
 # Events
@@ -68,28 +68,30 @@ Events that happen before an island's code has loaded are not lost. A click, key
 
 ## From a child island to its parent
 
-Inputs go down; events go up. A component declares what it sends with `@event`, and sends it from its script with `emit()`. The parent handles it on the component's tag, like an element's event:
+Inputs go down; events go up. A component declares what it sends in its script with `events<T>()`, one event per member of `T`, and sends one with `emit()`. The parent handles it on the component's tag, like an element's event:
 
 ```tscl
 {{-- star-rating.tscl --}}
-@event rate: number
-<script>
+<script lang="ts">
+  const emit = events<{ rate: number; close: void }>()
   let stars = state(0)
-  function pick(n, event) {
+  function pick(n: number, event: MouseEvent) {
     if (emit('rate', n, { reason: 'click', event })) stars = n
   }
 </script>
-@for (n of [1, 2, 3, 4, 5]; track n) {
-  <button (click)="pick(n, $event)">{{ n <= stars ? '★' : '☆' }}</button>
-}
+<div class="stars">
+  @for (n of [1, 2, 3, 4, 5]; track n) {
+    <button (click)="pick(n, $event)">{{ n <= stars ? '★' : '☆' }}</button>
+  }
+</div>
 
 {{-- the parent island --}}
 <starRating (rate)="rating = $event" />
 ```
 
-- **`$event` is the value** the child sent (typed by its `@event`), and **`$info`** has the rest: `reason` (why it happened, as the child names it), `event` (the DOM event behind it, if any) and `cancel()`.
+- **`$event` is the value** the child sent (typed by its member in `events<T>()`), and **`$info`** has the rest: `reason` (why it happened, as the child names it), `event` (the DOM event behind it, if any) and `cancel()`.
 - **`$info.cancel()` vetoes it:** the child's `emit()` returns `false`, so the child can skip the change. The parent says no without taking the value over (no two-way binding needed).
-- **`@event close`**, without a type, sends no value: `emit('close')`.
+- **`close: void`** sends no value: `emit('close')`.
 - An event goes to the parent island and stops there. It isn't a DOM event the page sees: a child's `(change)` is never confused with an `<input>`'s inside it.
 - `clarusjs check` checks both sides: the value `emit()` gets, and what the parent does with `$event`. A misspelled `(chnage)` is an error.
 - The parent must be an island (its handler runs in the browser), and the child too (it emits from its script).
@@ -97,12 +99,29 @@ Inputs go down; events go up. A component declares what it sends with `@event`, 
 
 The [forms demo](/guide/forms) uses both: the text fields send `(blur)`, and the languages combobox sends `(change)`, which the form cancels past three languages.
 
-## Events on what a component renders
+### Without a script
 
-A `(name)` the component doesn't declare with `@event` is the DOM event on what it renders, as in Vue: `(click)` on a button component is a click on its `<button>`, and `$event` is the `MouseEvent`.
+A component can declare its events with `@event` lines instead, at the top of the file, and send them from a JavaScript `<script>` with `emit()`. They're the same events to the parent:
 
 ```tscl
-{{-- components/like-button.tscl: no script, no @event --}}
+@event rate: number
+@event close
+<script>
+  let stars = state(0)
+  function pick(n, event) {
+    if (emit('rate', n, { reason: 'click', event })) stars = n
+  }
+</script>
+```
+
+`@event close`, without a type, sends no value.
+
+## Events on what a component renders
+
+A `(name)` the component doesn't declare as an event is the DOM event on what it renders, as in Vue: `(click)` on a button component is a click on its `<button>`, and `$event` is the `MouseEvent`.
+
+```tscl
+{{-- components/like-button.tscl: no script, no events of its own --}}
 <button type="button" class="like"><slot /></button>
 
 {{-- the parent island --}}
@@ -112,11 +131,11 @@ A `(name)` the component doesn't declare with `@event` is the DOM event on what 
 <fallthroughDemo />
 
 - **Any DOM event that bubbles:** `(click)`, `(keydown)`, `(input)`… It's heard as it bubbles up from what the component renders, so a click on anything inside counts, content you pass it included. Events that don't bubble never arrive, so `clarusjs check` reports them: use `(focusin)` and `(focusout)` for focus and blur, `(mouseover)` and `(mouseout)` for entering and leaving.
-- **A declared `@event` wins:** a component that declares `@event click` sends its own `click` (with its value); the DOM click on it doesn't also reach you.
-- **Checked:** `clarusjs check` types `$event` as that DOM event and reports a name that is neither an `@event` nor a DOM event (`(clik)`).
+- **A declared event wins:** a component that declares a `click` event sends its own `click` (with its value); the DOM click on it doesn't also reach you.
+- **Checked:** `clarusjs check` types `$event` as that DOM event and reports a name that is neither one of its events nor a DOM event (`(clik)`).
 - The parent must be an island; the component itself needs no script.
 
-For a value the child edits, like a form field, bind it two ways with `@model` instead (see [Forms](./forms.md)). Use both together when the parent needs the value and to hear what happened.
+For a value the child edits, like a form field, bind it two ways with a model instead (`model<T>()`, see [Forms](./forms.md)). Use both together when the parent needs the value and to hear what happened.
 
 ## The window and the document
 

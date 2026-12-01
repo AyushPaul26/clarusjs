@@ -2,12 +2,12 @@
 title: "Forms"
 group: "Interactivity"
 order: 7
-description: "Bind form fields two ways with [(value)] and @model, keep one state object, and reset or undo without cloning."
+description: "Bind form fields two ways with [(value)] and model(), keep one state object, and reset or undo without cloning."
 ---
 
 # Forms
 
-<p class="lead">A form is one piece of state, written back as people type. <code>[(value)]</code> binds a field two ways; field components declare the input they may write with <code>@model</code>.</p>
+<p class="lead">A form is one piece of state, written back as people type. <code>[(value)]</code> binds a field two ways; field components declare the input they may write with <code>model&lt;T&gt;()</code>.</p>
 
 ## Native fields
 
@@ -36,21 +36,38 @@ The target is a state variable or a property path of one. A write replaces the s
 
 ## Field components
 
-Inputs are read-only: a component never writes what its parent gives it. The one exception is a `@model` input, which a parent binds with `[(…)]`:
+Inputs are read-only: a component never writes what its parent gives it. The one exception is a model, declared in its script with `model<T>()`, which a parent binds with `[(…)]`:
 
 ```tscl
 {{-- text-field.tscl --}}
-@input label: string
-@model value: string = ''
+<script lang="ts">
+  const { label } = props<{ label: string }>()
+  /** The field's text. */
+  let value = model<string>(() => '')
+</script>
 <label>{{ label }} <input [(value)]="value"></label>
 
 {{-- the form --}}
 <textField [label]="'Name'" [(value)]="form.name" />
 ```
 
+The model is named like its variable: `let value` is the model `value`, bound as `[(value)]`. Its default is a function returning it, used when no parent binds it.
+
 When the field writes `value`, the write goes to the form, which updates its state, and the new value comes back to the field as an input, in place. The form stays the one owner of the data. A field with no parent binding it (an island on its own) keeps the value itself.
 
-`clarusjs check` makes sure `[(x)]` names a `@model` of that component, and that the target can be written: binding to a read-only input is an error.
+`clarusjs check` makes sure `[(x)]` names a model of that component, and that the target can be written: binding to a read-only input is an error.
+
+### Without a script
+
+A component without a script declares a model with `@model`, as it declares inputs with `@input`. It's the same model to the parent:
+
+```tscl
+@input label: string
+@model value: string = ''
+<label>{{ label }} <input [(value)]="value"></label>
+```
+
+A model makes a component an island even without a script: it writes its value back to the parent.
 
 ## A combobox
 
@@ -66,7 +83,7 @@ A text field that filters a list as you type, for one pick or several. It's a pa
 
 - **Keyboard:** ↑ and ↓ move through the options, Home and End jump, Enter picks, Esc closes, and Backspace in an empty search removes the last pick.
 - **Accessible:** the input is a `role="combobox"` that points to its `role="listbox"`; the highlighted option is its `aria-activedescendant`, picked ones are `aria-selected`, and "No match" is announced.
-- **Two `@model`s:** `value` (a string) and `values` (a list). Each binds two ways with its own type, so `clarusjs check` knows a single pick is a string.
+- **Two models:** `value` (a string) and `values` (a list). Each binds two ways with its own type, so `clarusjs check` knows a single pick is a string.
 - **Options from the server:** give `[src]` a URL instead of `[options]`. Typing asks `src?q=<search>` for a JSON list of `{ value, label }`, 200 ms after the last key; each search is cached, and an older one in flight is cancelled when a newer one starts (it's a [`resource()`](/guide/fetching)). "Searching…" and errors show in its status line. The demo's City searches [an endpoint](https://github.com/forinda/clarusjs/blob/main/packages/docs/src/pages/api/demo-cities.ts) of this site.
 - **Give each one its own `id`:** its listbox and options are named after it.
 
@@ -124,7 +141,7 @@ The same pieces scale: one state object for the whole form, sections as nested o
 - **Derived values** such as totals are `derived()`. They recompute when the parts they read change, and nothing else does.
 - **Validation** is the forms engine's: `form(order, { schema })` on `[engine]` puts each error on the field with its path, once the field was left or after a submit ([Form validation](/guide/form-validation)). Keep the schema in a `.ts` module so the server can run the same rules. A component that shows its own error, like `textField`, gets the message from `f.error(path)` and when to show it from `f.shown(path)`. `f.dirty` says whether anything differs from the start, for an "unsaved changes" note.
 - **Text in, numbers out.** `[(value)]` writes the field's text, as the browser gives it. Convert where you compute (`Number(line.qty)`), or keep a number in state with `(input)="qty = $event.target.valueAsNumber"`.
-- **Sections as components.** A section with many fields can be its own component with an object `@model`: `<addressFields [(value)]="order.shipping" />`, where its fields bind `[(value)]="value.street"`. Each write replaces the section, which writes it back to the order.
+- **Sections as components.** A section with many fields can be its own component with an object model (`let value = model<Address>()`): `<addressFields [(value)]="order.shipping" />`, where its fields bind `[(value)]="value.street"`. Each write replaces the section, which writes it back to the order.
 - **Submitting.** With the engine, its `submit` gets the one object once everything is valid, and server errors it returns land on their fields. Without it, `(submit.prevent)="send(order)"` posts the object as JSON and keeps the page where it is (`.prevent`: [Events](/guide/events#modifiers)). Without JavaScript the form still posts the usual way.
 - **Unbound fields.** A form whose fields aren't bound one by one reads them on submit with `$values`: `(submit.prevent)="send($values)"` gets `{ email: '…', tags: ['a', 'b'] }`, by each field's `name`. A name used more than once gives a list, and the button that submitted counts, as when the form posts.
 
