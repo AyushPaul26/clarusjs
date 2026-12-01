@@ -10,7 +10,7 @@ test('frontmatter title and description go to the layout, with the route as path
   const out = page('---\ntitle: Intro\ndescription: "What it is, and why"\n---\n\nHello *world*.\n')
   expect(out).toBe([
     "@import cl-layout from '/src/layouts/docs.tscl'",
-    '<cl-layout [title]="\'Intro\'" [description]="\'What it is, and why\'" [path]="\'/guide/intro\'"><p>Hello <em>world</em>.</p>',
+    '<cl-layout [title]="\'Intro\'" [description]="\'What it is, and why\'" [path]="\'/guide/intro\'" [frontmatter]="JSON.parse(\'{\\u0022title\\u0022:\\u0022Intro\\u0022,\\u0022description\\u0022:\\u0022What it is, and why\\u0022}\')"><p>Hello <em>world</em>.</p>',
     '</cl-layout>',
     '',
   ].join('\n'))
@@ -182,4 +182,13 @@ test('without a layout to pass them to, the title (templated) and description go
   expect(off).toContain('<cl-head><title>Bare</title></cl-head>')
   // With a layout, they go to it as before, not into the head.
   expect(page('---\ntitle: Intro\ndescription: d\n---\n\nHi\n')).not.toContain('<cl-head>')
+})
+
+test('#658: the layout gets the page\'s frontmatter as one prop', () => {
+  const out = page('---\ntitle: It\'s "x"\nlessonLayout: split-reverse\ndate: 2026-01-01\ntags: [a, b]\n---\n# T\n')
+  const expr = out.match(/\[frontmatter\]="([^"]*)"/)?.[1]
+  expect(expr).toMatch(/^JSON\.parse\(/)
+  expect(new Function(`return ${expr}`)()).toEqual({ title: 'It\'s "x"', lessonLayout: 'split-reverse', date: '2026-01-01', tags: ['a', 'b'] })
+  // No frontmatter, no prop.
+  expect(page('# T\n')).not.toContain('[frontmatter]')
 })
