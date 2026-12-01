@@ -6,10 +6,14 @@ import { expect, test, vi } from 'vitest'
 vi.setConfig({ testTimeout: 30_000 })
 
 const signals = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
+const context = resolve(import.meta.dirname, '../../src/runtime/context.ts')
 const store = `import { derived, shared, state } from ${JSON.stringify(signals)}
 export const items = state<string[]>([])
 export const mine = shared(items)
 export const count = derived(() => items.get().length)
+import { contextKey } from ${JSON.stringify(context)}
+export const tabsKey = contextKey<{ value: string }>('tabs')
+export const themeKey = contextKey<'light' | 'dark'>('theme', { public: true })
 `
 
 function hover(name: string): string {
@@ -32,4 +36,9 @@ test('a state and a shared store are Signal<T> on hover, a derived value ReadSig
   expect(hover('items')).toBe('const items: Signal<string[]>')
   expect(hover('mine')).toBe('const mine: Signal<string[]>')
   expect(hover('count')).toBe('const count: ReadSignal<number>')
+})
+
+test('a context key is ContextKey<T> on hover, a public one PublicContextKey<T>', () => {
+  expect(hover('tabsKey')).toBe('const tabsKey: ContextKey<{\n    value: string;\n}>')
+  expect(hover('themeKey')).toBe('const themeKey: PublicContextKey<"light" | "dark">')
 })
