@@ -203,17 +203,23 @@ test('a failure before the URL changed loads the new page normally (not a reload
   expect(reload).not.toHaveBeenCalled()
 })
 
-test('back/forward and reloads change the URL at once; a browser without precommit handlers only runs handler', async () => {
-  for (const navigationType of ['traverse', 'reload']) {
-    const e = event(`http://x/${navigationType}`, { navigationType })
-    onNavigate(e, () => render)
-    expect(e.precommit, navigationType).toBeUndefined()
-    await e.handler!()
-  }
+test('back/forward change the URL at once; a browser without precommit handlers only runs handler', async () => {
+  const e = event('http://x/traverse', { navigationType: 'traverse' })
+  onNavigate(e, () => render)
+  expect(e.precommit).toBeUndefined()
+  await e.handler!()
   const old = event('http://x/old-browser')
   onNavigate(old, () => render)
   await old.handler!() // precommitHandler ignored: the URL changed at once, and the page still renders
-  expect(rendered).toEqual(['/traverse', '/reload', '/old-browser'])
+  expect(rendered).toEqual(['/traverse', '/old-browser'])
+})
+
+test('a reload is a real reload: location.reload() (the dev server\'s too) runs the page\'s scripts again', () => {
+  const e = event('http://x/page', { navigationType: 'reload' })
+  const pick = vi.fn(() => render)
+  onNavigate(e, pick)
+  expect(e.handler).toBeUndefined() // not intercepted
+  expect(pick).not.toHaveBeenCalled()
 })
 
 test('the page’s own replaceState while a held URL loads is left alone, and the navigation goes on to its page', async () => {

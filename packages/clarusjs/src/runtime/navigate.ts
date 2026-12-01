@@ -50,7 +50,8 @@ export function takeOver(pick: Pick): void {
 export function onNavigate(e: NavigateEvent, pick: Pick): void {
   // A #hash, and the page's own history.pushState/replaceState (same-document push or replace), are never a page
   // load, except while a swap runs after its URL changed: they abort it, so this navigation shows the new page.
-  if (!e.canIntercept || e.hashChange || e.downloadRequest != null || e.formData) return
+  // A reload is a reload (location.reload(), the dev server's after an edit): the page's scripts run again.
+  if (!e.canIntercept || e.hashChange || e.downloadRequest != null || e.formData || e.navigationType == 'reload') return
   // Push and replace (same-document ones too: never reloads; back/forward is a traverse).
   const hold = /^(p|rep)/.test(e.navigationType)
   if (e.destination.sameDocument && hold && !swapping) {
