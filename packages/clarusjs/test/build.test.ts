@@ -5,6 +5,7 @@ import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createBuilder } from 'vite'
 import { beforeAll, expect, test } from 'vitest'
+import clarusjs from '../src/vite/plugin.ts'
 import { routeToFile } from '../src/vite/build.ts'
 import { unscoped } from './helpers.ts'
 
@@ -164,6 +165,23 @@ test('size budget: all the JavaScript the fixture site ships stays within 7.25 K
   const total = files.reduce((n, f) => n + gz(resolve(client, 'assets', f)), 0)
   expect(total, `${total} B gzip`).toBeLessThanOrEqual(7.25 * KB)
 })
+
+// #659: under a base, an island that renders children also carries baseUrl() and baseAttrs() (the base on URL
+// attributes, each srcset candidate too): 314 B gzip, 7,506 B against 7,192 at '/'. Its own budget, 7.5 KB, rather than
+// raising the one at '/', which most sites are; docs/decisions.md has the smaller srcset parser that was set aside.
+test('size budget: the fixture site under a base (/docs/) stays within 7.5 KB gzip', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-site-base-'))
+  cpSync(resolve(root, 'src'), resolve(dir, 'src'), { recursive: true })
+  cpSync(resolve(root, 'public'), resolve(dir, 'public'), { recursive: true })
+  mkdirSync(resolve(dir, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '..'), resolve(dir, 'node_modules/clarusjs'), 'junction')
+  await (await createBuilder({ root: dir, configFile: false, base: '/docs/', logLevel: 'silent', plugins: [clarusjs()] })).buildApp()
+  const assets = resolve(dir, 'dist/client/assets')
+  const files = (readdirSync(assets, { recursive: true }) as string[]).filter((f) => f.endsWith('.js'))
+  const total = files.reduce((n, f) => n + gz(resolve(assets, f)), 0)
+  expect(readFileSync(resolve(dir, 'dist/client/index.html'), 'utf8')).toContain('/docs/assets/') // built under the base
+  expect(total, `${total} B gzip under /docs/`).toBeLessThanOrEqual(7.5 * KB)
+}, 120_000)
 
 test('no compiler or command-line code reaches the browser', () => {
   for (const f of (readdirSync(resolve(client, 'assets'), { recursive: true }) as string[]).filter((x) => x.endsWith('.js'))) {
