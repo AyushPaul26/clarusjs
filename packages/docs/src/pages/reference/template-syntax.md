@@ -27,6 +27,7 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `@import type { T } from './x'` | import types for inputs | [Inputs](/guide/inputs) |
 | `{{ expr }}` | print a value, escaped | [Holes](/guide/holes) |
 | `[name]="expr"`, `name="a {{ b }}"` | bind an attribute or a component input | [Attributes](/guide/attributes) |
+| `[use]="fn"`, `[use]="[a, b]"` | run `fn(element)` in the browser once the island attaches; the function it returns runs when the element goes | [Events](/guide/events#on-an-element-use) |
 | `(event)="handler"` | handle an event (islands); on a component, one of its events (`$event`, `$info`) | [Events](/guide/events) |
 | `@if (a) { } @else if (b) { } @else { }` | conditional branches | [Conditionals](/guide/conditionals) |
 | `@for (x of xs; track x.id) { } @empty { }` | repeat content | [Lists](/guide/lists) |
