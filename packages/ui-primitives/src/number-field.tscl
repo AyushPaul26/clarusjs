@@ -1,0 +1,134 @@
+{{--
+  Number field (#673): a native number input between − and + buttons. The browser gives it its spinbutton role, typing,
+  ↑ ↓, min/max/step validation and the form value, without JavaScript; the island adds the buttons, PageUp/PageDown
+  (ten steps), Home/End (min, max) and, with [wheel], the mouse wheel while it has focus. Steps land on the step grid
+  (counted from min) and stay within min and max. Bind the number with [(value)]: null when the field is empty.
+
+  <number-field id="qty" label="Quantity" [min]="1" [max]="99" [(value)]="order.qty" />
+
+  [format] (Intl.NumberFormat options) shows the value in a locale's form beside the field and gives screen readers
+  the same text (aria-valuetext): [format]="{ style: 'currency', currency: 'EUR' }" [locale]="'de-DE'". The locale is
+  fixed ('en' unless given) so the server and the browser write the same text.
+
+  Headless: data-part names each element (number-field, label, group, decrement, input, increment, value); the root
+  has data-disabled, and data-filled when there's a value.
+--}}
+<script lang="ts">
+  import { effect } from 'clarusjs/runtime'
+  const { id, label, name = '', placeholder = '', min, max, step = 1, disabled = false, required = false, wheel = false, format, locale = 'en' } = props<{
+    id: string
+    /** What the field is for; also names the − and + buttons ("Decrease Quantity"). */
+    label: string
+    /** Sends the value with a form. */
+    name?: string
+    /** Shown while the field is empty: an example of what goes in it. */
+    placeholder?: string
+    min?: number
+    max?: number
+    /** The step the buttons and keys move by, and the grid values snap to (counted from min, else 0). */
+    step?: number
+    disabled?: boolean
+    required?: boolean
+    /** The mouse wheel steps the value while the field has focus. */
+    wheel?: boolean
+    /** Intl.NumberFormat options: shows the value in this form beside the field, and as its aria-valuetext. */
+    format?: Intl.NumberFormatOptions
+    /** The locale for format. */
+    locale?: string
+  }>()
+  /** The number, or null when the field is empty. */
+  let value = model<number | null>(() => null)
+  // The value attribute stays the starting value, which a form reset puts back; the live value is set by wire().
+  const initial = value
+
+  const formatted = derived(() => (format && value !== null ? new Intl.NumberFormat(locale, format).format(value) : ''))
+
+  // The native input's step grid (HTML's step base): counted from min, else the starting value, else 0. Values are
+  // base + k × step for whole k, and min/max bound k, so a step never lands off the grid or past a bound.
+  const base = min ?? initial ?? 0
+  /** Decimal places of n, exponent notation too (1e-7: 7). */
+  const places = (n: number): number => {
+    const [mantissa, exponent = '0'] = String(n).toLowerCase().split('e')
+    return Math.max(0, (mantissa!.split('.')[1] ?? '').length - Number(exponent))
+  }
+  const digits = Math.max(places(step), places(base))
+  const ε = 1e-9 // (0.6 − 0) / 0.2 is 2.9999999999999996
+  const lowest = min === undefined ? -Infinity : Math.ceil((min - base) / step - ε)
+  const highest = max === undefined ? Infinity : Math.floor((max - base) / step + ε)
+  const at = (k: number): number => Number((base + k * step).toFixed(digits))
+  /** n on the grid, within the admissible steps, without floating-point noise (0.1 + 0.2). */
+  function snap(n: number): number {
+    return at(Math.min(highest, Math.max(lowest, Math.round((n - base) / step))))
+  }
+  const atMin = derived(() => value !== null && lowest !== -Infinity && value <= at(lowest))
+  const atMax = derived(() => value !== null && highest !== Infinity && value >= at(highest))
+  function stepBy(steps: number): void {
+    if (disabled) return
+    value = value === null ? snap(base) : snap(value + steps * step)
+  }
+  const read = (input: HTMLInputElement): number | null => (input.value === '' || Number.isNaN(input.valueAsNumber) ? null : input.valueAsNumber)
+
+  function key(event: KeyboardEvent): void {
+    const jump: Record<string, () => void> = {
+      PageUp: () => stepBy(10),
+      PageDown: () => stepBy(-10),
+      Home: () => { if (min !== undefined && !disabled) value = min },
+      End: () => { if (max !== undefined && !disabled) value = max },
+    }
+    if (!jump[event.key]) return // ↑ ↓ and typing are the browser's
+    event.preventDefault()
+    jump[event.key]!()
+  }
+
+  function wire(input: HTMLInputElement): () => void {
+    const typed = () => { value = read(input) }
+    const scrolled = (event: WheelEvent) => {
+      if (!wheel || document.activeElement !== input || !event.deltaY) return
+      event.preventDefault()
+      stepBy(event.deltaY < 0 ? 1 : -1)
+    }
+    // A form reset puts back the value the field started with, without an input event.
+    const reset = (event: Event) => { if (event.target === input.form) setTimeout(typed) }
+    input.addEventListener('input', typed)
+    input.addEventListener('wheel', scrolled, { passive: false })
+    document.addEventListener('reset', reset)
+    // The value into the field only when it differs from what's typed: "1." reads as empty and must stay as typed.
+    const stop = effect(() => {
+      const now = read(input)
+      if (value !== now) input.value = value === null ? '' : String(value)
+    })
+    return () => {
+      input.removeEventListener('input', typed)
+      input.removeEventListener('wheel', scrolled)
+      document.removeEventListener('reset', reset)
+      stop()
+    }
+  }
+</script>
+
+<div data-part="number-field" [data-disabled]="disabled ? '' : false" [data-filled]="value !== null ? '' : false">
+  <label [for]="id" data-part="label">{{ label }}</label>
+  <div data-part="group">
+    <button type="button" data-part="decrement" [aria-label]="'Decrease ' + label" tabindex="-1" [disabled]="disabled || atMin" (click)="stepBy(-1)">−</button>
+    <input
+      [id]="id"
+      type="number"
+      data-part="input"
+      [min]="min"
+      [max]="max"
+      [step]="step"
+      [name]="name || undefined"
+      [placeholder]="placeholder || undefined"
+      [required]="required"
+      [disabled]="disabled"
+      [value]="initial ?? undefined"
+      [aria-valuetext]="formatted || undefined"
+      (keydown)="key($event)"
+      [use]="wire"
+    />
+    <button type="button" data-part="increment" [aria-label]="'Increase ' + label" tabindex="-1" [disabled]="disabled || atMax" (click)="stepBy(1)">+</button>
+  </div>
+  @if (formatted) {
+    <output [for]="id" data-part="value" aria-hidden="true">{{ formatted }}</output>
+  }
+</div>

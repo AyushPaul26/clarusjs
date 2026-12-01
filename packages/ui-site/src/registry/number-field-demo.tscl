@@ -1,0 +1,31 @@
+@import './number-field.css'
+@import uiNumberField from '@clarusjs/ui-primitives/number-field.tscl'
+
+<script lang="ts">
+  // null when a field is emptied
+  let guests = state<number | null>(2)
+  let price = state<number | null>(1234.5)
+</script>
+
+<div class="demo">
+  <uiNumberField id="demo-guests" label="Guests" name="guests" placeholder="2" [min]="1" [max]="12" [(value)]="guests" />
+  <uiNumberField id="demo-price" label="Price" placeholder="0.00" [min]="0" [step]="0.5" [format]="{ style: 'currency', currency: 'EUR' }" [locale]="'de-DE'" [(value)]="price" />
+  <p>
+    Guests: <span class="out">{{ guests ?? 'none' }}</span>, price: <span class="out">{{ price ?? 'none' }}</span>
+  </p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-4);
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  p {
+    margin: 0;
+  }
+</style>
