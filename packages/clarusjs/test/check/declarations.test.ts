@@ -68,3 +68,17 @@ test('review (#670): views.d.ts carries a <script lang="ts">\'s own types and ty
   expect(out).toContain('type Row = import("../src/explained.ts").Row')
   expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
 })
+
+test('review (#670): a script type that names a value import with typeof still resolves in views.d.ts', () => {
+  const root = resolve(import.meta.dirname, '../../../docs')
+  const source = `<script lang="ts">
+  import { sidebar } from '~/sidebar.ts'
+  interface Props { nav: typeof sidebar }
+  const props = props<Props>()
+</script>
+<p>{{ props.nav }}</p>
+`
+  const out = viewsDeclaration([{ file: 'src/components/nav-card.tscl', source }])
+  expect(out).toContain('const sidebar: typeof import("../src/sidebar.ts").sidebar')
+  expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
+})

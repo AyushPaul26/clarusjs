@@ -607,9 +607,21 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     const scriptImports = [parsed.script, parsed.serverScript].flatMap((s) => s?.typeImports ?? [])
       .map((imp) => /^import\s+type\s+(\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s+(['"])(.+?)\2/.exec(imp.text))
       .filter((m): m is RegExpExecArray => !!m).map((m) => ({ clause: m[1]!, from: m[3]! }))
+    // Relative paths are written from .clarusjs/, one level below the project root; so is the built-in ~/ (src/), which
+    // needs no paths entry. Other aliases stay as written: the project's own paths resolve them.
+    const fromHere = (spec: string) => (spec.startsWith('.') ? `../${joinPath(file.split('/').slice(0, -1).join('/'), spec)}` : spec.startsWith('~/') ? `../src/${spec.slice(2)}` : spec)
+    // A value import a script type names with typeof (theme: typeof themeKey): declared by its type, never imported.
+    const scriptTypes = [parsed.script, parsed.serverScript].flatMap((s) => (s?.typeDecls ?? []).map((d) => d.text)).join('\n') + parsed.inputs.map((i) => i.type).join('\n')
+    for (const s of [parsed.script, parsed.serverScript]) {
+      if (!s?.ts) continue
+      for (const m of s.code.matchAll(/^\s*import\s+(\{[^}]*\}|[\w$]+)\s+from\s+(['"])(.+?)\2/gm)) {
+        const names = m[1]!.startsWith('{')
+          ? m[1]!.slice(1, -1).split(',').map((p) => p.trim()).filter(Boolean).map((p) => { const [name, local = name] = p.split(/\s+as\s+/).map((x) => x.trim()); return { name: name!, local: local! } })
+          : [{ name: 'default', local: m[1]! }]
+        for (const { name, local } of names) if (new RegExp(`\\btypeof\\s+${local.replace(/\$/g, '\\$')}\\b`).test(scriptTypes)) body.push(`  const ${local}: typeof import(${JSON.stringify(fromHere(m[3]!))}).${name}`)
+      }
+    }
     for (const t of [...parsed.typeImports, ...scriptImports]) {
-      // Relative paths are written from .clarusjs/, one level below the project root; so is the built-in ~/ (src/), which
-      // needs no paths entry. Other aliases stay as written: the project's own paths resolve them.
       const from = t.from.startsWith('.') ? `../${joinPath(file.split('/').slice(0, -1).join('/'), t.from)}` : t.from.startsWith('~/') ? `../src/${t.from.slice(2)}` : t.from
       const clause = t.clause.trim()
       if (clause.startsWith('{')) {
