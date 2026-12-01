@@ -3332,3 +3332,53 @@ test('deploying under a path (#695): the island fetches through withBase(); at t
   await expect(page.locator('.base-fetch li')).toHaveCount(3)
   expect(errors).toEqual([])
 })
+
+test('tabs and diagram variants (#696): package-manager groups switch together and are remembered; OS tabs; sequence and state diagrams draw', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/guide/markdown')
+  const pm = page.locator('.code-group[data-sync="pm"]')
+  await expect(pm).toHaveCount(2)
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await pm.nth(0).locator('label', { hasText: /^npm$/ }).click()
+  await expect(pm.nth(1).locator('input:checked + label')).toHaveText('npm')
+  await expect(pm.nth(1).locator('.code-block:visible')).toContainText('npm install --save-dev @acme/cli')
+  await page.reload()
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(pm.nth(0).locator('input:checked + label')).toHaveText('npm')
+  // the source shown for the recipe is text, not a group
+  await expect(page.locator('.code-block').filter({ hasText: '::: code-group pm' })).toHaveCount(1)
+  const os = page.locator('.code-group[data-sync="os"]')
+  await os.locator('label', { hasText: /^Windows$/ }).click()
+  await expect(os.locator('.code-block:visible')).toContainText('$env:ACME_KEY')
+  // the sequence and state diagrams are drawn
+  for (const label of ['GET /account', 'rejected']) {
+    const box = page.locator('.mermaid-diagram').filter({ hasText: label }).first()
+    await box.scrollIntoViewIfNeeded()
+    await expect(box).toHaveAttribute('data-state', 'drawn')
+    await expect(box.locator('.mermaid-svg svg')).toBeVisible()
+  }
+  expect(errors).toEqual([])
+})
+
+test('lesson layouts (#697): the guide pictures both; a lesson is split from 1024px (code beside the text) and stacked on a phone', async ({ page }) => {
+  await page.goto('/guide/docs-theme#split-or-stacked')
+  await expect(page.locator('.lesson-layouts figure')).toHaveCount(2)
+  await expect(page.locator('.lesson-layouts figcaption').first()).toContainText("'split'")
+  expect(await page.locator('cl-island[c*="lesson-layouts"]').count()).toBe(0) // a picture: static
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/learn/first-page')
+  await expect(page.locator('main .step.split').first()).toBeAttached()
+  // the lesson shows one step at a time: open the first step with code
+  const id = await page.locator('main .step.split').first().evaluate((el) => el.id || el.querySelector('[id]')!.id)
+  await page.goto('/learn/first-page#' + id)
+  const step = page.locator('main .step.split:visible').first()
+  await expect(step).toBeVisible()
+  const text = (await step.locator('.step-text').boundingBox())!
+  const side = (await step.locator('.step-side').boundingBox())!
+  expect(side.x).toBeGreaterThan(text.x + text.width - 1) // beside it
+  await page.setViewportSize({ width: 390, height: 800 })
+  const narrowText = (await step.locator('.step-text').boundingBox())!
+  const narrowSide = (await step.locator('.step-side').boundingBox())!
+  expect(narrowSide.y).toBeGreaterThanOrEqual(narrowText.y + narrowText.height - 1) // under it
+})
