@@ -1,5 +1,23 @@
 # @clarusjs/theme-docs
 
+## 0.7.0
+
+### Minor Changes
+
+- [#710](https://github.com/forinda/clarusjs/pull/710) [`1e84f07`](https://github.com/forinda/clarusjs/commit/1e84f07561f0ef47c46e431639e5602c42eeccf9) Thanks [@forinda](https://github.com/forinda)! - Code groups with many tabs can keep them on one row that scrolls sideways, the code staying in place: `::: code-group :scroll` for one group, or `codeGroups: 'scroll'` in the theme config for every group (a group's `:wrap` wins). Arrow keys bring the picked tab into view.
+
+- [#706](https://github.com/forinda/clarusjs/pull/706) [`6b01f4d`](https://github.com/forinda/clarusjs/commit/6b01f4daa19a78c3d5604f22de3c904386efa939) Thanks [@forinda](https://github.com/forinda)! - A lesson picks its own layout with frontmatter `lessonLayout:`, over the site's `learn.layout`. Two new layouts: `'split-reverse'` (code on the left from 1024px) and `'stacked-reverse'` (code under the step's heading, above its text). A site layout that wraps the theme's `lesson.tscl` forwards `frontmatter` (`[frontmatter]="props.frontmatter"`).
+
+### Patch Changes
+
+- [#671](https://github.com/forinda/clarusjs/pull/671) [`be68818`](https://github.com/forinda/clarusjs/commit/be688181fcd77f9ebc3860f57d01a96a06474ed0) Thanks [@forinda](https://github.com/forinda)! - Search: a page containing a word like `constructor` or `__proto__` no longer breaks the build of the search index, and the word can be searched for.
+
+- [#702](https://github.com/forinda/clarusjs/pull/702) [`16481d6`](https://github.com/forinda/clarusjs/commit/16481d6363701795399dd3b235d91847cbe3bbac) Thanks [@forinda](https://github.com/forinda)! - The theme's components declare their API in `<script lang="ts">` (`props()`, `model()`, `events()`), and their browser-only work runs under `if (browser)` from `clarusjs/runtime` instead of `typeof document` checks.
+
+- [#706](https://github.com/forinda/clarusjs/pull/706) [`37e1601`](https://github.com/forinda/clarusjs/commit/37e16016792c7f1c59c968c7c292c5e7e5428190) Thanks [@forinda](https://github.com/forinda)! - Lesson navigation keeps Vite's base: Next lesson, Back to the previous lesson and Finish go to paths under the site's base, not the root ([#669](https://github.com/forinda/clarusjs/issues/669)).
+- Updated dependencies [[`8a885eb`](https://github.com/forinda/clarusjs/commit/8a885ebd8cdfdf987158b34b571ad6a809f2fd91), [`42d237d`](https://github.com/forinda/clarusjs/commit/42d237d7947ed1ef9db14e23b3c5f29badbcf1fa), [`7abd5dc`](https://github.com/forinda/clarusjs/commit/7abd5dc367fe05b19a760eafebca26f02d32cc42), [`f53b864`](https://github.com/forinda/clarusjs/commit/f53b8644531598d53645c5cfd3be4a848dcbfc87), [`deddc35`](https://github.com/forinda/clarusjs/commit/deddc355597ba6a8e44913d3b999ecb857268d22), [`dd50d78`](https://github.com/forinda/clarusjs/commit/dd50d788ac31c867f8c40272ab3ab189c900db8e), [`be68818`](https://github.com/forinda/clarusjs/commit/be688181fcd77f9ebc3860f57d01a96a06474ed0)]:
+  - clarusjs@0.20.0
+
 ## 0.6.0
 
 ### Minor Changes

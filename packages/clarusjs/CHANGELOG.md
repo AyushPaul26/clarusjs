@@ -1,5 +1,45 @@
 # clarusjs
 
+## 0.20.0
+
+### Minor Changes
+
+- [#670](https://github.com/forinda/clarusjs/pull/670) [`7abd5dc`](https://github.com/forinda/clarusjs/commit/7abd5dc367fe05b19a760eafebca26f02d32cc42) Thanks [@forinda](https://github.com/forinda)! - Types and docs in your editor and in `clarusjs check`:
+  - **Documented inputs:** a `/** … */` on the line before `@input`, `@model`, `@context`, `@type` or `@interface` documents it. Hovers and completion show it, in the component and wherever it's used. It no longer reaches the page as text.
+  - **JSDoc types in scripts:** `@param`, `@returns`, `@type`, `@typedef` (with `@property`) and `@import` now type what they annotate. Before, a script's function parameters were all `any`, and so was everything that used them.
+
+- [#702](https://github.com/forinda/clarusjs/pull/702) [`f53b864`](https://github.com/forinda/clarusjs/commit/f53b8644531598d53645c5cfd3be4a848dcbfc87) Thanks [@forinda](https://github.com/forinda)! - `clarusjs migrate [paths…]` moves a component's `@input`, `@model` and `@event` lines (and `@type`, `@interface` and `@import type`) into its `<script lang="ts">`, as `props()`, `model()` and `events()`. Every read of an input in the template and the script becomes `props.name`; names shadowed by a loop item, slot parameter, function parameter or local are left alone. Without `--write` it only lists what would change. Directives keep working; this is the form the docs recommend.
+
+- [#701](https://github.com/forinda/clarusjs/pull/701) [`deddc35`](https://github.com/forinda/clarusjs/commit/deddc355597ba6a8e44913d3b999ecb857268d22) Thanks [@forinda](https://github.com/forinda)! - `props<T>()` can be destructured: `const { name, size = 'sm' } = props<Props>()` declares the same inputs as `const props = props<Props>()` and reads them by name. They stay reactive, because the compiler binds the names as it does an `@input`'s. A default in the pattern counts like one from the callback. Renaming, `...rest` and a default given twice are located errors.
+
+- [#692](https://github.com/forinda/clarusjs/pull/692) [`dd50d78`](https://github.com/forinda/clarusjs/commit/dd50d788ac31c867f8c40272ab3ab189c900db8e) Thanks [@forinda](https://github.com/forinda)! - `props()`, `model()` and `events()`: a component's API declared in its `<script lang="ts">`, one factory per concern:
+  - `const props = props<Props>(() => ({ age: 0 }))` makes one input per member of `Props`, with its type and JSDoc. Defaults come from a callback, and only optional members take one. Props are read as `props.name`, which stays reactive.
+  - `let open = model<boolean>(() => false)` makes a two-way input named like the variable.
+  - `const emit = events<{ pick: string }>()` makes one event per member.
+
+  They make the same declarations as `@input`, `@model` and `@event`, which keep working. The type must be written inline or declared in the script; mistakes are located errors.
+
+  Context:
+  - **Typed keys:** from `contextKey<T>('name')` (in `clarusjs/runtime`), they give the providing and the reading components one name and one type, with `provide(themeKey, value)` and `context(themeKey, () => fallback)`.
+  - **Islands can read context, through a public key only:** `contextKey<T>('theme', { public: true })`. An island's context is written into the page, so the key says it may be. Reading by name in an island is a build error. A key that isn't public is a type error in `clarusjs check`, and the island refuses to render. Components without a script read any context, as before.
+  - **The value is a snapshot at render,** sent with the island's props.
+
+  A script that only declares (types, `props()`, `context()` and imports) leaves a component static: like one written with `@input`, it ships no JavaScript. `model()`, `events()` or any other code make it an island.
+
+  A `<script server>` can call `provide()`, so a session or any other server-only value is provided where it stays: the component remains static and the value never reaches the browser's code. A script with only imports is still an island when its template has event or two-way bindings, `[use]`, `[engine]` or a transition, and comments don't count as code.
+
+- [#671](https://github.com/forinda/clarusjs/pull/671) [`be68818`](https://github.com/forinda/clarusjs/commit/be688181fcd77f9ebc3860f57d01a96a06474ed0) Thanks [@forinda](https://github.com/forinda)! - `<script lang="ts">`: TypeScript in a component's script (and in `<script server>`). Annotations, interfaces and type aliases, generics, `as`/`satisfies` and type-only imports all work. The build turns the types into spaces, so every error keeps its place. `clarusjs check` and editors read the script as written, so hovers, completion and type errors behave as in a `.ts` file. Interfaces and type aliases at the top of the script can be used by `@input`.
+
+  TypeScript that needs generated code isn't supported, and is an error at its place: `enum`, `namespace`, constructor parameter properties, class modifiers and decorators.
+
+  New dependency: `@sveltejs/acorn-typescript`, the acorn plugin Svelte parses TypeScript scripts with. It's used by the compiler only and never reaches a browser bundle.
+
+### Patch Changes
+
+- [#702](https://github.com/forinda/clarusjs/pull/702) [`8a885eb`](https://github.com/forinda/clarusjs/commit/8a885ebd8cdfdf987158b34b571ad6a809f2fd91) Thanks [@forinda](https://github.com/forinda)! - A page whose `<script>` only declares (imports, types, `props()`) is static, as any component is: in a client route its layouts no longer refuse it as an island.
+
+- [#708](https://github.com/forinda/clarusjs/pull/708) [`42d237d`](https://github.com/forinda/clarusjs/commit/42d237d7947ed1ef9db14e23b3c5f29badbcf1fa) Thanks [@forinda](https://github.com/forinda)! - Dev server: a big Markdown site's first request no longer times out. Each page source file is converted once (again only when it or a file it includes changes), instead of four times per request, and the stylesheet compiles only files with a `<style>`. On a 137-page site the first request went from a 60 s timeout to about 10 s.
+
 ## 0.19.1
 
 ### Patch Changes
