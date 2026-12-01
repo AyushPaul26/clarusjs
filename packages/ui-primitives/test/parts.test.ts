@@ -368,3 +368,12 @@ test('#680 autocomplete: a text input with the combobox role (list autocomplete)
   expect(await render('autocomplete', { id: 'c', label: 'C', inline: true })).toContain('aria-autocomplete="both"')
   expect(statefulOf('autocomplete')).toBe(true)
 })
+
+test('#681 preview card: a hint popover anchored to its trigger link (interestfor); the trigger is the small island', async () => {
+  expect(await render('preview-card', { id: 'p' }, { default: '<b>clarusjs</b>' })).toBe(
+    '<div id="p" popover="hint" data-part="preview-card" data-side="bottom" style="position-anchor: --p; position-area: bottom; position-try-fallbacks: flip-block, flip-inline"><b>clarusjs</b></div>')
+  expect(await render('preview-card-trigger', { target: 'p', href: '/x' }, { default: 'clarusjs' })).toBe(
+    '<a href="/x" interestfor="p" data-part="preview-card-trigger" style="anchor-name: --p; interest-delay: 600ms 300ms">clarusjs</a>')
+  expect(statefulOf('preview-card')).toBe(false)
+  expect(statefulOf('preview-card-trigger')).toBe(true)
+})

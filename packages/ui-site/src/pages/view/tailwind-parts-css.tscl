@@ -11,6 +11,7 @@
 @import '~/registry/toolbar.css'
 @import '~/registry/date-field.css'
 @import '~/registry/autocomplete.css'
+@import '~/registry/preview-card.css'
 @import '~/registry/context-menu.css'
 @import '~/registry/editor.css'
 @import uiCheckbox from '~/registry/checkbox.tscl'
@@ -29,6 +30,8 @@
 @import uiDateField from '@clarusjs/ui-primitives/date-field.tscl'
 @import uiTimeField from '@clarusjs/ui-primitives/time-field.tscl'
 @import uiAutocomplete from '@clarusjs/ui-primitives/autocomplete.tscl'
+@import uiPreviewCard from '@clarusjs/ui-primitives/preview-card.tscl'
+@import uiPreviewCardTrigger from '@clarusjs/ui-primitives/preview-card-trigger.tscl'
 @import editorField from '@clarusjs/editor/components/field.tscl'
 @import editorToolbar from '@clarusjs/editor/components/toolbar.tscl'
 @import editorTool from '@clarusjs/editor/components/tool.tscl'
@@ -101,6 +104,7 @@
     <uiCombobox [id]="'p-many'" [label]="'Fruits'" [options]="fruits" [multiple]="true" [values]="['apple', 'pear']" />
   </div>
   <div data-sample="chip-input"><uiChipInput id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
+  <div data-sample="preview-card"><uiPreviewCardTrigger target="p-card" href="#x">link</uiPreviewCardTrigger><uiPreviewCard id="p-card">Card</uiPreviewCard></div>
   <div data-sample="autocomplete"><uiAutocomplete id="p-ac" label="City" placeholder="Berlin" value="Ber" /></div>
   <div data-sample="date-field"><uiDateField id="p-date" label="Date" value="2024-03-09" /><uiDateField id="p-date2" label="Too early" min="2030-01-01" value="2024-01-01" /></div>
   <div data-sample="time-field"><uiTimeField id="p-time" label="Time" value="14:05" /></div>

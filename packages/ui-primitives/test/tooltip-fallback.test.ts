@@ -67,3 +67,40 @@ test('#465 review: focus keeps the tooltip open when the pointer passes over the
   vi.useRealTimers()
 })
 
+
+test('#681 preview card trigger, without interest invokers: opens after its delay, stays while the pointer is on the card, closes after its delay', async () => {
+  const source = readFileSync(resolve(import.meta.dirname, '../src/preview-card-trigger.tscl'), 'utf8')
+  const code = compile(source, { file: 'preview-card-trigger.tscl', target: 'client' }).code.replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+  mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
+  const dir = mkdtempSync(resolve(import.meta.dirname, '.tmp/preview-'))
+  writeFileSync(resolve(dir, 'trigger.mjs'), code)
+  const { attach } = await import(pathToFileURL(resolve(dir, 'trigger.mjs')).href)
+  document.body.innerHTML = '<cl-island c="preview-card-trigger"><a href="/x" data-cl-u="0">clarusjs</a></cl-island><div id="card" popover="hint"><a href="/y">More</a></div>'
+  const card = document.getElementById('card')! as HTMLElement & { showPopover(): void; hidePopover(): void }
+  let open = false
+  card.showPopover = vi.fn(() => { open = true })
+  card.hidePopover = vi.fn(() => { open = false })
+  card.matches = ((s: string) => (s === ':popover-open' ? open : false)) as typeof card.matches
+  const link = document.querySelector('a')!
+  attach(document.querySelector('cl-island'), { target: 'card', href: '/x', openDelay: 600, closeDelay: 300 })
+  vi.useFakeTimers()
+  link.dispatchEvent(new PointerEvent('pointerenter'))
+  vi.advanceTimersByTime(599)
+  expect(open).toBe(false)
+  vi.advanceTimersByTime(1)
+  expect(open).toBe(true)
+  // Onto the card: it stays
+  link.dispatchEvent(new PointerEvent('pointerleave'))
+  card.dispatchEvent(new PointerEvent('pointerenter'))
+  vi.advanceTimersByTime(1000)
+  expect(open).toBe(true)
+  card.dispatchEvent(new PointerEvent('pointerleave'))
+  vi.advanceTimersByTime(300)
+  expect(open).toBe(false)
+  // Focus opens it at once; Escape closes it
+  link.dispatchEvent(new FocusEvent('focus'))
+  expect(open).toBe(true)
+  link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+  expect(open).toBe(false)
+  vi.useRealTimers()
+})

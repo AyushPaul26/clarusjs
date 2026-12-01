@@ -1,0 +1,26 @@
+{{--
+  Preview card (#681): a card that opens while a link is hovered or focused (a link preview), placed next to its
+  <preview-card-trigger> by CSS anchor positioning, flipping when there's no room. A hint popover: it doesn't close
+  other popovers. Supplementary, like a tooltip with more in it: the link works on its own, so put nothing in the card
+  that someone needs and can't get from the link.
+
+  <preview-card-trigger target="repo-card" href="https://github.com/forinda/clarusjs">clarusjs</preview-card-trigger>
+  <preview-card id="repo-card">…</preview-card>
+--}}
+<script lang="ts">
+  const { id, side = 'bottom' } = props<{
+    id: string
+    /** Which side of the link it opens on (the other one when there's no room). */
+    side?: 'top' | 'bottom' | 'left' | 'right'
+  }>()
+</script>
+
+<div
+  [id]="id"
+  popover="hint"
+  data-part="preview-card"
+  [data-side]="side"
+  [style]="'position-anchor: --' + id + '; position-area: ' + side + '; position-try-fallbacks: flip-block, flip-inline'"
+>
+  <slot />
+</div>

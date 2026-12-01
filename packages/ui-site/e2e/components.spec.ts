@@ -474,3 +474,21 @@ test('autocomplete (#680): typed text is the value; suggestions filter; ↓ Ente
   await expect(from).toHaveValue('Nairobi')
   expect(await from.evaluate((el) => [(el as HTMLInputElement).selectionStart, (el as HTMLInputElement).selectionEnd])).toEqual([3, 7])
 })
+
+test('preview card (#681): opens after hovering the link, stays while on the card, closes after leaving; focus opens it', async ({ page }) => {
+  await page.goto('/components/preview-card')
+  await page.locator('cl-island[c="preview-card-trigger"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const link = page.locator('.demo').getByRole('link', { name: 'clarusjs', exact: true })
+  const card = page.locator('#demo-repo')
+  await link.hover()
+  await expect(card).toBeVisible({ timeout: 3000 })
+  await card.hover() // onto the card: it stays
+  await page.waitForTimeout(800)
+  await expect(card).toBeVisible()
+  await page.mouse.move(0, 0)
+  await expect(card).toBeHidden({ timeout: 3000 })
+  await link.focus()
+  await expect(card).toBeVisible({ timeout: 3000 })
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+})

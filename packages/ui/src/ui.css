@@ -283,6 +283,26 @@
   }
   /* end part */
 
+  /* part: preview-card */
+  /* Preview card: a popover card beside its link, which is underlined dotted to say there's more on hover. */
+  :where([data-part='preview-card']) {
+    width: max-content;
+    max-width: 320px;
+    margin: var(--ui-space-2);
+    padding: var(--ui-space-3);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-popover);
+    color: var(--ui-popover-fg);
+    box-shadow: var(--ui-shadow);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='preview-card-trigger']) {
+    text-decoration-line: underline;
+    text-decoration-style: dotted;
+    text-underline-offset: 0.2em;
+  }
+  /* end part */
   /* part: menu */
   /* Menu: the list below its trigger, items as full-width rows; the focused one is tinted. */
   :where([data-part='menu']) {
