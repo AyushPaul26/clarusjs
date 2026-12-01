@@ -3,9 +3,13 @@
      different labels. --}}
 <script lang="ts">
   const props = props<{
+    /** The current page, starting at 1. */
     page: number
+    /** How many pages there are in all. */
     pages: number
+    /** A link pattern for a page, with {page} where its number goes (e.g. '/blog?page={page}'). */
     href: string
+    /** Names the navigation for screen readers; give two on one page different labels. */
     label?: string
   }>(() => ({ label: 'Pagination' }))
 </script>

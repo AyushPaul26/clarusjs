@@ -12,16 +12,27 @@
   validate() from @clarusjs/editor/server.
   Headless: data-part="editor" (the textarea, then the editor's box, whose editable is [role='textbox']).
 --}}
+/** Its id, unique on the page: the other parts name it with field="that id". */
 @input id: string
+/** Names the field for screen readers (its aria-label). */
 @input label: string = 'Message'
+/** Shown while it's empty: an example of what goes in. */
 @input placeholder: string = ''
+/** What the value holds once the editor runs: the document as JSON, or HTML. */
 @input format: 'json' | 'html' = 'json'
+/** Posts the value with a form under this name, and its format under <name>-format. */
 @input name: string = ''
+/** The most characters (graphemes) it takes; 0 for no limit. <editor-count> and <editor-send> follow it. */
 @input maxLength: number = 0
+/** Enter sends and Shift+Enter starts a new line; false: Enter is a new line and Ctrl/⌘+Enter sends. */
 @input enterSends: boolean = true
+/** Lets ``` start a code block. */
 @input codeBlocks: boolean = true
+/** Turns @ picks from <editor-suggestions> into mentions. */
 @input mentions: boolean = true
+/** The textarea's height in lines, before the editor loads. */
 @input rows: number = 3
+/** The text, bound two ways with [(value)]. */
 @model value: any = ''
 @event send: { value: any }
 @event files: { files: File[] }

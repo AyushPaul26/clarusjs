@@ -2,6 +2,7 @@
 @context tabs: { id: string; value: string }
 <script lang="ts">
   const props = props<{
+    /** Its value: names the <tab-panel> it shows and is what <tabs>' value becomes when it's selected. */
     value: string
   }>()
 </script>

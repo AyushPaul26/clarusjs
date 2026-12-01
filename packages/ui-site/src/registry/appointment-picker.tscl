@@ -9,18 +9,30 @@
 <script lang="ts">
   import { addDays, parseIso, today } from './calendar-dates.ts'
   const props = props<{
+    /** Its id, unique on the page: its parts' ids are made from it. */
     id: string
+    /** The field's label, shown on its button. */
     label: string
+    /** Sends the value ('YYYY-MM-DDTHH:MM') with a form, under this name. */
     name?: string
+    /** Shown on the button until a day and time are picked. */
     placeholder?: string
+    /** The earliest day ('YYYY-MM-DD', or 'today'); earlier days are unavailable. */
     min?: string
+    /** The latest day ('YYYY-MM-DD', or 'today'); later days are unavailable. */
     max?: string
+    /** The first time slot of the day ('HH:MM'). */
     from?: string
+    /** The last time slot of the day ('HH:MM'). */
     to?: string
+    /** Minutes between time slots. */
     interval?: number
+    /** The language and region for its dates and times, as a BCP 47 tag (en-US). */
     locale?: string
+    /** The first day of the week: 0 is Sunday … 6 is Saturday. */
     firstDay?: number
   }>(() => ({ name: 'appointment', placeholder: 'Pick a date and time', min: '', max: '', from: '09:00', to: '17:00', interval: 30, locale: 'en-US', firstDay: 0 }))
+  /** The chosen day and time ('YYYY-MM-DDTHH:MM'), bound two ways with [(value)]. */
   let value = model<string>(() => '')
   let day = state(value.slice(0, 10))
   let time = state(value.slice(11, 16))

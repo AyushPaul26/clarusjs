@@ -5,17 +5,28 @@
 <script lang="ts">
   import { parseIso } from './calendar-dates.ts'
   const props = props<{
+    /** Its id, unique on the page: its parts' ids are made from it. */
     id: string
+    /** The field's label, shown on its button. */
     label: string
+    /** Sends the date ('YYYY-MM-DD') with a form, under this name (a range adds name-end). */
     name?: string
+    /** Shown on the button until a date is picked. */
     placeholder?: string
+    /** Picks a start and an end instead of one day. */
     range?: boolean
+    /** The earliest day ('YYYY-MM-DD', or 'today'); earlier days are unavailable. */
     min?: string
+    /** The latest day ('YYYY-MM-DD', or 'today'); later days are unavailable. */
     max?: string
+    /** The language and region for its months and days, as a BCP 47 tag (en-US). */
     locale?: string
+    /** The first day of the week: 0 is Sunday … 6 is Saturday. */
     firstDay?: number
   }>(() => ({ name: 'date', placeholder: 'Pick a date', range: false, min: '', max: '', locale: 'en-US', firstDay: 0 }))
+  /** The chosen day ('YYYY-MM-DD'), or the start of a range, bound two ways with [(value)]. */
   let value = model<string>(() => '')
+  /** The end of a range ('YYYY-MM-DD'), bound two ways with [(end)]. */
   let end = model<string>(() => '')
   const format = new Intl.DateTimeFormat(props.locale, { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })
   const text = () => {

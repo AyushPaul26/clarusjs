@@ -12,12 +12,18 @@
 
 <script lang="ts">
   const props = props<{
+    /** Its id, unique on the page: its parts' ids are made from it. */
     id?: string
+    /** The field's label. */
     label?: string
+    /** Sends each chip with a form, under this name. */
     name?: string
+    /** Shown while the input is empty: an example of what goes in. */
     placeholder?: string
+    /** Help text under the field, linked to the input (aria-describedby). */
     hint?: string
   }>(() => ({ id: 'chips', label: 'Tags', name: '', placeholder: 'Add…', hint: 'Enter or comma adds; Backspace removes the last.' }))
+  /** The chips' values, bound two ways with [(values)]. */
   let values = model<string[]>(() => [])
   const emit = events<{ change: { value: string; added: boolean } }>()
 

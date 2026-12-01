@@ -1,6 +1,7 @@
 {{-- Button group: buttons that belong together, joined into one row. label names the group. --}}
 <script lang="ts">
   const props = props<{
+    /** Names the group for screen readers. */
     label: string
   }>()
 </script>

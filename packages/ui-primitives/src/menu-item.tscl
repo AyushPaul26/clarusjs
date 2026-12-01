@@ -2,7 +2,9 @@
 @context menu: { id: string }
 <script lang="ts">
   const props = props<{
+    /** What the menu's (select) event sends when it's chosen. */
     value: string
+    /** Can't be chosen. */
     disabled?: boolean
   }>(() => ({ disabled: false }))
 </script>

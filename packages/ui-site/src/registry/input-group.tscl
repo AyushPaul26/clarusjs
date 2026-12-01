@@ -2,6 +2,7 @@
      outline (the default), filled, borderless or underlined; it turns red when its input is aria-invalid. --}}
 <script lang="ts">
   const props = props<{
+    /** Its look: outline, filled, borderless or underlined. */
     variant?: 'outline' | 'filled' | 'borderless' | 'underlined'
   }>(() => ({ variant: 'outline' }))
 </script>

@@ -9,7 +9,9 @@
 
   Headless: data-part="toolbar".
 --}}
+/** The id of the <editor-field> its buttons act on. */
 @input field: string
+/** Names the toolbar for screen readers. */
 @input label: string = 'Formatting'
 
 <script>

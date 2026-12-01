@@ -9,7 +9,9 @@
 --}}
 <script lang="ts">
   const props = props<{
+    /** Items with the same group are exclusive: opening one closes the others. */
     group?: string
+    /** Opens it. */
     open?: boolean
   }>(() => ({ group: '', open: false }))
 </script>

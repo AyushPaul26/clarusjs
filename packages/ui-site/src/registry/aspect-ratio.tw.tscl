@@ -2,6 +2,7 @@
      Copy it into src/components/ui/ as aspect-ratio.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** Width over height, as '16/9' or '1/1'. */
     ratio?: string
   }>(() => ({ ratio: '16/9' }))
 </script>

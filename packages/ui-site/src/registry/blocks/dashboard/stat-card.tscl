@@ -3,6 +3,7 @@
 @import uiBadge from '~/components/ui/badge.tscl'
 <script lang="ts">
   const props = props<{
+    /** The stat to show: its label, value, change (percent, up or down) and a note. */
     stat: { label: string; value: string; change: number; note: string }
   }>()
 </script>

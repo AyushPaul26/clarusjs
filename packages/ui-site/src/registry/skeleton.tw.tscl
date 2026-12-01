@@ -2,7 +2,9 @@
      Copy it into src/components/ui/ as skeleton.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** Its width (a CSS length). */
     width?: string
+    /** Its height (a CSS length). */
     height?: string
   }>(() => ({ width: '100%', height: '16px' }))
 </script>

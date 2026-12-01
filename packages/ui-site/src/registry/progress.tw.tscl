@@ -2,8 +2,11 @@
      Copy it into src/components/ui/ as progress.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** How much is done, from 0 to max; null shows it as indeterminate (amount unknown). */
     value?: number | null
+    /** The value that means done. */
     max?: number
+    /** Names the bar for screen readers (aria-label). */
     label?: string
   }>(() => ({ value: null, max: 100, label: '' }))
 </script>

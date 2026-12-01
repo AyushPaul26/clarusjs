@@ -2,11 +2,17 @@
      attribute you pass (list for tick marks, form…) lands on it. --}}
 <script lang="ts">
   const props = props<{
+    /** The current value. */
     value?: number
+    /** The smallest value. */
     min?: number
+    /** The largest value. */
     max?: number
+    /** The amount the value changes by. */
     step?: number
+    /** Sends the value with a form, under this name. */
     name?: string
+    /** Can't be used or focused. */
     disabled?: boolean
   }>(() => ({ value: 50, min: 0, max: 100, step: 1, name: '', disabled: false }))
 </script>

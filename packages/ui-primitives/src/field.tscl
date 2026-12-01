@@ -10,18 +10,30 @@
 
 <script lang="ts">
   const props = props<{
+    /** Its id, unique on the page: the input's id; the description and error ids are made from it. */
     id: string
+    /** The field's label. */
     label: string
+    /** Help text under the field, linked to it (aria-describedby). */
     description?: string
+    /** The error message, shown once the field has been left or [show] is true. */
     error?: string
+    /** Shows the error before the field has been left (after a submit). */
     show?: boolean
+    /** The input's type: text, email, password, and so on. */
     type?: string
+    /** Sends the value with a form, under this name. */
     name?: string
+    /** Shown while it's empty: an example of what goes in. */
     placeholder?: string
+    /** Must be filled in before the form is sent. */
     required?: boolean
+    /** The input's autocomplete hint for browsers (e.g. 'email', 'cc-number'). */
     autocomplete?: string
+    /** Which on-screen keyboard to show (e.g. 'numeric', 'email'). */
     inputmode?: string
   }>(() => ({ description: '', error: '', show: false, type: 'text', name: '', placeholder: '', required: false, autocomplete: '', inputmode: '' }))
+  /** The field's text, bound two ways with [(value)]. */
   let value = model<string>(() => '')
   const emit = events<{ blur: void }>()
 

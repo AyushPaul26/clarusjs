@@ -2,9 +2,13 @@
      and look as input.tscl. Copy it into src/components/ui/ as input.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** The input's type attribute (text, email, password…). */
     type?: string
+    /** Its height: sm, md or lg (empty follows a surrounding data-size). */
     size?: '' | 'sm' | 'md' | 'lg'
+    /** Its look: outline, filled, borderless or underlined. */
     variant?: 'outline' | 'filled' | 'borderless' | 'underlined'
+    /** Set to warning to show a warning style. */
     status?: '' | 'warning'
   }>(() => ({ type: 'text', size: '', variant: 'outline', status: '' }))
 </script>

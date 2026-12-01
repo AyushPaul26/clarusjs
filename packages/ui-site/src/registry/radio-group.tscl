@@ -4,10 +4,14 @@
 @import uiRadio from '@clarusjs/ui-primitives/radio.tscl'
 <script lang="ts">
   const props = props<{
+    /** Sends the chosen value with a form, under this name. */
     name: string
+    /** The group's name, shown as its legend. */
     label: string
+    /** The choices: each has a value, a label and, optionally, disabled. */
     options: { value: string; label: string; disabled?: boolean }[]
   }>()
+  /** The chosen option's value, bound two ways with [(value)]. */
   let value = model<string>(() => '')
 </script>
 

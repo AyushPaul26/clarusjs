@@ -2,7 +2,9 @@
 @context toggleGroup: { type: string; value: string; values: string[] }
 <script lang="ts">
   const props = props<{
+    /** What it adds to the group's value when pressed. */
     value: string
+    /** Can't be pressed or focused. */
     disabled?: boolean
   }>(() => ({ disabled: false }))
 </script>

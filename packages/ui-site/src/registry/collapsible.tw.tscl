@@ -2,6 +2,7 @@
      Copy it into src/components/ui/ as collapsible.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** Opens it to start with. */
     open?: boolean
   }>(() => ({ open: false }))
 </script>

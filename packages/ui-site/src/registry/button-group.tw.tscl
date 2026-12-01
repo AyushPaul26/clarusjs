@@ -2,6 +2,7 @@
      Copy it into src/components/ui/ as button-group.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** Names the group for screen readers. */
     label: string
   }>()
 </script>

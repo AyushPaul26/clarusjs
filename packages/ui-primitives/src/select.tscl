@@ -8,13 +8,20 @@
 <script lang="ts">
   type Option = { value: string; label: string; disabled?: boolean }
   const props = props<{
+    /** Its id, unique on the page: the select's id. */
     id: string
+    /** The field's label. */
     label: string
+    /** What can be picked: each has a value, a label and optionally disabled. */
     options: Option[]
+    /** Sends the value with a form, under this name. */
     name?: string
+    /** Can't be used or focused. */
     disabled?: boolean
+    /** A disabled first option shown while nothing is picked. */
     placeholder?: string
   }>(() => ({ name: '', disabled: false, placeholder: '' }))
+  /** The selected option's value, bound two ways with [(value)]. */
   let value = model<string>(() => '')
   const emit = events<{ change: string }>()
 

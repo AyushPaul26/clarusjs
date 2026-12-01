@@ -2,8 +2,11 @@
      Copy it into src/components/ui/ as table.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** A visible caption; also names the scrolling region for screen readers. */
     caption?: string
+    /** Names the scrolling region for screen readers when there's no caption. */
     label?: string
+    /** Attributes for the inner <table>, under table (attributes on the tag go to the scrolling region). */
     parts?: { table?: Record<string, string | boolean> }
   }>(() => ({ caption: '', label: '', parts: {} }))
 </script>

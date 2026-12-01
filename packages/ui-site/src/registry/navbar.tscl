@@ -9,7 +9,9 @@
 
 <script lang="ts">
   const props = props<{
+    /** Names the navigation for screen readers (the sheet's gets ', menu' added). */
     label?: string
+    /** Id of the mobile menu sheet; unique on the page, so give each navbar its own. */
     menuId?: string
   }>(() => ({ label: 'Main', menuId: 'navbar-menu' }))
 

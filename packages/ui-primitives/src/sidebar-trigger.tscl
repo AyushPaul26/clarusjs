@@ -6,6 +6,7 @@
 <script lang="ts">
   import { toggleSidebar } from '@clarusjs/ui-primitives'
   const props = props<{
+    /** The id of the sidebar it collapses or opens. */
     target: string
   }>()
   const WIDE = '(min-width: 768px)'

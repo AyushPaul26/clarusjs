@@ -9,8 +9,11 @@
 --}}
 <script lang="ts">
   const props = props<{
+    /** Its id, unique on the page: a <popover-trigger> targets it. */
     id: string
+    /** Which side of its trigger it opens on (the opposite one when there's no room). */
     side?: 'top' | 'bottom' | 'left' | 'right'
+    /** How it lines up with its trigger along that side: start, center or end. */
     align?: 'start' | 'center' | 'end'
   }>(() => ({ side: 'bottom', align: 'center' }))
 </script>

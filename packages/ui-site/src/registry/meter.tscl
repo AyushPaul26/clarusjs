@@ -1,12 +1,19 @@
 {{-- Meter: a native <meter> for a value in a known range (storage used, a score); low, high and optimum colour it. --}}
 <script lang="ts">
   const props = props<{
+    /** The current amount, between min and max. */
     value: number
+    /** The smallest value on the scale. */
     min?: number
+    /** The largest value on the scale. */
     max?: number
+    /** Values below this count as low; null for no low range. */
     low?: number | null
+    /** Values above this count as high; null for no high range. */
     high?: number | null
+    /** The best value: it decides whether low or high is the good end; null for none. */
     optimum?: number | null
+    /** Names the meter for screen readers (aria-label). */
     label?: string
   }>(() => ({ min: 0, max: 1, low: null, high: null, optimum: null, label: '' }))
 </script>

@@ -7,11 +7,16 @@
 
 <script lang="ts">
   const props = props<{
+    /** Its id, unique on the page: the label points at it. */
     id: string
+    /** The field's label, shown above the boxes. */
     label: string
+    /** Sends the code with a form, under this name. */
     name?: string
+    /** How many digits the code has, so how many boxes are shown. */
     length?: number
   }>(() => ({ name: 'code', length: 6 }))
+  /** The digits typed so far, bound two ways with [(value)]. */
   let value = model<string>(() => '')
   const emit = events<{ complete: string }>()
 

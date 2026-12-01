@@ -6,7 +6,9 @@
 
   Headless: data-part="attach" (the button) and "files" (its hidden input).
 --}}
+/** Names the 📎 button for screen readers. */
 @input label: string = 'Attach files'
+/** The file types the picker offers (as the accept attribute: 'image/*', '.pdf'). */
 @input accept: string = ''
 @event files: { files: File[] }
 

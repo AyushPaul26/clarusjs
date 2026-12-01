@@ -5,10 +5,14 @@
 --}}
 <script lang="ts">
   const props = props<{
+    /** The switch's label. */
     label: string
+    /** Sends the value with a form, under this name. */
     name?: string
+    /** Can't be used or focused. */
     disabled?: boolean
   }>(() => ({ name: '', disabled: false }))
+  /** Whether it's on, bound two ways with [(checked)]. */
   let checked = model<boolean>(() => false)
 </script>
 

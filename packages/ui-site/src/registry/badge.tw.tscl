@@ -2,6 +2,7 @@
      into src/components/ui/ as badge.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** Its look: default, secondary, outline, destructive, success or warning. */
     variant?: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning'
   }>(() => ({ variant: 'default' }))
 </script>

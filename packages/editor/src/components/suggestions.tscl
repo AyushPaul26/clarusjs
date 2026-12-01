@@ -13,9 +13,13 @@
 --}}
 @type Item = { id: string; label: string }
 @type Command = { id: string; label: string; keywords?: string[] }
+/** The id of the <editor-field> it opens in. */
 @input field: string
+/** The character that opens it: @ for people, / for commands, : for emoji. */
 @input char: '@' | '/' | ':' = '@'
+/** Names the list for screen readers. */
 @input label: string = ''
+/** The / list's commands: an id, a label and optional keywords to match. */
 @input commands: Command[] = []
 @event search: { query: string; signal: AbortSignal; respond: (items: Item[] | Promise<Item[]>) => void }
 @event command: { id: string; editor: any }

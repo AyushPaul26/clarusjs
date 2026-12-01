@@ -2,7 +2,9 @@
      and id, class, style, aria-* and data-*, land on it. value is its text. --}}
 <script lang="ts">
   const props = props<{
+    /** How many text lines tall it is. */
     rows?: number
+    /** Its text. */
     value?: string
   }>(() => ({ rows: 3, value: '' }))
 </script>

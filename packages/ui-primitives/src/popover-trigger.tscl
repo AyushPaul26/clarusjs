@@ -1,6 +1,7 @@
 {{-- Toggles the popover whose id is `target` (popovertarget), and is its anchor: no JavaScript. --}}
 <script lang="ts">
   const props = props<{
+    /** The id of the popover it toggles. */
     target: string
   }>()
 </script>

@@ -2,6 +2,7 @@
      attributes (class, style, data-*) for each piece: header, body, footer. --}}
 <script lang="ts">
   const props = props<{
+    /** Attributes (class, style, data-*) for its header, body and footer */
     parts?: { header?: Record<string, string | boolean>; body?: Record<string, string | boolean>; footer?: Record<string, string | boolean> }
   }>(() => ({ parts: {} }))
 </script>

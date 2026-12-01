@@ -5,6 +5,7 @@
 --}}
 <script lang="ts">
   const props = props<{
+    /** The least width of a column (a CSS length); as many columns as fit are used. */
     width?: string
   }>(() => ({ width: '14rem' }))
 </script>

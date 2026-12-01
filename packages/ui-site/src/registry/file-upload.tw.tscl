@@ -3,13 +3,21 @@
 
 <script lang="ts">
   const props = props<{
+    /** Its file input's id, unique on the page. */
     id: string
+    /** The drop zone's label. */
     label?: string
+    /** Sends the files with a form, under this name. */
     name?: string
+    /** The file types allowed, as an input's accept: 'image/*,.pdf' */
     accept?: string
+    /** Allows more than one file. */
     multiple?: boolean
+    /** The largest file allowed, in bytes (0 for no limit). */
     maxSize?: number
+    /** The most files allowed (0 for no limit). */
     maxFiles?: number
+    /** Help text in the drop zone, under its prompt (file types, size limits). */
     description?: string
   }>(() => ({ label: 'Upload files', name: 'files', accept: '', multiple: true, maxSize: 0, maxFiles: 0, description: '' }))
   const emit = events<{ change: File[] }>()

@@ -3,7 +3,9 @@
 @import uiDialog from '@clarusjs/ui-primitives/dialog.tscl'
 <script lang="ts">
   const props = props<{
+    /** Its id, unique on the page: its parts' ids are made from it. */
     id: string
+    /** What's behind it: dim, light, dark, blur, or none. */
     backdrop?: 'dim' | 'light' | 'dark' | 'blur' | 'none'
   }>(() => ({ backdrop: 'dim' }))
 </script>

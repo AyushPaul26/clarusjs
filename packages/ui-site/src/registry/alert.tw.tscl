@@ -2,8 +2,11 @@
      styles its title, so a class in parts adds to it. Copy it into src/components/ui/ as alert.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** Its look: default, destructive, success or warning. */
     variant?: 'default' | 'destructive' | 'success' | 'warning'
+    /** Makes it role="alert", for a message that appears after the page loads. */
     live?: boolean
+    /** Attributes (class, style, data-*) for its title and description */
     parts?: { title?: Record<string, string | boolean>; description?: Record<string, string | boolean> }
   }>(() => ({ variant: 'default', live: false, parts: {} }))
 </script>

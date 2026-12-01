@@ -8,8 +8,11 @@
 --}}
 <script lang="ts">
   const props = props<{
+    /** Its id, unique on the page: a <sidebar-trigger> targets it. */
     id: string
+    /** Names the navigation for screen readers. */
     label?: string
+    /** Starts collapsed (on a wide screen). */
     collapsed?: boolean
   }>(() => ({ label: 'Sidebar', collapsed: false }))
 </script>

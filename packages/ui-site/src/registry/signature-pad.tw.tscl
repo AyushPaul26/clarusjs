@@ -3,8 +3,11 @@
 
 <script lang="ts">
   const props = props<{
+    /** Sends the signature (a PNG data URL) with a form, under this name; also makes its ids. */
     name?: string
+    /** Names the drawing area for screen readers. */
     label?: string
+    /** The height of the drawing area, in px. */
     height?: number
   }>(() => ({ name: 'signature', label: 'Signature', height: 160 }))
   const emit = events<{ change: string }>()

@@ -13,9 +13,12 @@
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
   const props = props<{
+    /** Sends the value with a form, under this name; its radios share it. */
     name: string
+    /** Names the group for screen readers (its legend). */
     label: string
   }>()
+  /** The selected radio's value, bound two ways with [(value)]. */
   let value = model<string>(() => '')
   const emit = events<{ change: string }>()
   provide('radio', { name: props.name, value })

@@ -2,8 +2,11 @@
 @context radio: { name: string; value: string }
 <script lang="ts">
   const props = props<{
+    /** What the group's value becomes when it's selected. */
     value: string
+    /** The radio's label. */
     label: string
+    /** Can't be used or focused. */
     disabled?: boolean
   }>(() => ({ disabled: false }))
 </script>

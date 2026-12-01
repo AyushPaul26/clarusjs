@@ -4,6 +4,7 @@
   <toggle [(pressed)]="bold" aria-label="Bold">B</toggle>
 --}}
 <script lang="ts">
+  /** Whether it's on, bound two ways with [(pressed)]. */
   let pressed = model<boolean>(() => false)
 </script>
 

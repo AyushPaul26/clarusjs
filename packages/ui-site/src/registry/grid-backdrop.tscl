@@ -5,6 +5,7 @@
 --}}
 <script lang="ts">
   const props = props<{
+    /** Adds '+' marks at two crossings. */
     corners?: boolean
   }>(() => ({ corners: false }))
 </script>

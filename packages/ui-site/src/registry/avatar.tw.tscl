@@ -2,9 +2,13 @@
      Copy it into src/components/ui/ as avatar.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** Attributes (class, style, data-*) for its image and fallback */
     parts?: { image?: Record<string, string | boolean>; fallback?: Record<string, string | boolean> }
+    /** The picture's URL; without it the fallback shows. */
     src?: string
+    /** Names the person, for screen readers. */
     alt: string
+    /** Shown when there's no picture: usually their initials. */
     fallback?: string
   }>(() => ({ parts: {}, src: '', fallback: '' }))
 </script>

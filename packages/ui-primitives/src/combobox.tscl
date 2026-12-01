@@ -28,11 +28,17 @@
   import { json, resource } from 'clarusjs/fetch'
   type Option = { value: string; label: string }
   const props = props<{
+    /** Its id, unique on the page: its parts' ids are made from it. */
     id?: string
+    /** The field's label. */
     label?: string
+    /** What can be picked: each has a value and a label shown to the user. */
     options?: Option[]
+    /** Allows several picks, kept as chips (bind [(values)] instead of [(value)]). */
     multiple?: boolean
+    /** Shown while nothing is picked or typed: an example of what goes in. */
     placeholder?: string
+    /** A URL asked for options as `src?q=<search>` (JSON list of { value, label }) instead of options. */
     src?: string
   }>(() => ({ id: 'combobox', label: 'Fruit', options: [
   { value: 'apple', label: 'Apple' },
@@ -44,7 +50,9 @@
   { value: 'orange', label: 'Orange' },
   { value: 'pear', label: 'Pear' },
 ], multiple: false, placeholder: 'Search…', src: '' }))
+  /** The picked option's value, bound two ways with [(value)] (single mode). */
   let value = model<string>(() => '')
+  /** The picked options' values, bound two ways with [(values)] (with multiple). */
   let values = model<string[]>(() => [])
   const emit = events<{ change: { value: string; label: string; selected: boolean }; search: { term: string; signal: AbortSignal; respond: (options: Option[] | Promise<Option[]>) => void } }>()
   let query = state('')

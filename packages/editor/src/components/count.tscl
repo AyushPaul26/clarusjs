@@ -6,6 +6,7 @@
 
   Headless: data-part="count", data-over.
 --}}
+/** The id of the <editor-field> it counts. */
 @input field: string
 
 <script>

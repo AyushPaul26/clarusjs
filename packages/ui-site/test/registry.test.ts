@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { compile } from 'clarusjs/compiler'
+import { compile, parse } from 'clarusjs/compiler'
 import { expect, test } from 'vitest'
 import { COMPONENT_GROUPS, SECTION_KINDS, blocks, codeFiles, components, registry, sections, sectionsOf, type SectionKind } from '../src/registry.ts'
 import { registryDir, render, source } from './render.ts'
@@ -597,4 +597,20 @@ test('review: the editor blocks take their field\'s id as an input and give it t
     expect(new Set(fields), name).toEqual(new Set(['props.id']))
     expect(s, name).toContain('[id]="props.id"')
   }
+})
+
+test('every input and model in a component\'s API table has a description (its JSDoc), so the table and editors explain it', () => {
+  const missing: string[] = []
+  for (const e of components) {
+    // The files the API table reads (component-api.tscl): the entry's own .tscl files, else its parts
+    const own = e.files.filter((f) => f.endsWith('.tscl')).map((f) => resolve(registryDir, f))
+    const from = e.partsFrom ?? '@clarusjs/ui-primitives'
+    const parts = e.parts.filter((f) => f.endsWith('.tscl')).map((f) => resolve('node_modules', from, 'src', f))
+    for (const file of own.length ? own : parts) {
+      for (const input of parse(readFileSync(file, 'utf8'), file).inputs) {
+        if (!input.doc?.trim()) missing.push(`${file.split('/src/').at(-2)?.split('/').at(-1)}/${file.split('/src/').at(-1)}: ${input.name}`)
+      }
+    }
+  }
+  expect(missing).toEqual([])
 })

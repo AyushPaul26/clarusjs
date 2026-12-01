@@ -2,6 +2,7 @@
      Copy it into src/components/ui/ as spinner.tscl. --}}
 <script lang="ts">
   const props = props<{
+    /** What screen readers announce; it is not shown. */
     label?: string
   }>(() => ({ label: 'Loading' }))
 </script>

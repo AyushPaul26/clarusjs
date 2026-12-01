@@ -6,7 +6,9 @@
 
   Headless: data-part="send".
 --}}
+/** The id of the <editor-field> it sends. */
 @input field: string
+/** The button's text. */
 @input label: string = 'Send'
 
 <script>

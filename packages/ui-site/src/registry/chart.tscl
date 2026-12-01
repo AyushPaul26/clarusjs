@@ -7,10 +7,15 @@
   import { chartLayout } from './chart-geometry.ts'
   import type { Series } from './chart-geometry.ts'
   const props = props<{
+    /** Names the chart for screen readers. */
     label: string
+    /** The x-axis labels, one per point. */
     labels: string[]
+    /** The data: each a name and one value per label. */
     series: Series[]
+    /** How it's drawn: area, line or bar. */
     type?: 'area' | 'line' | 'bar'
+    /** Its height in px. */
     height?: number
   }>(() => ({ type: 'area', height: 240 }))
 </script>

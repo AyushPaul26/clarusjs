@@ -20,9 +20,12 @@
   import { effect } from 'clarusjs/runtime'
   import { rovingFocus } from '@clarusjs/ui-primitives'
   const props = props<{
+    /** Its id, unique on the page: its tabs' and panels' ids are made from it. */
     id: string
+    /** Names the tab list for screen readers. */
     label: string
   }>()
+  /** The selected tab's value, bound two ways with [(value)]. */
   let value = model<string>()
   const emit = events<{ change: string }>()
   provide('tabs', { id: props.id, label: props.label, value })
