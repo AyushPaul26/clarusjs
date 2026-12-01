@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { createBuilder, createServer, type HotPayload, type Plugin, type ViteDevServer } from 'vite'
+import { createBuilder, createServer, normalizePath, type HotPayload, type Plugin, type ViteDevServer } from 'vite'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 
@@ -99,7 +99,7 @@ test('a stateless component a stylesheet depends on (Tailwind scans it for class
     hot.send = ((p: HotPayload) => { got.push(p); send(p) }) as typeof hot.send
     await fetch(`${url}/`)
     await fetch(`${url}/src/app.css`, { headers: { accept: 'text/css' } }) // the browser's <link>: its graph now has note.tscl
-    expect(s.environments.client.moduleGraph.getModulesByFile(resolve(tw.root, 'src/components/note.tscl'))?.size).toBeGreaterThan(0)
+    expect(s.environments.client.moduleGraph.getModulesByFile(normalizePath(resolve(tw.root, 'src/components/note.tscl')))?.size).toBeGreaterThan(0)
     tw.w('src/components/note.tscl', '<p class="mt-4">changed</p>\n')
     await until(() => got.some((p) => p.type === 'full-reload'))
     expect(got).toContainEqual(expect.objectContaining({ type: 'full-reload' }))
