@@ -6,8 +6,9 @@ import { expect, test, vi } from 'vitest'
 vi.setConfig({ testTimeout: 30_000 })
 
 const signals = resolve(import.meta.dirname, '../../src/runtime/signals.ts')
-const store = `import { derived, state } from ${JSON.stringify(signals)}
+const store = `import { derived, shared, state } from ${JSON.stringify(signals)}
 export const items = state<string[]>([])
+export const mine = shared(items)
 export const count = derived(() => items.get().length)
 `
 
@@ -27,7 +28,8 @@ function hover(name: string): string {
   return ts.displayPartsToString(info?.displayParts)
 }
 
-test('a state is Signal<T> on hover, a derived value ReadSignal<T>', () => {
+test('a state and a shared store are Signal<T> on hover, a derived value ReadSignal<T>', () => {
   expect(hover('items')).toBe('const items: Signal<string[]>')
+  expect(hover('mine')).toBe('const mine: Signal<string[]>')
   expect(hover('count')).toBe('const count: ReadSignal<number>')
 })
