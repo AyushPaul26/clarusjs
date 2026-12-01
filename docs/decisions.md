@@ -20,6 +20,11 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   `[type*=json]` by selector, without keeping a module's type, still came out at 1,540 B, over 1,536. It also fails
   open: any other data type (`text/plain`, a template) would run. The allowlist (no type, `module`, a JavaScript type)
   that keeps the type is 1,585 B; the budget went to 1,638.
+- **One site budget for '/' and under a base** (#659). Built under `/docs/`, the fixture site ships 7,506 B gzip
+  against 7,192 B at '/': the island that renders children also carries `baseUrl()` and `baseAttrs()` (314 B, most
+  of it the `srcset` parser that adds the base to each candidate). Raising the '/' budget would hide growth on the
+  sites most people build, so under a base got its own, 7.5 KB. Set aside: splitting `srcset` on commas instead of
+  parsing it, estimated (not measured) at about 100 B saved, too little on its own, and wrong for URLs with commas.
 
 
 ## TypeScript in scripts
