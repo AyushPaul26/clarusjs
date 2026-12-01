@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6 (pinned: this job publishes to npm)
 
       - uses: actions/setup-node@v7
         with:
@@ -39,7 +39,7 @@ jobs:
       - run: pnpm test
 
       - name: Open the Version Packages PR, or publish
-        uses: changesets/action@v2
+        uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2 (pinned: this job publishes to npm)
         with:
           # Pending changesets on main → open/update a PR that bumps versions and writes CHANGELOGs.
           # That PR merged (no pending changesets) → build and publish to npm, tag, create GitHub releases.
