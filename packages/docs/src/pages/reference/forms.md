@@ -28,7 +28,7 @@ The engine for a form. Connect it to a `<form>` with `[engine]="f"`. It validate
   - **`schema`**: a [Standard Schema](#standardschema) for the whole object. Its issues land on their fields by path. It can be sync or async.
   - **`show`** (default `'blur'`): when a field's error appears: after the field is left once (`'blur'`), as you type (`'input'`), or on submit (`'submit'`).
   - **`messages`**: messages for native constraints, by path (`'customer.email'`) or by constraint (`valueMissing`, `typeMismatch`, …).
-  - **`submit(values)`**: called with the values once everything is valid. It may return `{ errors }` from the server, by path; they show on their fields.
+  - **`submit(values)`**: called with the values once everything is valid. It may return `{ errors }` from the server, by path; they show on their fields. Without it, a valid form is submitted as usual: to its `action`, with its `method` and the button that sent it.
 
 ### Returns
 
@@ -53,6 +53,7 @@ A `Form<T>`:
   - **`next()`**: checks the current step, then moves on (`true`), or stays and focuses the first error (`false`).
   - **`back()`**: the previous step, without checks.
   - **`go(id)`**: goes to a step by id.
+  - Moving to a step focuses its `<legend>` or heading (made focusable with `tabindex="-1"`), so a screen reader says which step it is; a step without one focuses its first control.
 - **Submitting:**
   - **`submit()`**: checks everything, then calls `options.submit`. It resolves `true` when it went through, or `false` and goes to the first error.
   - **`submitting`**: `submit` is running.
@@ -60,7 +61,8 @@ A `Form<T>`:
 ### Caveats
 
 - **A field needs a binding** (`[(value)]` or `[(checked)]`) for the engine to find it. Its error shows in a `[data-cl-message]` element next to it, and the engine sets `aria-invalid` and `aria-describedby`.
-- **Use `novalidate` on the `<form>`.** The engine runs the native constraints itself and shows their messages on the fields.
+- **No `novalidate` needed.** The engine sets it on the `<form>` when it connects, and runs the native constraints itself. Until then (and without JavaScript), the browser checks them as usual.
+- **Submitting:** the engine cancels the form's submit event (its default, not its propagation: other listeners still hear it), checks everything, then calls `options.submit`. Without a `submit` option, a valid form is then submitted natively. It listens on the closest `<form>` around the `[engine]` element, or on that element itself when there's none.
 - **On the server** the engine only renders: nothing is checked there.
 - **One submit at a time.** A second `submit()` while one runs resolves `false`.
 
@@ -80,7 +82,7 @@ A `Form<T>`:
   })
 </script>
 
-<form [engine]="f" novalidate>
+<form [engine]="f">
   <label>Name <input required [(value)]="signup.name"> <small data-cl-message></small></label>
   <label>Email <input type="email" required [(value)]="signup.email"> <small data-cl-message></small></label>
   <button [disabled]="f.submitting">Sign up</button>
@@ -93,6 +95,22 @@ A `Form<T>`:
 import { z } from 'zod'
 const f = form(signup, { schema: z.object({ name: z.string().min(2), email: z.string().email() }) })
 ```
+
+## Attributes
+
+What the engine reads in the form's markup, and what it sets:
+
+| Attribute | On | What it does |
+|---|---|---|
+| `data-cl-message` | an element near a field | where the field's error shows: the first one in the nearest container around the field (`<label>`, `[data-cl-field]`, `<fieldset>`, an island) that holds no other field |
+| `data-cl-field` | an element around a field | a container for the field and its message, when a `<label>` isn't one |
+| `data-cl-step` | a section, with an `id` | one step of a multistep form; the `id` is its name in the URL hash and in `go(id)` |
+| `data-cl-steps` | the form (set by the engine) | the form has steps, for CSS that hides the others before the engine connects |
+| `data-cl-current` | the shown step (set by the engine) | the step being shown; the others get `hidden` |
+| `aria-invalid`, `aria-describedby` | a field (set by the engine) | the field has an error, and which element says it |
+| `novalidate` | the form (set by the engine) | the engine checks the native constraints itself |
+
+The current step is also in the URL hash (`#plan`): Back and Forward move between steps, and a reload stays on the step.
 
 ## Types
 
