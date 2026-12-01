@@ -1,35 +1,34 @@
 // The clarusjs Vite plugin: a thin adapter around the compiler.
 // Server environment gets render(), client environment gets attach(). Dev requests go through the fetch handler.
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { isFileLoadingAllowed, isRunnableDevEnvironment, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
+// This file is the plugin object: its options, the files it reads, and its small hooks. The rest, by concern:
+//   options.ts       the options and exported types        shared.ts     entry names, dev URLs, scope ids
+//   graph.ts         each page's layouts, components, CSS    styles.ts     component CSS (per component in dev)
+//   server-entry.ts  the server entry module                hmr.ts        what an edit sends the browser
+//   dev-server.ts    pages through the server entry in dev  build-app.ts  vite build: client, server, prerender, …
+//   preview.ts       vite preview, as a static host serves  output.ts     sitemap markers, compression, --watch
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import { relative, resolve, sep } from 'node:path'
+import { isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
 import { componentNames } from './libraries.ts'
-import { findClarusFiles, packageOf as packageOfFile, prerender, reachableComponents, routeToFile } from './build.ts'
+import { findClarusFiles, packageOf as packageOfFile, reachableComponents } from './build.ts'
 export { packageOf } from './build.ts'
 /** Newest commit time (unix seconds) of every file under a folder, from one `git log` (themes use it for "last updated"). */
 export { gitDates } from './sitemap.ts'
-import { writeManifest } from './manifest.ts'
-import { writeNetlifyFunction } from './netlify.ts'
-import { writeVercelOutput } from './vercel.ts'
-import { writeCloudflareWorker } from './cloudflare.ts'
-import { checkLinks } from './links.ts'
-import { checkRedirects, redirectFor, writeRedirects } from './redirects.ts'
 import { loadServerEnv, releaseServerEnv, writeEnvTypes } from './env.ts'
-import { canonical, checkHeaders, headersFor, readHeaders, writeHeaders } from './headers.ts'
 import { projectAliases, type Alias } from './aliases.ts'
-import { gitDates, sitemapFiles } from './sitemap.ts'
 import { checkModes } from '../server/modes.ts'
-import { isPageFile, rootLinks, routeFromFile } from '../server/handler.ts'
-import { basePath } from '../server/head.ts'
-import { sendResponse, toRequest } from './node.ts'
+import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, renderEntry, scopeFor, sourceName } from './shared.ts'
-import { clientPages, componentLoaderOf, layoutsFor, pageGraph, routeParts, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, layoutsFor, pageGraph, type Files } from './graph.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
-import { lastmodTime, metaAttr, precompress, precompressed, watchApp } from './output.ts'
+import { serverEntry } from './server-entry.ts'
+import { hotUpdate, styleEdits } from './hmr.ts'
+import { buildApp } from './build-app.ts'
+import { configurePreview } from './preview.ts'
+import { configureDev } from './dev-server.ts'
 import type { ClarusOptions, Source, SourceContext } from './options.ts'
 export type { ClarusOptions, LinkLevel, Source, SourceContext } from './options.ts'
 export type { HeadTag } from '../server/head.ts'
@@ -114,25 +113,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
   // A component's stylesheet in dev (#728): note.tscl.css
   const styleRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})\\.css(\\?|$)`)
-  // Each component's source when it was last compiled, to tell an edit that only changed its styles (#728): the page
-  // then needs only Vite's update of its stylesheet, no reload.
-  const compiledSource = new Map<string, string>()
-  const verdicts = new Map<string, { text: string; styleOnly: boolean }>()
-  const withoutStyles = (text: string) => text.replace(/<style[\s>][\s\S]*?<\/style>/gi, '')
-  const hasStyle = (text: string) => /<style[\s>]/i.test(text)
-  /** Did this file's latest edit change only the CSS inside its <style> blocks? Asked once per edit by each environment. */
-  const styleOnly = (file: string): boolean => {
-    let text: string
-    try { text = readFileSync(file, 'utf8') } catch { return false }
-    const known = verdicts.get(file)
-    if (known?.text === text) return known.styleOnly
-    const before = compiledSource.get(file)
-    // A first <style>, or the last one gone: the pages' stylesheet links change, so it isn't style-only.
-    const verdict = before !== undefined && hasStyle(before) && hasStyle(text) && withoutStyles(before) === withoutStyles(text)
-    verdicts.set(file, { text, styleOnly: verdict })
-    return verdict
-  }
-  const glob = (dir: string) => JSON.stringify(extensions.map((e) => `${dir}/**/*${e}`))
+  // Each component's source when it was last compiled, to tell an edit that only changed its styles (#728)
+  const edits = styleEdits()
   if (options.adapter !== undefined && !['netlify', 'vercel', 'cloudflare'].includes(options.adapter)) {
     throw new Error(`clarusjs: adapter "${options.adapter}" is not supported; use 'netlify', 'vercel' or 'cloudflare'`)
   }
@@ -295,175 +277,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // .clarusjs/components.json as soon as the dev server or a build starts.
       componentNames(root, options.components)
     },
-    // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build.
+    // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
-      const { client, ssr } = builder.environments
-      if (!client || !ssr) return
-      // vite build --watch: Vite's own per-environment watchers would rebuild client and server separately, in any
-      // order (the server build needs the client's new hashes) and never prerender. The whole sequence reruns instead.
-      const watching = !!client.config.build.watch
-      if (watching) client.config.build.watch = ssr.config.build.watch = null
-      const once = async () => {
-        // Before anything is built: an old path must not be a page.
-        if (options.headers) checkHeaders(options.headers)
-        checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`)))
-        await builder.build(client)
-        await builder.build(ssr)
-        const entry = resolve(builder.config.root, SERVER_OUT, 'index.mjs')
-        const out = resolve(builder.config.root, CLIENT_OUT)
-        const dist = dirname(out)
-        const manifestFile = resolve(dist, 'clarusjs-manifest.json')
-        rmSync(manifestFile, { force: true }) // a page reading the manifest must never see the previous build's
-        const { routes, readers, loaded, server } = await prerender(entry, out, manifestFile)
-        const parts = routeParts(builder.config.root, files)
-        writeManifest(dist, routes, builder.config.base, loaded, server, parts)
-        // Pages that read the manifest saw none on the first pass: render them again now that it exists.
-        if (readers.length) {
-          await prerender(entry, out, manifestFile, readers)
-          writeManifest(dist, routes, builder.config.base, loaded, server, parts)
-        }
-        // Links between pages and to anchors, checked against what was written.
-        const pageRoutes = routes.filter((r) => !/\/(__data\.json|index\.frag\.html)$/.test(r))
-        const clientRoutes = pageRoutes.filter((r) => routes.includes(r === '/' ? '/__data.json' : `${r}/__data.json`))
-        // A page's own sitemap markers (opt-out, lastmod): read, then removed from every built page (error pages and
-        // client routes too, before 404.html and 500.html are copied), whether a sitemap is written or not.
-        const markers = new Map<string, { out: boolean; lastmod?: number }>()
-        for (const page of pageRoutes) {
-          const file = resolve(out, routeToFile(page))
-          let html = readFileSync(file, 'utf8')
-          const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
-          const optOut = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap' && metaAttr(tag, 'content') === 'false')
-          const dated = tags.find((tag) => metaAttr(tag, 'name')?.toLowerCase() === 'sitemap:lastmod')
-          let lastmod: number | undefined
-          if (dated) {
-            const value = metaAttr(dated, 'content') ?? ''
-            const time = lastmodTime(value)
-            if (Number.isNaN(time)) throw new Error(`clarusjs: ${page}: sitemap:lastmod '${value}' isn't a date (YYYY-MM-DD)`)
-            lastmod = time / 1000
-          }
-          for (const marker of [optOut, dated]) if (marker) html = html.replace(marker, '')
-          if (optOut || dated) writeFileSync(file, html)
-          markers.set(page, { out: !!optOut, ...(lastmod === undefined ? {} : { lastmod }) })
-        }
-        // 404.html, which static hosts serve for unknown paths at any depth: the 404 page with its relative links
-        // resolved from the site root (also at /404 itself, so the link check sees what visitors get).
-        if (pageRoutes.includes('/404') && !clientRoutes.includes('/404')) {
-          const html = rootLinks(readFileSync(resolve(out, routeToFile('/404')), 'utf8'), basePath(builder.config.base))
-          writeFileSync(resolve(out, routeToFile('/404')), html)
-          writeFileSync(resolve(out, '404.html'), html)
-        }
-        // 500.html, for hosts that serve it when something fails: the 500 page, with links from the site root.
-        if (pageRoutes.includes('/500') && !clientRoutes.includes('/500')) {
-          const html = rootLinks(readFileSync(resolve(out, routeToFile('/500')), 'utf8'), basePath(builder.config.base))
-          writeFileSync(resolve(out, routeToFile('/500')), html)
-          writeFileSync(resolve(out, '500.html'), html)
-        }
-        // Redirect pages exist (links to old paths stay valid); their anchors are the target's, so they go unchecked.
-        if (options.headers !== false) writeHeaders(out, options.headers ?? {}, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
-        if (options.redirects) {
-          writeRedirects(out, options.redirects, basePath(builder.config.base).replace(/\/$/, ''), routes)
-          const moved = Object.keys(options.redirects).map((from) => (from.length > 1 ? from.replace(/\/+$/, '') : from))
-          pageRoutes.push(...moved)
-          clientRoutes.push(...moved)
-        }
-        // A route starting with the base itself (/about/ base, /about route): its links look like the base's own.
-        const prefix = basePath(builder.config.base).replace(/\/$/, '')
-        if (prefix) for (const r of [...pageRoutes, ...server.map((x) => x.route)]) {
-          if (r === prefix || r.startsWith(prefix + '/')) builder.config.logger.warn(`clarusjs: route ${r} starts with the base ${builder.config.base}: links to it can't be told from links under the base; rename the route or the base`)
-        }
-        const issues = checkLinks({
-          outDir: out,
-          routes: pageRoutes,
-          serverRoutes: server.map((x) => x.route),
-          clientRoutes,
-          base: builder.config.base,
-          site: options.site?.url,
-        })
-        // a same-origin link outside the base: a warning (GitHub Pages' sibling sites share the origin)
-        const levels = { pages: options.links?.pages ?? 'error', anchors: options.links?.anchors ?? 'warn', outside: options.links?.outside ?? 'warn' }
-        // Each problem names the page's source file, and the line where the link is written literally.
-        const sourceOf = new Map(files.pages(builder.config.root).map((f) => [routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`), f]))
-        // Literal segments escaped; only whole [param] segments match any one segment (as the handler's routes do).
-        const pattern = (route: string) => new RegExp(`^${route.split('/').map((seg) => (/^\[[^\]]+\]$/.test(seg) ? '[^/]+' : seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('/')}$`)
-        const fileOf = (page: string) => sourceOf.get(page) ?? [...sourceOf].find(([route]) => pattern(route).test(page))?.[1]
-        const locate = (page: string, href: string) => {
-          const file = fileOf(page)
-          if (!file) return page
-          const rel = relative(builder.config.root, file).split(sep).join('/')
-          // the source has the link without the base the build gave it
-          const written = href.startsWith(builder.config.base) ? href.slice(builder.config.base.length - 1) : href
-          const line = readFileSync(file, 'utf8').split('\n').findIndex((l) => l.includes(href) || l.includes(written))
-          return line === -1 ? `${rel} (${page})` : `${rel}:${line + 1}`
-        }
-        const errors: string[] = []
-        for (const issue of issues) {
-          const level = levels[issue.kind]
-          if (level === 'off') continue
-          const text = `${locate(issue.page, issue.href)}: ${issue.message}`
-          if (level === 'error' || options.links?.strict) errors.push(text)
-          else builder.config.logger.warn(`clarusjs: ${text}`)
-        }
-        if (errors.length) throw new Error(`clarusjs: broken links:\n  ${errors.join('\n  ')}`)
-        // sitemap.xml: static pages (not client shells, not noindex), dated by their source file's last commit.
-        if (options.site && options.sitemap !== false) {
-          const dates = gitDates(builder.config.root, 'src/pages')
-          const epoch = process.env.SOURCE_DATE_EPOCH ? Number(process.env.SOURCE_DATE_EPOCH) : undefined
-          const exclude = (typeof options.sitemap === 'object' ? options.sitemap.exclude ?? [] : [])
-            .map((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*\*|\*/g, (s) => (s === '**' ? '.*' : '[^/]+'))}$`))
-          // Pages that opted out (markers, read above) or are noindex aren't listed.
-          const images = typeof options.sitemap !== 'object' || options.sitemap.images !== false
-          const sitemapMeta = (page: string): { out: boolean; lastmod?: number; images: string[]; alternates: { hreflang: string; href: string }[] } => {
-            const file = resolve(out, routeToFile(page))
-            const html = readFileSync(file, 'utf8')
-            const tags = [...html.matchAll(/<meta\b[^>]*>/gi)].map(([tag]) => tag)
-            const attr = metaAttr
-            const { out: optOut, lastmod } = markers.get(page) ?? { out: false }
-            // The page's images, as written (sitemapXml resolves them): not decorative ones (alt=""), not data: URLs.
-            const decode = (v: string) => v.replace(/&(amp|quot|#39|lt|gt);/g, (_, e: string) => ({ amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>' })[e]!)
-            const pics = images ? [...new Set([...html.matchAll(/<img\b[^>]*>/gi)].map(([tag]) => tag)
-              .filter((tag) => attr(tag, 'alt') !== '')
-              .map((tag) => decode(attr(tag, 'src') ?? ''))
-              .filter((src) => src && !/^data:/i.test(src)))].slice(0, 1000) : [] // ponytail: the extension's 1,000 per page
-            // Its translations: <link rel="alternate" hreflang="…" href="…"> in its head (kept there; they belong in both).
-            const alternates = [...html.matchAll(/<link\b[^>]*>/gi)].map(([tag]) => tag)
-              .filter((tag) => /(^|\s)alternate(\s|$)/i.test(attr(tag, 'rel') ?? '') && attr(tag, 'hreflang') && attr(tag, 'href'))
-              .map((tag) => ({ hreflang: attr(tag, 'hreflang')!, href: decode(attr(tag, 'href')!) }))
-            return { out: optOut || tags.some((tag) => attr(tag, 'name')?.toLowerCase() === 'robots' && /\bnoindex\b/i.test(attr(tag, 'content') ?? '')), ...(lastmod === undefined ? {} : { lastmod }), images: pics, alternates }
-          }
-          const pages = pageRoutes.filter((page) => page !== '/404' && page !== '/500' && !clientRoutes.includes(page))
-            .map((path) => ({ path, meta: sitemapMeta(path) }))
-          // Pages kept out (exclude, their own opt-out, noindex): include doesn't bring them back.
-          const keptOut = new Set(pages.filter(({ path, meta }) => meta.out || exclude.some((re) => re.test(path))).map((p) => p.path))
-          const listedPages = pages.filter(({ path }) => !keptOut.has(path))
-          const entries = listedPages.map(({ path, meta }) => ({ path, lastmod: meta.lastmod ?? dates.get(fileOf(path) ?? '') ?? epoch, images: meta.images, alternates: meta.alternates }))
-          // URLs the build can't list (server routes, client routes): from the config, an array or a function.
-          const include = typeof options.sitemap === 'object' ? options.sitemap.include : undefined
-          const extra = typeof include === 'function' ? await include() : include ?? []
-          const listed = new Set(entries.map((p) => p.path))
-          for (const path of extra) {
-            if (typeof path !== 'string' || !path.startsWith('/')) throw new Error(`clarusjs: sitemap.include: '${String(path)}' isn't a path (start it with /)`)
-            if (listed.has(path) || keptOut.has(path) || exclude.some((re) => re.test(path))) continue
-            entries.push({ path, lastmod: undefined, images: [], alternates: [] })
-            listed.add(path)
-          }
-          for (const { file, xml } of sitemapFiles(options.site.url, builder.config.base, entries)) writeFileSync(resolve(out, file), xml)
-        }
-        // robots.txt: allow everything, and point at the sitemap. A robots.txt in public/ (already copied) wins.
-        if (options.site && options.robots !== false && !existsSync(resolve(out, 'robots.txt'))) {
-          const sitemap = options.sitemap !== false ? `\nSitemap: ${new URL('sitemap.xml', new URL(builder.config.base, options.site.url.replace(/\/?$/, '/'))).href}\n` : ''
-          writeFileSync(resolve(out, 'robots.txt'), `User-agent: *\nAllow: /\n${sitemap}`)
-        }
-        if (options.adapter === 'netlify') writeNetlifyFunction(builder.config.root, entry, server.map((s) => s.route), options.fragments === true, out)
-        // Vite's manifest was for this build (island URLs, clarusjs-manifest.json); it isn't part of the site.
-        rmSync(resolve(out, '.vite'), { recursive: true, force: true })
-        if (options.compress) precompress(out)
-        // Adapters last: they copy dist/client as it ships (no .vite manifest). The base's path: an absolute base
-        // (https://cdn.example/docs/) is served at /docs/.
-        if (options.adapter === 'vercel') writeVercelOutput(builder.config.root, out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
-        if (options.adapter === 'cloudflare') writeCloudflareWorker(out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
-      }
-      await once()
-      if (watching) watchApp(builder, once)
+      await buildApp(builder, options, files)
     },
     // order 'pre': before Vite resolves the relative import itself.
     resolveId: { order: 'pre', handler(id, importer) {
@@ -505,83 +321,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (!sources.some((x) => file.endsWith(x.extension)) || !normalizePath(file).startsWith(normalizePath(resolve(root, 'src/pages')) + '/')) return null
         return readFileSync(file, 'utf8')
       }
-      const urls = builtUrls()
-      const loaderUrl = urls?.get(LOADER_ENTRY) ?? '/cl-loader.js'
-      const routerUrl = urls?.get(ROUTER_ENTRY) ?? '/cl-router.js'
-      const navUrl = urls?.get(NAV_ENTRY) ?? '/cl-nav.js'
-      // Each page's imported stylesheets: built URLs (by source key), or the source served by Vite in dev.
-      const css: Record<string, string[]> = {}
-      const graph = pageGraph(root, files, aliases)
-      // Each page's component loaders (#97): those of the components it uses, by Vite path.
-      const componentLoaders: Record<string, string[]> = {}
-      for (const [route, { components }] of graph) {
-        const loaders = components.map((c) => componentLoaderOf(root, c)).filter((f): f is string => !!f && !relative(root, f).startsWith('..'))
-        if (loaders.length) componentLoaders[route] = loaders.map((f) => `/${relative(root, f).split(sep).join('/')}`).sort()
-      }
-      // Dev (#728): each component the page uses that has a <style>, as its own stylesheet, in the order the build's one
-      // stylesheet has them (so rules of equal specificity come out the same), after the page's imported sheets.
-      // The components the pages use (not every reachable one: walking them all costs most of a rebuild), each with a
-      // <style>, ordered as src/ lists them, then the rest (packages) by path.
-      const pageOf = new Map(files.pages(root).map((p) => [routeFromFile(`/${relative(root, p).split(sep).join('/')}`), p]))
-      const key = (f: string) => normalizePath(real(f))
-      const used = new Map<string, string>()
-      if (!urls) for (const [route, { components }] of graph) for (const f of [...components, pageOf.get(route) ?? '']) if (f && !used.has(key(f))) used.set(key(f), f)
-      const order = new Map(urls ? [] : files.find(resolve(root, 'src')).map((f, i) => [key(f), i]))
-      const styled = [...used.keys()]
-        .filter((k) => { try { return componentCss(root, files, used.get(k)!) !== '' } catch { return false } })
-        .sort((a, b) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity) || (a < b ? -1 : a > b ? 1 : 0))
-      for (const [route, { css: sheets, components }] of graph) {
-        const own = new Set([...components, pageOf.get(route) ?? ''].map(key))
-        const mine = styled.filter((k) => own.has(k)).map((k) => clientUrlFor(root, used.get(k)!).replace(/\?.*$/, '') + STYLE_SUFFIX)
-        if (!sheets.length && !mine.length) continue
-        css[route] = [...sheets.map((sheet) => {
-          const key = relative(root, sheet).split(sep).join('/')
-          const url = urls ? urls.get(key) ?? urls.get(real(sheet)) : clientUrlFor(root, sheet).replace(/\?.*$/, '')
-          if (!url) throw new Error(`clarusjs: no built stylesheet for ${key}`)
-          return url
-        }), ...mine]
-      }
-      // Built: the hashed stylesheet, if any component has styles. Dev: each page links its components' own (above).
-      const stylesUrl = urls ? urls.get(STYLES_ENTRY) : undefined
-      // Built: hashed chunk URLs. Dev: the source, served as JS by Vite.
-      const client: Record<string, string> = {}
-      for (const [route, file] of clientPages(root, modes, files)) {
-        const key = `${relative(root, file).split(sep).join('/')}?render`
-        const url = urls ? urls.get(key) ?? urls.get(`${real(file)}?render`) : `${clientUrlFor(root, file).replace(/\?.*$/, '')}?render&import`
-        if (!url) throw new Error(`clarusjs: no client chunk for ${key}`)
-        client[route] = url
-      }
-      return `import { createHandler } from ${JSON.stringify(here('../server/handler'))}\n` +
-        `import { registerViews, render } from ${JSON.stringify(here('../server/views'))}\n` +
-        // Every view under src/, for render(name, props) in server code. Also exported for apps that import the build.
-        `registerViews(import.meta.glob(${JSON.stringify(['/src/**/*.tscl', ...extensions.slice(1).map((e) => `/src/pages/**/*${e}`)])}))\n` +
-        `export { render }\n` +
-        `export default createHandler(import.meta.glob(${glob('/src/pages')}), {\n` +
-        `  loaderUrl: ${JSON.stringify(loaderUrl)},\n` +
-        `  data: import.meta.glob('/src/pages/**/*.load.ts'),\n` +
-        // Component loaders (#97): a .load.ts next to a component outside src/pages, run for the pages that use it.
-        `  componentLoaders: ${JSON.stringify(componentLoaders)},\n` +
-        // A folder layout's +layout.load.ts too (#472): a glob of its own, since the ! above would drop it.
-        `  componentData: { ...import.meta.glob(['/src/**/*.load.ts', '!/src/pages/**']), ...import.meta.glob('/src/pages/**/+layout.load.ts') },\n` +
-        // Endpoints: the other .ts files under src/pages, exporting GET, POST, … (see the server reference).
-        `  guards: import.meta.glob('/src/pages/**/+guard.ts'),\n` +
-        `  endpoints: import.meta.glob(['/src/pages/**/*.ts', '!/src/pages/**/*.load.ts', '!/src/pages/**/*.d.ts', '!/src/pages/**/+*']),\n` +
-        `  modes: ${JSON.stringify(modes)},\n` +
-        `  routerUrl: ${JSON.stringify(routerUrl)},\n` +
-        `  client: ${JSON.stringify(client)},\n` +
-        `  base: ${JSON.stringify(base)},\n` +
-        `  fragments: ${options.fragments === true},\n` +
-        // The dev server shows a failing page's error itself; builds and production answer with the 500 page.
-        `  dev: ${command === 'serve'},\n` +
-        `  navUrl: ${JSON.stringify(navUrl)},\n` +
-        `  stylesUrl: ${JSON.stringify(stylesUrl)},\n` +
-        `  css: ${JSON.stringify(css)},\n` +
-        // src/head.ts is optional: its transformHead (a function, so not a plugin option) runs on every page's head.
-        `  site: ${JSON.stringify(options.site)},\n` +
-        `  head: { ...${JSON.stringify(options.head ?? {})}, transform: Object.values(import.meta.glob('/src/head.ts', { eager: true }))[0]?.transformHead },\n` +
-        // src/server.ts is optional too: its handle() runs once per request, before any page loads (cookies, locals).
-        `  hooks: Object.values(import.meta.glob('/src/server.ts', { eager: true }))[0],\n` +
-        `})\n`
+      return serverEntry({ root, files, aliases, modes, extensions, options, base, command, urls: builtUrls() })
     } },
     transform: {
       filter: { id: fileRe },
@@ -589,7 +329,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
         if (/[?&](raw|url|inline)\b/.test(id)) return null
         const file = id.replace(/\?.*$/, '')
-        compiledSource.set(file, raw)
+        edits.compiled(file, raw)
         // A page source's file is compiled from the .tscl text it produces: only under src/pages, and never when it is
         // imported as text or a URL (CHANGELOG.md?raw stays a string).
         const src = sources.find((x) => file.endsWith(x.extension))
@@ -646,130 +386,17 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         }
       },
     },
-    // The built site is static files: /guide/x is guide/x/index.html. appType 'custom' turns off Vite's own lookup.
+    // The built site is static files, served as a host serves them (preview.ts).
     configurePreviewServer(server) {
-      const outDir = resolve(server.config.root, server.config.build.outDir)
-      const base = server.config.base // e.g. '/' or '/docs/'; Vite strips it after this middleware
-      const rules = readHeaders(outDir)
-      server.middlewares.use((req, res, next) => {
-        let url: string
-        try {
-          url = decodeURIComponent((req.url ?? '/').split('?')[0]!)
-        } catch {
-          // A malformed %-escape: the client's error, said plainly (not a 500 with a stack from further down).
-          res.statusCode = 400
-          res.setHeader('content-type', 'text/plain; charset=utf-8')
-          return res.end('Bad Request: malformed URL')
-        }
-        const inBase = url === base.slice(0, -1) ? '/' : url.startsWith(base) ? '/' + url.slice(base.length) : undefined
-        if (inBase !== undefined) {
-          // A built page wins; anything else (assets, /x.css) falls through to Vite's static files.
-          const file = resolve(outDir, `.${inBase.replace(/\/?$/, '/')}index.html`)
-          if (file.startsWith(outDir + sep) && existsSync(file)) req.url = base + file.slice(outDir.length + 1).replace(/\\/g, '/')
-          precompressed(req, res, outDir, base)
-        }
-        // _headers, as the hosts that read it and `clarusjs serve` apply it.
-        for (const [name, value] of headersFor(rules, canonical(url))) res.setHeader(name, value)
-        next()
-      })
-      // Server routes go to the built handler, as they would in production; anything else that isn't a file is a 404.
-      return () => {
-        server.middlewares.use(async (req, res, next) => {
-          try {
-            const entry = resolve(server.config.root, SERVER_OUT, 'index.mjs')
-            if (!existsSync(entry)) return next()
-            const app = (await import(pathToFileURL(entry).href)) as { default: { fetch(r: Request): Promise<Response>; isServerPath(p: string): boolean } }
-            if (!app.default.isServerPath((req.url ?? '/').split('?')[0]!)) return next()
-            const response = await app.default.fetch(toRequest(req))
-            if (response.status === 404) return next()
-            await sendResponse(res, response)
-          } catch (err) {
-            next(err)
-          }
-        })
-        // Nothing else answered: 404.html with status 404, as a static host serves it.
-        server.middlewares.use((req, res, next) => {
-          const page = resolve(outDir, '404.html')
-          if ((req.method !== 'GET' && req.method !== 'HEAD') || !existsSync(page)) return next()
-          res.statusCode = 404
-          res.setHeader('content-type', 'text/html; charset=utf-8')
-          res.end(req.method === 'HEAD' ? undefined : readFileSync(page))
-        })
-      }
+      return configurePreview(server)
     },
-    // A change only the server's modules see (a page, a layout, a stateless component, a loader) is a full reload:
-    // the browser has nothing to update. Changes the browser has loaded go through its own HMR (islands swap in place).
-    // Loaded means a module it imported (with an id): a stylesheet that only watches the file (Tailwind scanning a
-    // template for classes) puts a file-only entry in the browser's graph, and updates the CSS but not the markup.
-    hotUpdate({ file, modules, server }) {
-      // Only the CSS in its <style> changed (#728): Vite's update of its stylesheet (note.tscl.css) is all the page
-      // needs. No reload, no island swap; the server's compiled markup is unchanged.
-      // (The stylesheet watches the component: its update comes from the file's watch entry, kept; an island's module isn't.)
-      if (fileRe.test(file) && styleOnly(file)) return this.environment.name === 'client' ? modules.filter((m) => !(m.id && m.type === 'js')) : []
-      if (this.environment.name !== 'ssr' || !modules.length) return
-      // Which components a page uses, and which have a <style>, may have changed: the server entry recomputes its
-      // stylesheet links on the next request.
-      const entry = '\0' + ENTRY
-      const env = server.environments.ssr
-      const mod = env.moduleGraph.getModuleById(entry)
-      if (mod) env.moduleGraph.invalidateModule(mod)
-      if (isRunnableDevEnvironment(env)) { const evaluated = env.runner.evaluatedModules.getModuleById(entry); if (evaluated) env.runner.evaluatedModules.invalidateModule(evaluated) }
-      if ([...(server.environments.client.moduleGraph.getModulesByFile(file) ?? [])].some((m) => m.id && m.type === 'js')) return
-      server.environments.client.hot.send({ type: 'full-reload' })
+    // What an edit sends the browser: just a component's stylesheet, an island's own update, or a full reload (hmr.ts).
+    hotUpdate(options) {
+      return hotUpdate(this.environment.name, options, (file) => fileRe.test(file), edits)
     },
+    // Pages through the server entry, redirects, layouts added or removed (dev-server.ts).
     configureServer(server) {
-      // A +layout.tscl added or removed (#472): the pages under its folder compiled without it (or with it); compile
-      // them again, and reload. A change to one is an ordinary module update.
-      const relayout = (file: string) => {
-        const folder = dirname(normalizePath(file))
-        if (!/\/\+layout\.tscl$/.test(normalizePath(file)) || !(folder + '/').startsWith(normalizePath(resolve(server.config.root, 'src/pages')) + '/')) return
-        const pages = files.pages(server.config.root).filter((p) => normalizePath(p).startsWith(folder + '/'))
-        for (const env of Object.values(server.environments)) {
-          for (const page of pages) {
-            for (const mod of env.moduleGraph.getModulesByFile(normalizePath(page)) ?? []) env.moduleGraph.invalidateModule(mod)
-            if (isRunnableDevEnvironment(env)) for (const mod of env.runner.evaluatedModules.getModulesByFile(normalizePath(page)) ?? []) env.runner.evaluatedModules.invalidateModule(mod)
-          }
-        }
-        server.environments.client.hot.send({ type: 'full-reload' })
-      }
-      server.watcher.on('add', relayout)
-      server.watcher.on('unlink', relayout)
-      return () => {
-        server.middlewares.use(async (req, res, next) => {
-          try {
-            const env = server.environments.ssr
-            if (!isRunnableDevEnvironment(env)) return next()
-            if (options.redirects) {
-              const prefix = basePath(server.config.base).replace(/\/$/, '')
-              const pathname = new URL(req.url ?? '/', 'http://x').pathname
-              const to = redirectFor(options.redirects, pathname.startsWith(prefix + '/') ? pathname.slice(prefix.length) : pathname, prefix)
-              if (to !== undefined) return void res.writeHead(301, { location: to }).end()
-            }
-            const app = await env.runner.import<{ default: { fetch(r: Request): Promise<Response> } }>(ENTRY)
-            let response = await app.default.fetch(toRequest(req))
-            const html = response.headers.get('content-type')?.startsWith('text/html')
-            // The 404 page (HTML) is the answer; a plain 404 falls through to Vite.
-            if (response.status === 404 && !html) return next()
-            // Every page loads Vite's client in dev, islands or not: a page that ships no JavaScript would otherwise
-            // never hear a change (a <style> edit, a layout edit) and keep showing the old one until a manual reload.
-            if (html && req.method !== 'HEAD') {
-              // Read a copy: a response that isn't changed (a fragment, a bodyless 304) is sent as it came.
-              const text = await response.clone().text()
-              // An existing client is a <script> loading it, not the URL written anywhere (a code sample).
-              const has = /<script\b[^>]*\ssrc=["'][^"']*\/@vite\/client["']/i.test(text)
-              if (!has && /<\/head>/i.test(text)) {
-                const client = `<script type="module" src="${server.config.base}@vite/client"></script>`
-                const headers = new Headers(response.headers)
-                headers.delete('content-length')
-                response = new Response(text.replace(/<\/head>/i, `${client}</head>`), { status: response.status, statusText: response.statusText, headers })
-              }
-            }
-            await sendResponse(res, response)
-          } catch (err) {
-            next(err)
-          }
-        })
-      }
+      return configureDev(server, files, options)
     },
   }
 }

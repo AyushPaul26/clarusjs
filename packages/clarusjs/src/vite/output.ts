@@ -1,10 +1,8 @@
-// The built output: what the sitemap reads from built pages, precompressed copies and serving them in preview, and
-// rebuilding on changes (vite build --watch).
-import type { IncomingMessage, ServerResponse } from 'node:http'
+// The built output: what the sitemap reads from built pages, precompressed copies, and rebuilding on changes
+// (vite build --watch).
 import { existsSync, readdirSync, readFileSync, watch as watchFs, writeFileSync } from 'node:fs'
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
-import { resolve, sep } from 'node:path'
-import { acceptsEncoding } from './node.ts'
+import { resolve } from 'node:path'
 
 /** An attribute of a built <meta> or <link> in any valid form: "x", 'x' or unquoted (transformHead output isn't normalized). */
 export function metaAttr(tag: string, name: string): string | undefined {
@@ -22,32 +20,6 @@ export function lastmodTime(value: string): number {
   const day = new Date(Date.UTC(y, mo - 1, d))
   if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return NaN
   return Date.parse(m[4] ? value : `${value}T00:00:00Z`)
-}
-
-/**
- * vite preview serves a file's precompressed copy (`x.js.br`, `x.js.gz`, written by `compress`) when the browser
- * accepts it, as nginx gzip_static and production hosts do, so what preview measures is what ships. It only points
- * the request at the copy: Vite's static server (sirv) then sends it with `Content-Encoding` and the original's type.
- */
-export function precompressed(req: IncomingMessage, res: ServerResponse, outDir: string, base: string): void {
-  // A byte range is of the file as stored: the original.
-  if ((req.method !== 'GET' && req.method !== 'HEAD') || req.headers.range) return
-  const [path, query] = (req.url ?? '/').split('?') as [string, string | undefined]
-  if (!path.startsWith(base)) return
-  let file: string
-  try {
-    file = resolve(outDir, decodeURIComponent(path.slice(base.length)))
-  } catch {
-    return
-  }
-  if (!file.startsWith(outDir + sep) || !existsSync(file)) return
-  const copies = (['br', 'gzip'] as const).filter((enc) => existsSync(file + (enc === 'br' ? '.br' : '.gz')))
-  if (!copies.length) return
-  // Which file answers depends on Accept-Encoding.
-  res.setHeader('Vary', 'Accept-Encoding')
-  const accept = String(req.headers['accept-encoding'] ?? '')
-  const pick = copies.find((enc) => acceptsEncoding(accept, enc))
-  if (pick) req.url = `${path}${pick === 'br' ? '.br' : '.gz'}${query === undefined ? '' : `?${query}`}`
 }
 
 
