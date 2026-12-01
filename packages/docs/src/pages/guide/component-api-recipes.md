@@ -52,7 +52,7 @@ A section provides two things to everything inside it: its colour scheme, which 
 - **Provided on the server:** both `provide()` calls are in a `<script server>`, so the section is static and nothing of it is sent to the browser. A value written in an island's `<script>` would ship with the island's code, private key or not: a key only decides what may be written into the page's context.
 - **Public or not is the key's choice:** `themeKey` is public, so an island could read it too (its value travels with the island's props). `sessionKey` isn't, so only components without a script read it, and only what they render (the name) is in the page. The token never is.
 - **The readers ship nothing:** their scripts only declare, so they're static.
-- **Variants:** for tabs or an accordion, the parent provides the open item and each item reads it ([Context](/guide/context)). Without a fallback, `context(key)` throws if nothing provides it, which suits a value a component can't work without.
+- **Variants:** for tabs or an accordion, the parent provides the open item and each item reads it ([below](#an-accordion-the-parent-provides-the-items-read)). Without a fallback, `context(key)` throws if nothing provides it, which suits a value a component can't work without.
 
 ## Updating context: the provider owns it
 
@@ -67,6 +67,24 @@ A section whose theme a reader can change. The value lives in the provider's sta
 - **The provider writes, readers ask:** `provide(themeKey, theme)` hands children a getter, not a copy, so what the island renders reads the theme as it is now. A reader never assigns to a context; it sends an event (`pick`) and the provider sets its state.
 - **Why not a setter in the context:** an island's context is sent in the page as a snapshot, and a function can't be.
 - **Variants:** for islands that aren't inside the provider and must stay in sync as things change in the browser, use a [store](/guide/stores) (`shared()`) instead of context. Context is for values decided at render. See [updating context](/guide/context#updating-context).
+
+## An accordion: the parent provides, the items read
+
+An FAQ that opens the answer someone linked to. The accordion says which item is open, by name; each item reads that from context, so the page doesn't pass it to every item, and items can sit inside other markup.
+
+<<< @/src/components/api-accordion.tscl [api-accordion.tscl]
+
+<<< @/src/components/api-accordion-item.tscl [api-accordion-item.tscl]
+
+<apiAccordion open="ship">
+  <apiAccordionItem name="cost" title="What does it cost?">Nothing: it's MIT licensed.</apiAccordionItem>
+  <apiAccordionItem name="ship" title="What does a page ship?">Only its islands' JavaScript; this accordion ships none.</apiAccordionItem>
+  <apiAccordionItem name="node" title="Which Node does it need?">Node 22.12 or later.</apiAccordionItem>
+</apiAccordion>
+
+- **The server picks, the browser toggles:** `open` decides which `<details>` starts open, in the HTML. Opening and closing after that is the browser's own, so neither component needs a script that runs: both stay static.
+- **Why a private key:** the items have no script that runs, so the value is never written into the page; a public key would only be needed for an island reading it.
+- **Variants:** for tabs that switch in the browser, the tabs and their panels are one island that renders the panels itself (from a list prop), so they re-render with its state; content passed through a `<slot />` is the page's and doesn't follow an island's state. To keep only one item open, give the `<details>` the same `name` attribute (the browser closes the others).
 
 ## TypeScript in an island
 
@@ -92,3 +110,41 @@ A counter without `lang="ts"`: its inputs are `@input` lines, documented the sam
 
 - **When to stay in JavaScript:** a component with little logic, or a project that doesn't type-check. Everything above works with directives and JSDoc; `lang="ts"` adds annotations, interfaces and generics in the script.
 - **Variants:** `@typedef` (with `@property`) defines a shape in the script, and `/** @import { Todo } from '../recipe-types.ts' */` brings in a type, as in the [type checking](/guide/type-checking#jsdoc) guide.
+
+## Converting from directives
+
+A component written with `@input`, `@model` and `@event`, moved to the script form. `clarusjs migrate` does it: it lists what it would change, and writes with `--write`.
+
+```sh
+npx clarusjs migrate src            # lists the files it would change
+npx clarusjs migrate src --write    # changes them; then run clarusjs check
+```
+
+This site's text field, before:
+
+```tscl
+@input label: string
+@input type: string = 'text'
+@input placeholder: string = ''
+@input error: string = ''
+@input show: boolean = false
+@model value: string = ''
+@event blur
+
+<script>
+  let left = state(false)
+</script>
+
+<label><span>{{ label }}</span> <input [type]="type" [(value)]="value" (blur)="left = true; emit('blur')" /></label>
+```
+
+And after (the file as it is now, used by the [forms guide](/guide/forms)'s examples):
+
+<<< @/src/components/text-field.tscl [text-field.tscl]
+
+- **What it moves:** the `@input` lines become one `props<{…}>()` (their JSDoc and defaults kept, defaults in the callback), `@model` a `let … = model<T>()`, `@event` lines `events<{…}>()`, and `@type`, `@interface` and `@import type` TypeScript in the script. A `{{-- --}}` comment above a declaration becomes its doc.
+- **What it rewrites:** each read of an input becomes `props.name`, in the template and the script; a loop item, slot parameter or local with the same name is left alone.
+- **What it leaves:** component and stylesheet `@import`s (they have no script form), `@context` (read it by name, or with `context(key)` once you add a typed key), and in an island, `@import { … }` of data (a script import would ship it to the browser). It says so for each file.
+- **Then type the script:** a `<script>` that becomes `lang="ts"` may have parameters TypeScript can't infer; `clarusjs check` lists them.
+- **Mixing both forms:** directives keep working. Components in either form use each other, and one component may keep a directive the script form has no counterpart for, like `@context` next to `props()`.
+

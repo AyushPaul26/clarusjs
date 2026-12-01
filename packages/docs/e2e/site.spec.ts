@@ -3297,6 +3297,16 @@ test('component API recipes (#694): each recipe works live, below the code it is
   await expect(page.locator('.api-counter')).toContainText('in three clicks: 25')
   await page.locator('.api-counter button').click()
   await expect(page.locator('.api-counter output')).toHaveText('15')
+  // the accordion: the server opens the item its parent names, the items read it from context, nothing ships
+  const items = page.locator('.api-accordion-item')
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(1)).toHaveAttribute('open', '')
+  await expect(items.nth(0)).not.toHaveAttribute('open')
+  expect(html).not.toMatch(/<cl-island c="[^"]*api-accordion/)
+  await items.nth(0).locator('summary').click() // the browser's own toggle
+  await expect(items.nth(0)).toHaveAttribute('open', '')
+  // converting from directives: the after is the converted component's own source
+  await expect(page.locator('.code-block').filter({ hasText: "let value = model<string>(() => '')" }).filter({ hasText: 'text-field.tscl' })).toHaveCount(1)
   expect(errors).toEqual([])
 })
 
