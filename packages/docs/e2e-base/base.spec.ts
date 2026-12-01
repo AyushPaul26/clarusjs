@@ -66,3 +66,15 @@ test('deploying under a path (#695): the recipe island fetches its data under th
   await expect(page.locator('.base-fetch-url')).toHaveText('/clarusjs/recipes/changelog.json')
   await expect(page.locator('.base-fetch li').first()).toContainText('0.18.0')
 })
+
+test('#669: lesson navigation and the XP chip keep the base', async ({ page }) => {
+  await page.goto(BASE + 'learn/first-page#done')
+  await expect(page.locator('cl-island[c="lesson-bar"]')).toHaveAttribute('data-cl-ready', '')
+  await expect(page.locator('a.xp-chip')).toHaveAttribute('href', BASE + 'learn/progress')
+  await page.locator('.lesson-bar button.primary', { hasText: 'Next lesson' }).click()
+  await expect(page).toHaveURL(new RegExp(`${BASE}learn/templates$`))
+  // Back on a lesson's first step goes to the previous lesson
+  await expect(page.locator('cl-island[c="lesson-bar"]')).toHaveAttribute('data-cl-ready', '')
+  await page.locator('.lesson-bar button.back').click()
+  await expect(page).toHaveURL(new RegExp(`${BASE}learn/first-page$`))
+})
