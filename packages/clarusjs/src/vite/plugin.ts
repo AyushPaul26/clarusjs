@@ -425,8 +425,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   const converted = new Map<string, { code: string; route: string; out: string; deps: Map<string, number> }>()
   const mtime = (file: string) => { try { return statSync(file).mtimeMs } catch { return -1 } }
   const convert = (src: Source, code: string, file: string, context: SourceContext): string => {
-    // Keyed by the forward-slash path: on Windows, files found on disk have backslashes and Vite's ids don't
-    const key = normalizePath(file)
+    // One key per file, however it's named: files found on disk keep the project's path as given (a symlink, a Windows
+    // short name like RUNNER~1, backslashes) while Vite's ids are real forward-slash paths
+    const key = normalizePath(real(file))
     const hit = converted.get(key)
     if (hit && hit.code === code && hit.route === context.route && [...hit.deps].every(([dep, time]) => mtime(dep) === time)) {
       for (const dep of hit.deps.keys()) context.addDependency(dep)
@@ -449,7 +450,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const code = readFileSync(file, 'utf8')
       const src = sources.find((x) => file.endsWith(x.extension))
       if (!src) return code
-      const rel = relative(appRoot, file).split(sep).join('/')
+      // Real paths on both sides: the app root may be a symlink or a Windows short name while the file is resolved
+      const rel = relative(real(appRoot), real(file)).split(sep).join('/')
       return convert(src, code, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root: appRoot, addDependency: () => {} })
     },
   }

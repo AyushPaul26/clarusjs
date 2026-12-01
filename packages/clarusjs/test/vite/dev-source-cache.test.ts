@@ -57,3 +57,23 @@ test('dev: the first request converts each source page once, and again only when
     await server.close()
   }
 }, 60_000)
+
+test('dev: a project reached through another name for its folder (a symlink; on Windows a short name, RUNNER~1) still converts each page once', async () => {
+  const real = mkdtempSync(resolve(tmpdir(), 'clarus-dev-source-real-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(real, path, '..'), { recursive: true }); writeFileSync(resolve(real, path), text) }
+  const calls = new Map<string, number>()
+  const note: Source = { extension: '.note', toTscl: (code, file) => { const n = file.replace(/\\/g, '/').split('/src/pages/')[1]!; calls.set(n, (calls.get(n) ?? 0) + 1); return `<p>${code.trim()}</p>\n` } }
+  for (const n of ['a', 'b']) w(`src/pages/${n}.note`, `Page ${n}.`)
+  mkdirSync(resolve(real, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(real, 'node_modules/clarusjs'), 'junction')
+  const root = `${real}-link`
+  symlinkSync(real, root, 'junction')
+  const server = await createServer({ root, configFile: false, logLevel: 'silent', server: { port: 0 }, plugins: [clarusjs({ sources: [note] })] })
+  await server.listen()
+  try {
+    expect(await (await fetch(new URL('/a', server.resolvedUrls!.local[0]!))).text()).toContain('Page a.')
+    expect(Object.fromEntries(calls)).toEqual({ 'a.note': 1, 'b.note': 1 })
+  } finally {
+    await server.close()
+  }
+}, 60_000)
