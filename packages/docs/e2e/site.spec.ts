@@ -961,6 +961,12 @@ test('events: a custom event from a child island, mouseenter, keys, focus and bl
   await note.press('Enter')
   await note.blur()
   await expect(demo.locator('.event-log li')).toHaveText(['blur', 'submit: kept', 'focus', 'rate: 3 (click)'])
+  // the child reads max by its destructured name (const { max = 5 } = props<…>()): a new [max] from the parent shows
+  await expect(demo.locator('.star')).toHaveCount(5)
+  await demo.getByRole('button', { name: 'More stars' }).click()
+  await expect(demo.locator('.star')).toHaveCount(7)
+  await demo.getByRole('button', { name: 'Fewer stars' }).click()
+  await expect(demo.locator('.star')).toHaveCount(5)
   expect(documents).toEqual(['/guide/events']) // submit was handled, not a page load
 })
 

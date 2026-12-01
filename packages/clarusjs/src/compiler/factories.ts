@@ -111,7 +111,10 @@ export function factories(code: string, js: string = code): Factories {
         if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail(`props(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
         bound.set(p.key.name, p.value.type === 'AssignmentPattern' ? p.value.right : undefined)
       }
-      const list = members(t, 'props')
+      // In the pattern's order (a default may read an earlier name, as in JavaScript), then the type's other members
+      const order = [...bound.keys()]
+      const rank = (m: N) => { const i = order.indexOf(named(m, 'props').name); return i === -1 ? order.length : i }
+      const list = [...members(t, 'props')].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep the type's order
       const keys = new Set(list.map((m) => named(m, 'props').name))
       for (const [name] of bound) if (!keys.has(name)) fail(`props(): "${name}" isn't a prop`, (pattern!.properties as N[]).find((p) => p.key?.name === name)!.start)
       for (const m of list) {

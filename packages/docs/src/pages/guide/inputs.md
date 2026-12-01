@@ -51,7 +51,7 @@ In a `<script lang="ts">`, a component can declare what it receives, what it wri
 ```
 
 - **`props<T>(defaults?)`:** one input per member of `T`, with its type and JSDoc. The defaults are a function returning them, and only optional members take one (a default for a required prop, or for one that doesn't exist, is an error). Read them as `props.name`; that stays up to date when the parent passes new values.
-- **Or by name:** `const { name, size = 'sm' } = props<Props>()` declares the same inputs and reads them as `name` and `size`. They stay up to date too: the compiler binds the names, as it does an `@input`'s. A default in the pattern counts like one from the callback (not both for one prop); each name is the prop's own (no renaming, no `...rest`).
+- **Or by name:** `const { name, age = 0 } = props<Props>()` declares the same inputs and reads them as `name` and `age`. They stay up to date too: the compiler binds the names, as it does an `@input`'s. A default in the pattern counts like one from the callback (not both for one prop); each name is the prop's own (no renaming, no `...rest`).
 - **`model<T>(default?)`:** a two-way input, named like the variable (`let open` is the model `open`, bound by a parent with `[(open)]`). Assigning to it updates the parent.
 - **`events<T>()`:** one event per member, `name: Type`, sent with `emit('name', value)`. The variable is `emit`.
 

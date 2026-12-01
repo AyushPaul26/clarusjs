@@ -40,3 +40,14 @@ test('mistakes are located errors: a renamed or rest element, a default for a re
   expect(at('  const { n = 1 } = props<{ n?: number }>(() => ({ n: 2 }))')).toMatch(/props\(\): "n" has a default twice/)
   expect(at('  const { nope } = props<{ a?: string }>()')).toMatch(/props\(\): "nope" isn't a prop/)
 })
+
+test('a pattern default may read an earlier name in the pattern, whatever order the type declares them in', async () => {
+  const s = `<script lang="ts">\n  const { first = 1, second = first } = props<{ second?: number; first?: number }>()\n</script>\n<p>{{ first }} {{ second }}</p>\n`
+  expect(parse(s, 'c.tscl').inputs.map((i) => i.name)).toEqual(['first', 'second'])
+  const server = await importCode(compile(s, { file: 'c.tscl', target: 'server' }).code, 'destructure-order')
+  expect(await server.render({})).toContain('1 1')
+  expect(await server.render({ first: 5 })).toContain('5 5')
+  const island = s.replace('</script>', '  let n = state(0)\n</script>')
+  const client = compile(island, { file: 'c.tscl', target: 'client' }).code
+  expect(client.indexOf('const first')).toBeLessThan(client.indexOf('const second'))
+})
