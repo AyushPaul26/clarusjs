@@ -257,3 +257,21 @@ test('chip input: typed values as chips, each with a remove button; a hidden inp
   expect(html).toMatch(/aria-describedby="tags-hint"/)
   expect(statefulOf('chip-input')).toBe(true)
 })
+
+test('#673 number field: a native number input between − and + (out of the tab order), min/max/step, the value; with format, a formatted reading', async () => {
+  const html = await render('number-field', { id: 'qty', label: 'Quantity', name: 'qty', min: 0, max: 10, step: 2, value: 4 })
+  expect(html).toMatch(/<label for="qty" data-part="label">Quantity<\/label>/)
+  expect(html).toMatch(/<button type="button" data-part="decrement" aria-label="Decrease Quantity" tabindex="-1"/)
+  expect(html).toMatch(/<input id="qty" type="number"[^>]* min="0" max="10" step="2"[^>]* name="qty"[^>]* value="4"/)
+  expect(html).toMatch(/data-part="increment" aria-label="Increase Quantity" tabindex="-1"/)
+  expect(html).not.toContain('<output')
+  // At a bound, the button that would cross it is disabled
+  expect(await render('number-field', { id: 'q', label: 'Q', min: 0, value: 0 })).toMatch(/data-part="decrement"[^>]* disabled/)
+  // With format: the value in the locale's form, read out as the input's aria-valuetext too
+  const priced = await render('number-field', { id: 'price', label: 'Price', value: 1234.5, format: { style: 'currency', currency: 'EUR' }, locale: 'de-DE' })
+  expect(priced).toMatch(/aria-valuetext="1\.234,50\s€"/)
+  expect(priced).toMatch(/<output for="price" data-part="value" aria-hidden="true">1\.234,50\s€<\/output>/)
+  // No value: an empty field
+  expect(await render('number-field', { id: 'e', label: 'E' })).toMatch(/<input id="e" type="number"(?![^>]*value=)/)
+  expect(statefulOf('number-field')).toBe(true)
+})

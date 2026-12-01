@@ -5,6 +5,7 @@
 @import '~/registry/combobox.css'
 @import '~/registry/toggle.css'
 @import '~/registry/chip-input.css'
+@import '~/registry/number-field.css'
 @import '~/registry/editor.css'
 @import uiCheckbox from '~/registry/checkbox.tscl'
 @import uiSwitch from '~/registry/switch.tscl'
@@ -13,6 +14,7 @@
 @import uiSelect from '@clarusjs/ui-primitives/select.tscl'
 @import uiCombobox from '@clarusjs/ui-primitives/combobox.tscl'
 @import uiChipInput from '@clarusjs/ui-primitives/chip-input.tscl'
+@import uiNumberField from '@clarusjs/ui-primitives/number-field.tscl'
 @import editorField from '@clarusjs/editor/components/field.tscl'
 @import editorToolbar from '@clarusjs/editor/components/toolbar.tscl'
 @import editorTool from '@clarusjs/editor/components/tool.tscl'
@@ -85,6 +87,7 @@
     <uiCombobox [id]="'p-many'" [label]="'Fruits'" [options]="fruits" [multiple]="true" [values]="['apple', 'pear']" />
   </div>
   <div data-sample="chip-input"><uiChipInput id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
+  <div data-sample="number-field"><uiNumberField id="p-qty" label="Quantity" [min]="0" [value]="0" [format]="{ style: 'percent' }" /></div>
   <div data-sample="editor">
     <editorField attach="interaction" [id]="'p-editor'" [maxLength]="20" [format]="'html'" [value]="'<p>Over the twenty-character limit</p>'" />
     <editorToolbar [field]="'p-editor'"><editorTool command="bold" label="Bold">B</editorTool><editorTool command="italic" label="Italic">I</editorTool></editorToolbar>

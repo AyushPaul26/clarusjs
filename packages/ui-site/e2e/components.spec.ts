@@ -279,3 +279,40 @@ test('chip input: Enter and a comma add chips, Backspace removes the last, × re
   await expect(out).toHaveText('css, js, a11y')
   expect(await page.locator('.demo input[type="hidden"][name="tag"]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(['css', 'js', 'a11y'])
 })
+
+test('number field (#673): − and +, keys to jump, bounds disable a button, the formatted reading follows; typing "1." stays', async ({ page }) => {
+  await page.goto('/components/number-field')
+  const guests = page.getByRole('spinbutton', { name: 'Guests' })
+  // Each field's own island (the demo around them is one too)
+  for (const name of ['Guests', 'Price']) await page.locator('cl-island[c="number-field"][data-cl-ready]', { has: page.getByRole('spinbutton', { name }) }).waitFor({ state: 'attached' })
+  const out = page.locator('.demo .out')
+  await page.getByRole('button', { name: 'Increase Guests' }).click()
+  await expect(guests).toHaveValue('3')
+  await expect(out.first()).toHaveText('3')
+  await guests.focus()
+  await guests.press('PageUp') // ten steps, held at max 12
+  await expect(guests).toHaveValue('12')
+  await expect(page.getByRole('button', { name: 'Increase Guests' })).toBeDisabled()
+  await guests.press('Home')
+  await expect(guests).toHaveValue('1')
+  await expect(page.getByRole('button', { name: 'Decrease Guests' })).toBeDisabled()
+  await guests.press('ArrowUp') // the browser's own step
+  await expect(out.first()).toHaveText('2')
+  // The price: euros, German style, read out as the field's value too; steps of 0.5 on the grid
+  const price = page.getByRole('spinbutton', { name: 'Price' })
+  await expect(price).toHaveAttribute('aria-valuetext', /^1\.234,50\s€$/)
+  await expect(page.locator('.demo output[data-part="value"]')).toHaveText(/^1\.234,50\s€$/)
+  await page.getByRole('button', { name: 'Decrease Price' }).click()
+  await expect(price).toHaveValue('1234')
+  await expect(page.locator('.demo output[data-part="value"]')).toHaveText(/^1\.234,00\s€$/)
+  // Typing goes through "7." (no number yet) without the island writing over it, and the field is the same element
+  await price.evaluate((el) => { (window as unknown as { kept: Element }).kept = el })
+  await price.fill('')
+  await price.pressSequentially('7.5')
+  await expect(price).toHaveValue('7.5')
+  await expect(out.nth(1)).toHaveText('7.5')
+  expect(await price.evaluate((el) => (window as unknown as { kept: Element }).kept === el)).toBe(true)
+  // Empty: null
+  await price.fill('')
+  await expect(out.nth(1)).toHaveText('none')
+})
