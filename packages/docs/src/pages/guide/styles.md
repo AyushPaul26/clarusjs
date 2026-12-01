@@ -124,7 +124,7 @@ Each page links exactly the stylesheets it imports, directly or through its comp
 
 ## How styles reach the page
 
-A page links its imported stylesheets, then one stylesheet with every component's `<style>`. With fragment navigation, a page that needs a stylesheet the current page doesn't have gets it before the swap.
+A page links its imported stylesheets, then its components' `<style>`s: in a build, one stylesheet with every component's; in dev, one per component the page uses (`note.tscl.css`), so editing a component's `<style>` updates just that stylesheet in the browser, without a reload. With fragment navigation, a page that needs a stylesheet the current page doesn't have gets it before the swap.
 
 ::: info
 `@scope` is supported in all current major browsers. In older ones, scoped rules are ignored.

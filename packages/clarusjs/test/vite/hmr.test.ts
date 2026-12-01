@@ -120,12 +120,71 @@ test('an app with no <style> at startup: a style added later is linked and serve
     let html = '', css = ''
     for (let i = 0; i < 40 && !/rgb\(1, 2, 3\)/.test(css); i++) {
       html = await (await fetch(`${url}/`)).text()
-      const href = /<link rel="stylesheet" href="([^"]*\.clarusjs\/styles\.css[^"]*)"/.exec(html)?.[1]
+      const href = /<link rel="stylesheet" href="([^"]*note\.tscl\.css)"/.exec(html)?.[1]
       css = href ? await (await fetch(url + href, { headers: { accept: 'text/css' } })).text() : ''
       await new Promise((r) => setTimeout(r, 100))
     }
-    expect(html).toContain('/.clarusjs/styles.css')
+    expect(html).toContain('/src/components/note.tscl.css')
     expect(css).toMatch(/rgb\(1, 2, 3\)/)
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('#728 dev: a page links one stylesheet per styled component it uses, served by Vite; a style-only edit updates just that one', async () => {
+  const st = app()
+  st.w('src/components/note.tscl', '<p>note</p>\n<style scoped>\n  p { color: rgb(1, 1, 1); }\n</style>\n')
+  st.w('src/components/unused.tscl', '<i>unused</i>\n<style>\n  i { color: red; }\n</style>\n')
+  const s = await createServer({ root: st.root, configFile: false, customLogger: quiet, plugins: [clarusjs()], server: { port: 0 } })
+  await s.listen()
+  try {
+    const address = s.httpServer!.address()
+    const url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
+    const got: HotPayload[] = []
+    const hot = s.environments.client.hot
+    const send = hot.send.bind(hot)
+    hot.send = ((p: HotPayload) => { got.push(p); send(p) }) as typeof hot.send
+    const html = await (await fetch(`${url}/`)).text()
+    const links = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => m[1]!.replaceAll('&amp;', '&'))
+    expect(links).toEqual(['/src/components/note.tscl.css']) // the page's styled components only; no unused one, no app-wide sheet
+    const res = await fetch(url + links[0], { headers: { accept: 'text/css' } })
+    expect(res.headers.get('content-type')).toMatch(/^text\/css/) // a stylesheet, not the module a JS import gets
+    const css = await res.text()
+    expect(css).not.toMatch(/^import /)
+    expect(css).toMatch(/cl-c-[\w-]+[\s\S]*rgb\(1, 1, 1\)/) // scoped, as the server's markup is
+    got.length = 0
+    st.w('src/components/note.tscl', '<p>note</p>\n<style scoped>\n  p { color: rgb(9, 9, 9); }\n</style>\n')
+    await until(() => got.some((p) => p.type === 'update'))
+    const updates = got.flatMap((p) => (p.type === 'update' ? p.updates : []))
+    expect(updates).toContainEqual(expect.objectContaining({ type: 'css-update', path: expect.stringMatching(/^\/src\/components\/note\.tscl\.css(\?|$)/) }))
+    expect(got.some((p) => p.type === 'full-reload')).toBe(false) // the markup didn't change: no reload
+    expect(await (await fetch(url + links[0], { headers: { accept: 'text/css' } })).text()).toMatch(/rgb\(9, 9, 9\)/)
+  } finally {
+    await s.close()
+  }
+}, 30_000)
+
+test('#728 dev: a style-only edit to an island updates its stylesheet without swapping the island (its state stays)', async () => {
+  const st = app()
+  st.w('src/components/counter.tscl', '<script>\n  let count = state(0)\n</script>\n<button (click)="count++">{{ count }}</button>\n<style scoped>\n  button { color: rgb(1, 1, 1); }\n</style>\n')
+  const s = await createServer({ root: st.root, configFile: false, customLogger: quiet, plugins: [clarusjs()], server: { port: 0 } })
+  await s.listen()
+  try {
+    const address = s.httpServer!.address()
+    const url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
+    const got: HotPayload[] = []
+    const hot = s.environments.client.hot
+    const send = hot.send.bind(hot)
+    hot.send = ((p: HotPayload) => { got.push(p); send(p) }) as typeof hot.send
+    await fetch(`${url}/`)
+    await fetch(`${url}/src/components/counter.tscl?import`) // the island, loaded by the browser
+    await fetch(`${url}/src/components/counter.tscl.css`, { headers: { accept: 'text/css' } })
+    got.length = 0
+    st.w('src/components/counter.tscl', '<script>\n  let count = state(0)\n</script>\n<button (click)="count++">{{ count }}</button>\n<style scoped>\n  button { color: rgb(9, 9, 9); }\n</style>\n')
+    await until(() => got.some((p) => p.type === 'update'))
+    const updates = got.flatMap((p) => (p.type === 'update' ? p.updates : []))
+    expect(updates.map((u) => u.type)).toEqual(['css-update'])
+    expect(got.some((p) => p.type === 'full-reload')).toBe(false)
   } finally {
     await s.close()
   }

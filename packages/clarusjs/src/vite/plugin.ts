@@ -66,6 +66,9 @@ const STYLES_FILE = '.clarusjs/styles.css'
 /** Scope ids come from the path relative to the app root, so server, client and stylesheet always agree. */
 const scopeFor = (root: string, file: string) => scopeId(relative(root, file).split(sep).join('/'))
 
+/** Each file's parse for the page graph, by its source (and the component names auto-imports read). */
+const parsedForGraph = new Map<string, { text: string; names: string; parsed: ReturnType<typeof parse> }>()
+
 /**
  * Each page's stylesheets (absolute paths), from its own `@import './x.css'` and its components', transitively.
  * Dependencies come first, so a layout's base CSS is linked before what the page adds.
@@ -73,14 +76,21 @@ const scopeFor = (root: string, file: string) => scopeId(relative(root, file).sp
 function pageGraph(root: string, files: Files, aliases: Alias[] = []): Map<string, { css: string[]; components: string[] }> {
   const deps = new Map<string, { css: string[]; components: string[] }>()
   const names = files.names(root)
+  const namesKey = JSON.stringify(names ?? null) // a new object each call: compared by content
   const read = (file: string) => {
     if (!deps.has(file)) {
       let parsed
       try {
         const text = files.read(file, root)
-        parsed = parse(text, file)
-        // Components used by their tag (automatic imports, libraries too) are the page's as well.
-        if (names) autoImport(parsed, names, file, text)
+        // Parsed once per source: the dev server rebuilds this graph after edits (#728), and most files didn't change.
+        const known = parsedForGraph.get(file)
+        if (known?.text === text && known.names === namesKey) parsed = known.parsed
+        else {
+          parsed = parse(text, file)
+          // Components used by their tag (automatic imports, libraries too) are the page's as well.
+          if (names) autoImport(parsed, names, file, text)
+          parsedForGraph.set(file, { text, names: namesKey, parsed })
+        }
       } catch { parsed = null } // errors surface on compile
       // Relative to the file, or root-relative ('/src/layouts/docs.tscl', as Vite resolves it).
       const near = (from: string) => {
@@ -180,7 +190,25 @@ function componentLoaderOf(root: string, file: string): string | undefined {
  */
 const compiledStyles = new Map<string, { text: string; css: string }>()
 
-/** Write .clarusjs/styles.css from every component under src/; false when no component has a <style>. */
+/** A component's compiled CSS ('' without a top-level <style>), from the cache while its source is unchanged. */
+function componentCss(root: string, files: Files, file: string, text = files.read(file, root)): string {
+  // Only a top-level <style> gives a component CSS: most files (every Markdown page) have none, so skip compiling.
+  if (!/<style[\s>]/i.test(text)) return ''
+  const known = compiledStyles.get(file)
+  if (known?.text === text) return known.css
+  const css = compile(text, { file, target: 'client', scope: scopeFor(root, file), icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
+  compiledStyles.set(file, { text, css })
+  return css
+}
+
+/**
+ * A component's stylesheet in dev (#728): its own CSS module, served by Vite and linked by the pages that use it, at
+ * the component's path plus .css (note.tscl.css). A path, not a query: Vite's client relinks an updated stylesheet as
+ * its path plus ?t=…, dropping any other query.
+ */
+const STYLE_SUFFIX = '.css'
+
+/** Write .clarusjs/styles.css (the build's one stylesheet) from every component under src/; false when none has a <style>. */
 function writeStyles(root: string, files: Files): boolean {
   let css = ''
   // @reference and @import statements (the compiler puts them first) gather at the top of the file, once each, with
@@ -189,12 +217,8 @@ function writeStyles(root: string, files: Files): boolean {
   const outDir = resolve(root, '.clarusjs')
   for (const file of files.components(root)) {
     try {
-      const text = files.read(file, root)
-      // Only a top-level <style> gives a component CSS: most files (every Markdown page) have none, so skip compiling.
-      if (!/<style[\s>]/i.test(text)) continue
-      const known = compiledStyles.get(file)
-      let out = known?.text === text ? known.css : compile(text, { file, target: 'client', scope: scopeFor(root, file), icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
-      compiledStyles.set(file, { text, css: out })
+      let out = componentCss(root, files, file)
+      if (!out) continue
       out = out.replace(/^(?:[ \t]*@(?:reference|import)\b[^;{]*;[ \t]*\n?)+/, (statements) => {
         for (const statement of statements.split(';').map((x) => x.trim()).filter(Boolean)) {
           head.add(statement.replace(/(["'])(\.{1,2}\/[^"']*)\1/, (_, q: string, spec: string) => {
@@ -464,6 +488,26 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     },
   }
   const fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
+  // A component's stylesheet in dev (#728): note.tscl.css
+  const styleRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})\\.css(\\?|$)`)
+  // Each component's source when it was last compiled, to tell an edit that only changed its styles (#728): the page
+  // then needs only Vite's update of its stylesheet, no reload.
+  const compiledSource = new Map<string, string>()
+  const verdicts = new Map<string, { text: string; styleOnly: boolean }>()
+  const withoutStyles = (text: string) => text.replace(/<style[\s>][\s\S]*?<\/style>/gi, '')
+  const hasStyle = (text: string) => /<style[\s>]/i.test(text)
+  /** Did this file's latest edit change only the CSS inside its <style> blocks? Asked once per edit by each environment. */
+  const styleOnly = (file: string): boolean => {
+    let text: string
+    try { text = readFileSync(file, 'utf8') } catch { return false }
+    const known = verdicts.get(file)
+    if (known?.text === text) return known.styleOnly
+    const before = compiledSource.get(file)
+    // A first <style>, or the last one gone: the pages' stylesheet links change, so it isn't style-only.
+    const verdict = before !== undefined && hasStyle(before) && hasStyle(text) && withoutStyles(before) === withoutStyles(text)
+    verdicts.set(file, { text, styleOnly: verdict })
+    return verdict
+  }
   const glob = (dir: string) => JSON.stringify(extensions.map((e) => `${dir}/**/*${e}`))
   if (options.adapter !== undefined && !['netlify', 'vercel', 'cloudflare'].includes(options.adapter)) {
     throw new Error(`clarusjs: adapter "${options.adapter}" is not supported; use 'netlify', 'vercel' or 'cloudflare'`)
@@ -809,10 +853,26 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (id === '/cl-nav.js') return here('../runtime/fragments')
       if (id === '/cl-hot.js') return here('../runtime/hot')
       if (id === ENTRY) return '\0' + ENTRY
+      // A component's stylesheet (#728): the component's own path plus .css, as an absolute id (no such file exists)
+      // Its query stays: a <link>'s request is ?direct, which makes Vite serve CSS rather than a JS module.
+      if (styleRe.test(id)) {
+        const path = id.replace(/\?.*$/, '')
+        const query = id.slice(path.length)
+        const file = path.slice(0, -STYLE_SUFFIX.length)
+        if (existsSync(file)) return id
+        if (path.startsWith('/@fs/')) return path.slice(4) + query
+        if (existsSync(resolve(root, `.${file}`))) return resolve(root, `.${path}`) + query
+      }
     } },
     // order 'pre': a page source's file is read as text before Vite's asset loader can claim it (.txt,
     // assetsInclude), so the transform converts the original text, never a URL module.
     load: { order: 'pre', handler(id) {
+      // A component's stylesheet in dev (#728): its compiled CSS; Vite's CSS pipeline takes it from here.
+      if (styleRe.test(id)) {
+        const file = id.replace(/\?.*$/, '').slice(0, -STYLE_SUFFIX.length)
+        this.addWatchFile(file)
+        return componentCss(root, files, file)
+      }
       if (id !== '\0' + ENTRY) {
         if (/[?&](raw|url|inline)\b/.test(id) || id.startsWith('\0')) return null
         const file = id.replace(/\?.*$/, '')
@@ -832,18 +892,31 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const loaders = components.map((c) => componentLoaderOf(root, c)).filter((f): f is string => !!f && !relative(root, f).startsWith('..'))
         if (loaders.length) componentLoaders[route] = loaders.map((f) => `/${relative(root, f).split(sep).join('/')}`).sort()
       }
-      for (const [route, { css: sheets }] of graph) {
-        if (!sheets.length) continue
-        css[route] = sheets.map((sheet) => {
+      // Dev (#728): each component the page uses that has a <style>, as its own stylesheet, in the order the build's one
+      // stylesheet has them (so rules of equal specificity come out the same), after the page's imported sheets.
+      // The components the pages use (not every reachable one: walking them all costs most of a rebuild), each with a
+      // <style>, ordered as src/ lists them, then the rest (packages) by path.
+      const pageOf = new Map(files.pages(root).map((p) => [routeFromFile(`/${relative(root, p).split(sep).join('/')}`), p]))
+      const key = (f: string) => normalizePath(real(f))
+      const used = new Map<string, string>()
+      if (!urls) for (const [route, { components }] of graph) for (const f of [...components, pageOf.get(route) ?? '']) if (f && !used.has(key(f))) used.set(key(f), f)
+      const order = new Map(urls ? [] : files.find(resolve(root, 'src')).map((f, i) => [key(f), i]))
+      const styled = [...used.keys()]
+        .filter((k) => { try { return componentCss(root, files, used.get(k)!) !== '' } catch { return false } })
+        .sort((a, b) => (order.get(a) ?? Infinity) - (order.get(b) ?? Infinity) || (a < b ? -1 : a > b ? 1 : 0))
+      for (const [route, { css: sheets, components }] of graph) {
+        const own = new Set([...components, pageOf.get(route) ?? ''].map(key))
+        const mine = styled.filter((k) => own.has(k)).map((k) => clientUrlFor(root, used.get(k)!).replace(/\?.*$/, '') + STYLE_SUFFIX)
+        if (!sheets.length && !mine.length) continue
+        css[route] = [...sheets.map((sheet) => {
           const key = relative(root, sheet).split(sep).join('/')
           const url = urls ? urls.get(key) ?? urls.get(real(sheet)) : clientUrlFor(root, sheet).replace(/\?.*$/, '')
           if (!url) throw new Error(`clarusjs: no built stylesheet for ${key}`)
           return url
-        })
+        }), ...mine]
       }
-      // Built: the hashed stylesheet, if any component has styles. Dev: the generated file, served by Vite, linked even
-      // while it's empty: a <style> added later fills it, and a page that didn't link it would need a server restart.
-      const stylesUrl = urls ? urls.get(STYLES_ENTRY) : (writeStyles(root, files), `/${STYLES_FILE}`)
+      // Built: the hashed stylesheet, if any component has styles. Dev: each page links its components' own (above).
+      const stylesUrl = urls ? urls.get(STYLES_ENTRY) : undefined
       // Built: hashed chunk URLs. Dev: the source, served as JS by Vite.
       const client: Record<string, string> = {}
       for (const [route, file] of clientPages(root, modes, files)) {
@@ -890,6 +963,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         // Imported as text, a URL or inline (component.tscl?raw for a code sample): Vite's, never compiled.
         if (/[?&](raw|url|inline)\b/.test(id)) return null
         const file = id.replace(/\?.*$/, '')
+        compiledSource.set(file, raw)
         // A page source's file is compiled from the .tscl text it produces: only under src/pages, and never when it is
         // imported as text or a URL (CHANGELOG.md?raw stays a string).
         const src = sources.find((x) => file.endsWith(x.extension))
@@ -1002,16 +1076,22 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // Loaded means a module it imported (with an id): a stylesheet that only watches the file (Tailwind scanning a
     // template for classes) puts a file-only entry in the browser's graph, and updates the CSS but not the markup.
     hotUpdate({ file, modules, server }) {
+      // Only the CSS in its <style> changed (#728): Vite's update of its stylesheet (note.tscl.css) is all the page
+      // needs. No reload, no island swap; the server's compiled markup is unchanged.
+      // (The stylesheet watches the component: its update comes from the file's watch entry, kept; an island's module isn't.)
+      if (fileRe.test(file) && styleOnly(file)) return this.environment.name === 'client' ? modules.filter((m) => !(m.id && m.type === 'js')) : []
       if (this.environment.name !== 'ssr' || !modules.length) return
-      if ([...(server.environments.client.moduleGraph.getModulesByFile(file) ?? [])].some((m) => m.id)) return
+      // Which components a page uses, and which have a <style>, may have changed: the server entry recomputes its
+      // stylesheet links on the next request.
+      const entry = '\0' + ENTRY
+      const env = server.environments.ssr
+      const mod = env.moduleGraph.getModuleById(entry)
+      if (mod) env.moduleGraph.invalidateModule(mod)
+      if (isRunnableDevEnvironment(env)) { const evaluated = env.runner.evaluatedModules.getModuleById(entry); if (evaluated) env.runner.evaluatedModules.invalidateModule(evaluated) }
+      if ([...(server.environments.client.moduleGraph.getModulesByFile(file) ?? [])].some((m) => m.id && m.type === 'js')) return
       server.environments.client.hot.send({ type: 'full-reload' })
     },
     configureServer(server) {
-      // Component styles change with their .tscl files: regenerate the stylesheet (Vite then updates the page's CSS).
-      const restyle = (file: string) => { if (fileRe.test(file)) writeStyles(server.config.root, files) }
-      server.watcher.on('change', restyle)
-      server.watcher.on('add', restyle)
-      server.watcher.on('unlink', restyle)
       // A +layout.tscl added or removed (#472): the pages under its folder compiled without it (or with it); compile
       // them again, and reload. A change to one is an ordinary module update.
       const relayout = (file: string) => {
