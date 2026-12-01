@@ -23,5 +23,5 @@ export type ContextKey<T> = { readonly name: string; /** Islands may read it: it
 export function contextKey<T>(name: string, options: { public: true }): ContextKey<T> & { readonly public: true }
 export function contextKey<T>(name: string, options?: { public?: false }): ContextKey<T>
 export function contextKey<T>(name: string, options?: { public?: boolean }): ContextKey<T> {
-  return options?.public ? { name, public: true } : { name }
+  return options?.public === true ? { name, public: true } : { name } // exactly true: a stray "false" isn't consent
 }

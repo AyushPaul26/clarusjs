@@ -611,11 +611,13 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     if (!modules.has(from)) modules.set(from, `__cl_i${modules.size}`)
     return modules.get(from)!
   }
+
   views.forEach(({ file, source }, i) => {
     let parsed
     try { parsed = parse(source, file) } catch { return }
     const ns = `__cl_v${i}`
     const body: string[] = []
+    const renames = new Map<string, string>() // default type imports: local name → mod.default
     // A <script lang="ts">'s type-only imports count as @import type lines (props<T>() may use what they bring in).
     const scriptImports = [parsed.script, parsed.serverScript].flatMap((s) => s?.typeImports ?? [])
       .map((imp) => /^import\s+type\s+(\{[^}]*\}|\*\s+as\s+[\w$]+|[\w$]+)\s+from\s+(['"])(.+?)\2/.exec(imp.text))
@@ -651,8 +653,9 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
           body.push(`  import ${local} = ${mod}.${name}`)
         }
       } else if (clause.startsWith('*')) body.push(`  import ${clause.replace(/^\*\s+as\s+/, '')} = ${mod}`)
-      // ponytail: `default` can't be an alias's name, so a default export is a type alias: a generic one loses its parameters
-      else body.push(`  type ${clause} = ${mod}.default`)
+      // a default export: its name in this view's types becomes mod.default (an alias can't name `default`, and a type
+      // alias would drop a generic's parameters), so Def<string> is __cl_i0.default<string>
+      else renames.set(clause, `${mod}.default`)
     }
     // @type aliases stay inside this view's namespace.
     // and its top-level interfaces and type aliases, which inputs from props<T>() may name (interface User…)
@@ -662,7 +665,9 @@ export function viewsDeclaration(views: { file: string; source: string }[]): str
     if (!parsed.inputs.length) body.push('    __cl_none?: never') // not empty: unknown props are errors
     for (const input of parsed.inputs) body.push(...(input.doc ? [`    ${input.doc}`] : []), `    ${input.name}${input.default !== undefined || input.optional ? '?' : ''}: ${input.type}`)
     body.push('  }')
-    lines.push(`declare namespace ${ns} {`, ...body, '}')
+    // A default import's name, as a type, wherever this view's types use it (not a property name, nor after a dot)
+    const renamed = (line: string) => [...renames].reduce((l, [local, to]) => l.replace(new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$]|\\s*\\??:)`, 'g'), to), line)
+    lines.push(`declare namespace ${ns} {`, ...body.map((l) => (l.startsWith('  import ') ? l : renamed(l))), '}')
     entries.push(`    ${JSON.stringify(file.replace(/^src\//, '').replace(/\.[^./]+$/, ''))}: ${ns}.Inputs`)
   })
   lines.splice(1, 0, ...[...modules].map(([from, alias]) => `import * as ${alias} from ${JSON.stringify(from)}`))

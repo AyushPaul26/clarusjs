@@ -90,17 +90,20 @@ test('review (#670): views.d.ts keeps generic, namespace and default type import
   const { tmpdir } = await import('node:os')
   const root = mkdtempSync(resolve(tmpdir(), 'cl-views-'))
   mk(resolve(root, 'src'))
-  wf(resolve(root, 'src/types.ts'), 'export type Box<T> = { value: T }\nexport type User = { name: string }\ntype Def = { id: number }\nexport default Def\n')
+  wf(resolve(root, 'src/types.ts'), 'export type Box<T> = { value: T }\nexport type User = { name: string }\ntype Def<T = number> = { id: T }\nexport default Def\n')
   const fromScript = `<script lang="ts">
   import type { Box } from '../types.ts'
   import type * as Model from '../types.ts'
   import type Def from '../types.ts'
-  const props = props<{ item: Box<string>; user: Model.User; def: Def }>()
+  const props = props<{ item: Box<string>; user: Model.User; def: Def<string> }>()
 </script>
 <p>{{ props.item.value }}</p>
 `
-  const fromDirective = "@import type { Box } from '../types.ts'\n@import type * as Model from '../types.ts'\n@input item: Box<number>\n@input user: Model.User\n<p>{{ item.value }}</p>\n"
+  const fromDirective = "@import type { Box } from '../types.ts'\n@import type * as Model from '../types.ts'\n@import type Def from '../types.ts'\n@input item: Box<number>\n@input user: Model.User\n@input def: Def<string>\n<p>{{ item.value }}</p>\n"
   const out = viewsDeclaration([{ file: 'src/components/a.tscl', source: fromScript }, { file: 'src/components/b.tscl', source: fromDirective }])
+  // both views are there (a view whose source doesn't parse is left out, which would check nothing)
+  expect(out).toContain('"components/a": __cl_v0.Inputs')
+  expect(out).toContain('"components/b": __cl_v1.Inputs')
   expect(strictErrors(root, out, routesDeclaration([]))).toEqual([])
 })
 

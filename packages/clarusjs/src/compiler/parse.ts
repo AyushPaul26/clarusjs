@@ -115,13 +115,13 @@ export type ForAlias = { name: string; of: string; start: number }
 export const FOR_IMPLICIT = ['$index', '$count', '$first', '$last', '$even', '$odd']
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 const DATA_IMPORT_RE = /^@import\s+(\{[^}]*\})\s+from\s+(['"])(.+?)\2\s*$/d
-const IMPORT_TYPE_RE = /^@import\s+type\s+(\{[^}]*\}|[A-Za-z_$][\w$]*)\s+from\s+(['"])(.+?)\2\s*$/d
+const IMPORT_TYPE_RE = /^@import\s+type\s+(\{[^}]*\}|\*\s+as\s+[A-Za-z_$][\w$]*|[A-Za-z_$][\w$]*)\s+from\s+(['"])(.+?)\2\s*$/d
 const IMPORT_RE = /^@import\s+([A-Za-z_$][\w-]*)\s+from\s+(['"])(.+?)\2\s*$/
 const CSS_IMPORT_RE = /^@import\s+(['"])(.+?)\1\s*$/
 
-/** The local names an `@import type` clause brings in: `{ A, B as C }` → A, C; `D` → D. */
+/** The local names an `@import type` clause brings in: `{ A, B as C }` → A, C; `* as M` → M; `D` → D. */
 const typeNames = (clause: string) =>
-  clause.startsWith('{') ? clause.slice(1, -1).split(',').map((p) => p.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop()!.trim()).filter(Boolean) : [clause.trim()]
+  clause.startsWith('{') ? clause.slice(1, -1).split(',').map((p) => p.trim().replace(/^type\s+/, '').split(/\s+as\s+/).pop()!.trim()).filter(Boolean) : [clause.trim().replace(/^\*\s+as\s+/, '')]
 
 /**
  * A template's top-level nodes that render: no whitespace or comments, no <cl-head>, <script> or <style>. What one-root, @extends,

@@ -73,7 +73,7 @@ test('context(): an island reads context through a public key; the value at rend
   const deps = { './keys.ts': keys }
   const server = compile(reader, { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
   const r = await importCode(server, 'cx-reader', deps)
-  const provided = await r.render({}, undefined, { cx: { theme: 'dark', '__cl_public:theme': true } }) // as provide(publicKey, …) leaves it
+  const provided = await r.render({}, undefined, { cx: { theme: 'dark', [Symbol.for('clarusjs.publicContext')]: new Set(['theme']) } }) // as provide(publicKey, …) leaves it
   expect(provided).toContain('dark')
   expect(provided).toMatch(/p="[^"]*__cl_cx[^"]*theme[^"]*dark/) // sent with its props
   expect(await r.render({})).toContain('light') // nothing provided: the fallback
@@ -115,5 +115,5 @@ test('review (#670): an island sends a context only if the provider opted in too
   expect(await run('publicKey', 'cx-ok')).toContain('secret') // both did
   // a reader key whose public isn't exactly true
   const sneaky = compile(reader('sneakyKey'), { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
-  await expect((async () => (await importCode(sneaky, 'cx-sneaky', deps)).render({}, undefined, { cx: { session: 'x', '__cl_public:session': true } }))()).rejects.toThrow(/isn't public/)
+  await expect((async () => (await importCode(sneaky, 'cx-sneaky', deps)).render({}, undefined, { cx: { session: 'x', [Symbol.for('clarusjs.publicContext')]: new Set(['session']) } }))()).rejects.toThrow(/isn't public/)
 })

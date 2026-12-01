@@ -68,3 +68,19 @@ test('review (#670): a comment between a type specifier and its comma doesn\'t l
     expect(out.replace(/\/\*.*?\*\/|\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim()).toBe(want)
   }
 })
+
+test('review (#670): consent can\'t be forged by providing a context named like its marker', async () => {
+  const { importCode } = await import('../helpers.ts')
+  const keys = 'export const privateKey = { name: "session" }\nexport const forger = { name: "__cl_public:session", public: true }\nexport const publicKey = { name: "session", public: true }\n'
+  const deps = { './keys.ts': keys }
+  const reader = compile('<script lang="ts">\n  import { publicKey } from \'./keys.ts\'\n  const s = context(publicKey, () => \'none\')\n  let n = state(0)\n</script>\n<p>{{ s }} {{ n }}</p>\n', { file: 'reader.tscl', target: 'server', clientUrl: '/r.js' }).code
+  const provider = compile('@import reader from \'./reader.tscl\'\n<script lang="ts">\n  import { privateKey, forger } from \'./keys.ts\'\n  provide(privateKey, \'secret\')\n  provide(forger, true)\n  let m = state(0)\n</script>\n<reader />\n', { file: 'page.tscl', target: 'server', clientUrl: '/p.js' }).code
+  await expect((async () => (await importCode(provider, 'cx-forge', { ...deps, './reader.tscl': reader })).render({}))()).rejects.toThrow(/isn't public/)
+})
+
+test('review (#670): contextKey() treats only public: true as public', async () => {
+  const { contextKey } = await import('../../src/runtime/context.ts')
+  expect(contextKey('a', { public: true } as never).public).toBe(true)
+  expect((contextKey as (n: string, o: unknown) => { public?: true })('a', { public: 'false' }).public).toBeUndefined()
+  expect((contextKey as (n: string, o: unknown) => { public?: true })('a', { public: 1 }).public).toBeUndefined()
+})
