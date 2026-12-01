@@ -377,3 +377,18 @@ test('#681 preview card: a hint popover anchored to its trigger link (interestfo
   expect(statefulOf('preview-card')).toBe(false)
   expect(statefulOf('preview-card-trigger')).toBe(true)
 })
+
+test('#682 menubar: role menubar, named, around menus whose triggers are menu items; an island', async () => {
+  const page = `@import menubar from './menubar.tscl'
+@import menu from './menu.tscl'
+@import menuTrigger from './menu-trigger.tscl'
+@import menuList from './menu-list.tscl'
+@import menuItem from './menu-item.tscl'
+<menubar label="Editor">
+  <menu id="file"><menuTrigger role="menuitem">File</menuTrigger><menuList><menuItem value="new">New</menuItem></menuList></menu>
+</menubar>
+`
+  const html = await renderPage(page, ['menubar', 'menu', 'menu-trigger', 'menu-list', 'menu-item'])
+  expect(html).toMatch(/^<div role="menubar" data-part="menubar" aria-label="Editor"><div data-part="menu"><button type="button" id="file-trigger" popovertarget="file-list"[^>]*role="menuitem"/)
+  expect(statefulOf('menubar')).toBe(true)
+})

@@ -1,0 +1,95 @@
+/*
+  Menubar: the same rules as @clarusjs/ui's ui.css for menubar.tscl from @clarusjs/ui-primitives.
+  Copy it into src/components/ui/, @import it once, and change it to change the look.
+*/
+
+@layer theme, base, components, utilities;
+@layer components {
+  /* Focus is always visible, on every part and what's inside it. */
+  :where([data-part]):focus-visible,
+  :where([data-part]) :focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
+  }
+  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+    outline: none;
+  }
+
+  /* Buttons: triggers and closes. */
+  :where([data-part='trigger'], [data-part='close']) {
+    font: 600 var(--ui-font-size) var(--ui-font);
+    padding: var(--ui-space-2) calc(var(--ui-space) * 3.5);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    cursor: pointer;
+  }
+  :where([data-part='trigger'], [data-part='close']):hover {
+    border-color: var(--ui-accent);
+  }
+
+  /* Menu: the list below its trigger, items as full-width rows; the focused one is tinted. */
+  :where([data-part='menu']) {
+    display: inline-block;
+  }
+  :where([data-part='menu-list']) {
+    margin: var(--ui-space-1) 0;
+    padding: var(--ui-space-1);
+    min-width: 160px;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-popover);
+    color: var(--ui-popover-fg);
+    color: var(--ui-fg);
+    box-shadow: var(--ui-shadow);
+  }
+  :where([data-part='menu-item']) {
+    display: block;
+    width: 100%;
+    padding: calc(var(--ui-space) * 1.5) calc(var(--ui-space) * 2.5);
+    border: 0;
+    border-radius: calc(var(--ui-radius) - 2px);
+    background: none;
+    color: inherit;
+    font: var(--ui-font-size) var(--ui-font);
+    text-align: start;
+    cursor: pointer;
+  }
+  :where([data-part='menu-item']):is(:hover, :focus-visible) {
+    background: var(--ui-accent-soft);
+  }
+  :where([data-part='menu-item'])[aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Menubar: its menus' triggers in a row, quiet until hovered or open. */
+  :where([data-part='menubar']) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-1);
+    padding: var(--ui-space-1);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+  }
+  :where([data-part='menubar']) :where([data-part='trigger']) {
+    padding: var(--ui-space-1) var(--ui-space-3);
+    border: 0;
+    background: transparent;
+    color: var(--ui-fg);
+    font-weight: 500;
+  }
+  :where([data-part='menubar']) :where([data-part='trigger']):is(:hover, [aria-expanded='true']) {
+    background: var(--ui-muted-bg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part]),
+    :where([data-part]) * {
+      transition: none !important;
+    }
+  }
+}

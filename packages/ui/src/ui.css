@@ -340,6 +340,28 @@
   }
   /* end part */
 
+  /* part: menubar */
+  /* Menubar: its menus' triggers in a row, quiet until hovered or open. */
+  :where([data-part='menubar']) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-1);
+    padding: var(--ui-space-1);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+  }
+  :where([data-part='menubar']) :where([data-part='trigger']) {
+    padding: var(--ui-space-1) var(--ui-space-3);
+    border: 0;
+    background: transparent;
+    color: var(--ui-fg);
+    font-weight: 500;
+  }
+  :where([data-part='menubar']) :where([data-part='trigger']):is(:hover, [aria-expanded='true']) {
+    background: var(--ui-muted-bg);
+  }
+  /* end part */
   /* part: context-menu */
   /* Context menu: what it holds keeps the browser from showing its own long-press callout (iOS), so a long press opens
      the menu; the menu itself is the menu's own list. */

@@ -492,3 +492,26 @@ test('preview card (#681): opens after hovering the link, stays while on the car
   await page.keyboard.press('Escape')
   await expect(card).toBeHidden()
 })
+
+test('menubar (#682): ← → between menus; ↓ opens one; inside, → opens the next; hovering another switches', async ({ page }) => {
+  await page.goto('/components/menubar')
+  await page.locator('cl-island[c="menubar"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const bar = page.getByRole('menubar', { name: 'Editor' })
+  const file = bar.getByRole('menuitem', { name: 'File' })
+  await file.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(bar.getByRole('menuitem', { name: 'Edit' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Undo' })).toBeFocused()
+  await page.keyboard.press('ArrowRight') // the next menu, open
+  await expect(page.getByRole('menuitem', { name: 'Zoom in' })).toBeFocused()
+  await expect(page.locator('#demo-mb-edit-list')).toBeHidden()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.demo .out')).toHaveText('View: zoom-in')
+  // Pointer: open File, then hover Edit: Edit's menu instead
+  await file.click()
+  await expect(page.locator('#demo-mb-file-list')).toBeVisible()
+  await bar.getByRole('menuitem', { name: 'Edit' }).hover()
+  await expect(page.locator('#demo-mb-edit-list')).toBeVisible()
+  await expect(page.locator('#demo-mb-file-list')).toBeHidden()
+})

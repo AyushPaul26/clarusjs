@@ -1,0 +1,67 @@
+{{--
+  Menubar (#682): a row of <menu>s (File, Edit, View…), WAI-ARIA's menubar. ← → move between the menus' triggers (one
+  Tab stop); ↓ opens the focused one; inside an open menu, ← → close it and open the next one; while one is open,
+  hovering another trigger opens that one instead. Each <menu> keeps its own keys, typeahead and (select). Give each
+  trigger role="menuitem" (it lands on the button), as a menubar's items are.
+
+  <menubar label="Editor">
+    <menu id="file" (select)="run($event)"><menu-trigger role="menuitem">File</menu-trigger><menu-list>…</menu-list></menu>
+    <menu id="edit" (select)="run($event)"><menu-trigger role="menuitem">Edit</menu-trigger><menu-list>…</menu-list></menu>
+  </menubar>
+--}}
+<script lang="ts">
+  import { rovingFocus } from '@clarusjs/ui-primitives'
+  const { label } = props<{
+    /** What the menubar is for, as its accessible name. */
+    label: string
+  }>()
+  const TRIGGERS = '[data-part="menu"] > [aria-haspopup="menu"]'
+  function wire(el: HTMLElement): () => void {
+    // Its own menus' triggers, not those of submenus inside their lists
+    const triggers = () => [...el.querySelectorAll<HTMLElement>(TRIGGERS)].filter((t) => !t.closest('[role="menu"]'))
+    const listOf = (t: Element) => document.getElementById(t.getAttribute('popovertarget') ?? '') as HTMLElement | null
+    const isOpen = (list: HTMLElement | null) => !!list?.matches(':popover-open')
+    const openOne = () => triggers().find((t) => isOpen(listOf(t)))
+    const show = (t: HTMLElement) => {
+      const list = listOf(t)
+      if (list && !isOpen(list)) list.showPopover() // the menu island focuses its first item as it opens
+    }
+    const key = (event: KeyboardEvent) => {
+      const all = triggers()
+      const target = event.target as HTMLElement
+      // On a trigger: ↓ opens its menu (← → are rovingFocus's)
+      if (all.includes(target)) {
+        if (event.key === 'ArrowDown') { event.preventDefault(); show(target) }
+        return
+      }
+      // Inside an open menu: ← → move to the next menu, open
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      const current = openOne()
+      if (!current || !listOf(current)?.contains(target)) return
+      event.preventDefault()
+      const at = all.indexOf(current)
+      const next = all[(at + (event.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]!
+      listOf(current)?.hidePopover()
+      next.focus()
+      show(next)
+    }
+    // While one is open, the pointer on another trigger opens that one
+    const over = (event: PointerEvent) => {
+      const t = (event.target as Element).closest<HTMLElement>(TRIGGERS)
+      const current = openOne()
+      if (t && current && t !== current && triggers().includes(t)) { listOf(current)?.hidePopover(); t.focus(); show(t) }
+    }
+    el.addEventListener('keydown', key)
+    el.addEventListener('pointerover', over)
+    const stop = rovingFocus(el, { items: TRIGGERS, orientation: 'horizontal' })
+    return () => {
+      el.removeEventListener('keydown', key)
+      el.removeEventListener('pointerover', over)
+      stop()
+    }
+  }
+</script>
+
+<div role="menubar" data-part="menubar" [aria-label]="label" [use]="wire">
+  <slot />
+</div>
