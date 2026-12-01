@@ -9,7 +9,8 @@ description: "Declare what a component receives with props<T>() in its script: t
 
 <p class="lead">A component declares what it receives in its script, with <code>props&lt;T&gt;()</code>: one input per member of a TypeScript type, with its JSDoc and defaults.</p>
 
-```tscl
+::: code-group
+```tscl [TypeScript]
 <script lang="ts">
   import type { User } from '../domain/user'
   const { user, size = 'sm' } = props<{ user: User; size?: 'sm' | 'lg' }>()
@@ -17,6 +18,14 @@ description: "Declare what a component receives with props<T>() in its script: t
 
 <p class="{{ size }}">{{ user.name }}</p>
 ```
+```tscl [Without a script]
+@import type { User } from '../domain/user'
+@input user: User
+@input size: 'sm' | 'lg' = 'sm'
+
+<p class="{{ size }}">{{ user.name }}</p>
+```
+:::
 
 - **By name:** `const { user, size = 'sm' } = props<T>()` declares the inputs and reads them as `user` and `size`. They stay up to date when the parent passes new values: the compiler binds the names. Each name is the prop's own (no renaming, no `...rest`).
 - **Or as one object:** `const props = props<T>(() => ({ size: 'sm' }))` reads them as `props.user` and `props.size`, also always current. The defaults are a function returning them.
@@ -56,15 +65,7 @@ A component's script declares the rest of its API the same way, one factory each
 
 ## Without a script
 
-A component with no script (or a JavaScript one) declares its inputs with `@input` lines at the top of the file. They're the same inputs: a parent can't tell the two forms apart, and both forms are stable syntax.
-
-```tscl
-@import type { User } from '../domain/user'
-@input user: User
-@input size: 'sm' | 'lg' = 'sm'
-
-<p class="{{ size }}">{{ user.name }}</p>
-```
+A component with no script (or a JavaScript one) declares its inputs with `@input` lines at the top of the file, as in the second tab at the top of this page. They're the same inputs: a parent can't tell the two forms apart, and both forms are stable syntax.
 
 An input's type and default can span lines while a bracket is open, and function types keep their `=>`:
 

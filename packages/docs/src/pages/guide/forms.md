@@ -38,7 +38,8 @@ The target is a state variable or a property path of one. A write replaces the s
 
 Inputs are read-only: a component never writes what its parent gives it. The one exception is a model, declared in its script with `model<T>()`, which a parent binds with `[(…)]`:
 
-```tscl
+::: code-group
+```tscl [TypeScript]
 {{-- text-field.tscl --}}
 <script lang="ts">
   const { label } = props<{ label: string }>()
@@ -48,8 +49,18 @@ Inputs are read-only: a component never writes what its parent gives it. The one
 <label>{{ label }} <input [(value)]="value"></label>
 
 {{-- the form --}}
-<textField [label]="'Name'" [(value)]="form.name" />
+<text-field [label]="'Name'" [(value)]="form.name" />
 ```
+```tscl [Without a script]
+{{-- text-field.tscl --}}
+@input label: string
+@model value: string = ''
+<label>{{ label }} <input [(value)]="value"></label>
+
+{{-- the form --}}
+<text-field [label]="'Name'" [(value)]="form.name" />
+```
+:::
 
 The model is named like its variable: `let value` is the model `value`, bound as `[(value)]`. Its default is a function returning it, used when no parent binds it.
 
@@ -59,15 +70,7 @@ When the field writes `value`, the write goes to the form, which updates its sta
 
 ### Without a script
 
-A component without a script declares a model with `@model`, as it declares inputs with `@input`. It's the same model to the parent:
-
-```tscl
-@input label: string
-@model value: string = ''
-<label>{{ label }} <input [(value)]="value"></label>
-```
-
-A model makes a component an island even without a script: it writes its value back to the parent.
+A component without a script declares a model with `@model` (the second tab above), as it declares inputs with `@input`. It's the same model to the parent. A model makes a component an island even without a script: it writes its value back to the parent.
 
 ## A combobox
 
@@ -127,7 +130,7 @@ The same pieces scale: one state object for the whole form, sections as nested o
 </script>
 
 <form [engine]="f">
-<textField [label]="'Name'" [error]="f.error('customer.name')" [show]="f.shown('customer.name')" [(value)]="order.customer.name" />
+<text-field [label]="'Name'" [error]="f.error('customer.name')" [show]="f.shown('customer.name')" [(value)]="order.customer.name" />
 @for (line of order.lines; track $index) {
   <input [(value)]="order.lines[$index].item">
   <button type="button" (click)="removeLine($index)">×</button>
@@ -139,9 +142,9 @@ The same pieces scale: one state object for the whole form, sections as nested o
 - **Repeating groups.** Bind a row's field through the list and its index: `[(value)]="order.lines[$index].item"`. A write replaces that one line and the list around it, copy-on-write. Binding the row variable itself (`line.item`) is an error, because it would only change the row's copy. In a nested loop, name the outer row's index with `let s = $index` and bind through both indexes ([Nested loops](/guide/lists#nested-loops)).
 - **Adding and removing** replaces the list: `[...lines, next]`, `lines.filter(…)`.
 - **Derived values** such as totals are `derived()`. They recompute when the parts they read change, and nothing else does.
-- **Validation** is the forms engine's: `form(order, { schema })` on `[engine]` puts each error on the field with its path, once the field was left or after a submit ([Form validation](/guide/form-validation)). Keep the schema in a `.ts` module so the server can run the same rules. A component that shows its own error, like `textField`, gets the message from `f.error(path)` and when to show it from `f.shown(path)`. `f.dirty` says whether anything differs from the start, for an "unsaved changes" note.
+- **Validation** is the forms engine's: `form(order, { schema })` on `[engine]` puts each error on the field with its path, once the field was left or after a submit ([Form validation](/guide/form-validation)). Keep the schema in a `.ts` module so the server can run the same rules. A component that shows its own error, like `text-field`, gets the message from `f.error(path)` and when to show it from `f.shown(path)`. `f.dirty` says whether anything differs from the start, for an "unsaved changes" note.
 - **Text in, numbers out.** `[(value)]` writes the field's text, as the browser gives it. Convert where you compute (`Number(line.qty)`), or keep a number in state with `(input)="qty = $event.target.valueAsNumber"`.
-- **Sections as components.** A section with many fields can be its own component with an object model (`let value = model<Address>()`): `<addressFields [(value)]="order.shipping" />`, where its fields bind `[(value)]="value.street"`. Each write replaces the section, which writes it back to the order.
+- **Sections as components.** A section with many fields can be its own component with an object model (`let value = model<Address>()`): `<address-fields [(value)]="order.shipping" />`, where its fields bind `[(value)]="value.street"`. Each write replaces the section, which writes it back to the order.
 - **Submitting.** With the engine, its `submit` gets the one object once everything is valid, and server errors it returns land on their fields. Without it, `(submit.prevent)="send(order)"` posts the object as JSON and keeps the page where it is (`.prevent`: [Events](/guide/events#modifiers)). Without JavaScript the form still posts the usual way.
 - **Unbound fields.** A form whose fields aren't bound one by one reads them on submit with `$values`: `(submit.prevent)="send($values)"` gets `{ email: '…', tags: ['a', 'b'] }`, by each field's `name`. A name used more than once gives a list, and the button that submitted counts, as when the form posts.
 

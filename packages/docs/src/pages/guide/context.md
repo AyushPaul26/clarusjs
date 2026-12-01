@@ -14,8 +14,9 @@ import { contextKey } from 'clarusjs/runtime'
 export const tabsKey = contextKey<{ value: string }>('tabs')
 ```
 
-```tscl
-{{-- components/tabs.tscl --}}
+::: code-group
+```tscl [TypeScript]
+{{-- components/tab-group.tscl --}}
 <script lang="ts">
   import { tabsKey } from '../context.ts'
   const { value } = props<{ value: string }>()
@@ -32,11 +33,31 @@ export const tabsKey = contextKey<{ value: string }>('tabs')
 <section [hidden]="value !== tabs.value"><slot /></section>
 
 {{-- a page --}}
-<tabs value="npm">
+<tab-group value="npm">
   <tab-panel value="npm">npm i clarusjs</tab-panel>
   <tab-panel value="pnpm">pnpm add clarusjs</tab-panel>
-</tabs>
+</tab-group>
 ```
+```tscl [Without a script]
+{{-- components/tab-group.tscl: a string key --}}
+@input value: string
+<script>
+  provide('tabs', { value })
+</script>
+<div class="tabs"><slot /></div>
+
+{{-- components/tab-panel.tscl: @context reads it by name --}}
+@context tabs: { value: string }
+@input value: string
+<section [hidden]="value !== tabs.value"><slot /></section>
+
+{{-- a page --}}
+<tab-group value="npm">
+  <tab-panel value="npm">npm i clarusjs</tab-panel>
+  <tab-panel value="pnpm">pnpm add clarusjs</tab-panel>
+</tab-group>
+```
+:::
 
 The server renders the panels with `hidden` already right: context is there while the page renders, not only once JavaScript runs. The panel's script only declares (an import, its props, its context), so it ships no JavaScript.
 
@@ -52,25 +73,11 @@ The key, from [`contextKey()`](/reference/runtime#contextkey), gives the provide
 
 - **`context(key)`** in a component's script reads the value the nearest provider of `key` gave.
 - **`context(key, () => fallback)`** uses the fallback outside any provider. Without one, rendering outside a provider is an error that names the component and the key.
-- **Content passed through other components** still sees the context where it lands: a wrapper that places your content inside `<tabs>` hands it the tabs' context.
+- **Content passed through other components** still sees the context where it lands: a wrapper that places your content inside `<tab-group>` hands it the group's context.
 
 ### Without a script
 
-A component without a script reads a context by its key's name with `@context`, and a provider can use a plain string as the key:
-
-```tscl
-{{-- components/tabs.tscl --}}
-@input value: string
-<script>
-  provide('tabs', { value })
-</script>
-<div class="tabs"><slot /></div>
-
-{{-- components/tab-panel.tscl --}}
-@context tabs: { value: string }
-@input value: string
-<section [hidden]="value !== tabs.value"><slot /></section>
-```
+A component without a script reads a context by its key's name with `@context`, and a provider can use a plain string as the key (the second tab at the top of this page):
 
 - **`@context name: Type`** declares `name` for the template, typed for `clarusjs check`.
 - **`@context name: Type = fallback`** uses the fallback outside any provider.
@@ -130,7 +137,7 @@ The component that provides a value owns it. Readers never assign to a context; 
   </script>
   <div>
     <button (click)="theme = theme === 'light' ? 'dark' : 'light'">Toggle</button>
-    <themedNote />
+    <themed-note />
   </div>
   ```
 

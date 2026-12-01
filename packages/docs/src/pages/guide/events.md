@@ -70,7 +70,8 @@ Events that happen before an island's code has loaded are not lost. A click, key
 
 Inputs go down; events go up. A component declares what it sends in its script with `events<T>()`, one event per member of `T`, and sends one with `emit()`. The parent handles it on the component's tag, like an element's event:
 
-```tscl
+::: code-group
+```tscl [TypeScript]
 {{-- star-rating.tscl --}}
 <script lang="ts">
   const emit = events<{ rate: number; close: void }>()
@@ -86,8 +87,28 @@ Inputs go down; events go up. A component declares what it sends in its script w
 </div>
 
 {{-- the parent island --}}
-<starRating (rate)="rating = $event" />
+<star-rating (rate)="rating = $event" />
 ```
+```tscl [Without a script]
+{{-- star-rating.tscl: @event lines, a JavaScript script --}}
+@event rate: number
+@event close
+<script>
+  let stars = state(0)
+  function pick(n, event) {
+    if (emit('rate', n, { reason: 'click', event })) stars = n
+  }
+</script>
+<div class="stars">
+  @for (n of [1, 2, 3, 4, 5]; track n) {
+    <button (click)="pick(n, $event)">{{ n <= stars ? '★' : '☆' }}</button>
+  }
+</div>
+
+{{-- the parent island --}}
+<star-rating (rate)="rating = $event" />
+```
+:::
 
 - **`$event` is the value** the child sent (typed by its member in `events<T>()`), and **`$info`** has the rest: `reason` (why it happened, as the child names it), `event` (the DOM event behind it, if any) and `cancel()`.
 - **`$info.cancel()` vetoes it:** the child's `emit()` returns `false`, so the child can skip the change. The parent says no without taking the value over (no two-way binding needed).
@@ -101,20 +122,7 @@ The [forms demo](/guide/forms) uses both: the text fields send `(blur)`, and the
 
 ### Without a script
 
-A component can declare its events with `@event` lines instead, at the top of the file, and send them from a JavaScript `<script>` with `emit()`. They're the same events to the parent:
-
-```tscl
-@event rate: number
-@event close
-<script>
-  let stars = state(0)
-  function pick(n, event) {
-    if (emit('rate', n, { reason: 'click', event })) stars = n
-  }
-</script>
-```
-
-`@event close`, without a type, sends no value.
+A component can declare its events with `@event` lines instead, at the top of the file, and send them from a JavaScript `<script>` with `emit()` (the second tab above). They're the same events to the parent. `@event close`, without a type, sends no value.
 
 ## Events on what a component renders
 
@@ -125,7 +133,7 @@ A `(name)` the component doesn't declare as an event is the DOM event on what it
 <button type="button" class="like"><slot /></button>
 
 {{-- the parent island --}}
-<likeButton (click)="likes++">Like</likeButton>
+<like-button (click)="likes++">Like</like-button>
 ```
 
 <fallthroughDemo />
