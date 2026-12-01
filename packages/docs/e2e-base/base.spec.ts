@@ -58,3 +58,11 @@ test('a client route (the tour) navigates without leaving the base', async ({ pa
   await expect(page).toHaveURL(/\/clarusjs\/tour\//)
   expect((await urls(page)).filter((u) => !u.startsWith(BASE))).toEqual([])
 })
+
+test('deploying under a path (#695): the recipe island fetches its data under the base', async ({ page }) => {
+  await page.goto(BASE + 'guide/deploy-under-a-path')
+  await expect(page.locator('cl-island[c*="base-fetch"]')).toHaveAttribute('data-cl-ready', '')
+  await page.getByRole('button', { name: 'Load the changelog' }).click()
+  await expect(page.locator('.base-fetch-url')).toHaveText('/clarusjs/recipes/changelog.json')
+  await expect(page.locator('.base-fetch li').first()).toContainText('0.18.0')
+})

@@ -1,7 +1,7 @@
 ---
 title: "SEO"
 group: "Build & deploy"
-order: 4
+order: 5
 description: "Titles and descriptions, canonical URLs and social cards, the sitemap and robots.txt, and structured data with clarusjs/seo."
 ---
 

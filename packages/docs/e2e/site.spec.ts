@@ -3320,3 +3320,15 @@ test('component API recipes (#694): updating context: the reader asks with an ev
   await expect(sw.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
   await expect(sw.locator('.api-note strong')).toHaveText('dark')
 })
+
+test('deploying under a path (#695): the island fetches through withBase(); at the root the URL has no base', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/guide/deploy-under-a-path')
+  await expect(page.locator('.code-block').filter({ hasText: "withBase('/recipes/changelog.json')" })).toHaveCount(1)
+  await expect(page.locator('cl-island[c*="base-fetch"]')).toHaveAttribute('data-cl-ready', '')
+  await page.getByRole('button', { name: 'Load the changelog' }).click()
+  await expect(page.locator('.base-fetch-url')).toHaveText('/recipes/changelog.json')
+  await expect(page.locator('.base-fetch li')).toHaveCount(3)
+  expect(errors).toEqual([])
+})
