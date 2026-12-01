@@ -28,6 +28,7 @@ import { gitDates, sitemapFiles } from './sitemap.ts'
 import { checkModes, modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
 import { isPageFile, rootLinks, routeFromFile } from '../server/handler.ts'
 import { basePath } from '../server/head.ts'
+import { baseClashes, publicFiles } from './base-clash.ts'
 import type { HeadTag, SiteOptions } from '../server/head.ts'
 import { acceptsEncoding, sendResponse, toRequest } from './node.ts'
 import { resolveIcon } from '../icons.ts'
@@ -684,16 +685,16 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         }
         // Redirect pages exist (links to old paths stay valid); their anchors are the target's, so they go unchecked.
         if (options.headers !== false) writeHeaders(out, options.headers ?? {}, basePath(builder.config.base).replace(/\/$/, ''), builder.config.build.assetsDir)
+        // Pages, server routes, public files and redirects that start with the base itself (/about/ base, /about
+        // route): their links look like the base's own. Before the redirects' old paths join the routes below.
+        for (const clash of baseClashes(builder.config.base, [...pageRoutes, ...server.map((x) => x.route)], publicFiles(builder.config.publicDir), Object.keys(options.redirects ?? {}))) {
+          builder.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
+        }
         if (options.redirects) {
           writeRedirects(out, options.redirects, basePath(builder.config.base).replace(/\/$/, ''), routes)
           const moved = Object.keys(options.redirects).map((from) => (from.length > 1 ? from.replace(/\/+$/, '') : from))
           pageRoutes.push(...moved)
           clientRoutes.push(...moved)
-        }
-        // A route starting with the base itself (/about/ base, /about route): its links look like the base's own.
-        const prefix = basePath(builder.config.base).replace(/\/$/, '')
-        if (prefix) for (const r of [...pageRoutes, ...server.map((x) => x.route)]) {
-          if (r === prefix || r.startsWith(prefix + '/')) builder.config.logger.warn(`clarusjs: route ${r} starts with the base ${builder.config.base}: links to it can't be told from links under the base; rename the route or the base`)
         }
         const issues = checkLinks({
           outDir: out,
@@ -996,6 +997,12 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       server.environments.client.hot.send({ type: 'full-reload' })
     },
     configureServer(server) {
+      // Paths that start with the base itself, as the build reports them, from the start: page routes (as patterns,
+      // dynamic ones too), public files and redirects.
+      const devRoutes = files.pages(server.config.root).map((f) => routeFromFile(`/${relative(server.config.root, f).split(sep).join('/')}`))
+      for (const clash of baseClashes(server.config.base, devRoutes, publicFiles(server.config.publicDir), Object.keys(options.redirects ?? {}))) {
+        server.config.logger.warn(`clarusjs: ${clash}: links to it can't be told from links under the base; rename it or the base`)
+      }
       // Component styles change with their .tscl files: regenerate the stylesheet (Vite then updates the page's CSS).
       const restyle = (file: string) => { if (fileRe.test(file)) writeStyles(server.config.root, files) }
       server.watcher.on('change', restyle)

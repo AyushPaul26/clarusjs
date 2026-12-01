@@ -86,3 +86,22 @@ test('a route that starts with the base itself is a warning: its links can\'t be
   await (await createBuilder({ root, configFile: false, base: '/about/', customLogger: logger, plugins: [clarusjs({ routes })] })).buildApp()
   expect(warnings.some((w) => /route \/about starts with the base \/about\//.test(w))).toBe(true)
 })
+
+test('#659: a public file named like the base is a warning too, a redirect is named as one, and the dev server warns at start', async () => {
+  const root = app({ ...files, 'public/docs/logo.png': 'x' })
+  const warnings: string[] = []
+  const logger = { info() {}, warn: (m: string) => warnings.push(m), warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
+  await (await createBuilder({ root, configFile: false, base: '/docs/', customLogger: logger, plugins: [clarusjs({ routes, redirects: { '/docs/old': '/about' } })] })).buildApp()
+  expect(warnings.filter((w) => /starts with the base/.test(w)).map((w) => w.replace(/: links.*/, ''))).toEqual([
+    'clarusjs: public file /docs/logo.png starts with the base /docs/',
+    'clarusjs: redirect from /docs/old starts with the base /docs/',
+  ])
+  const devWarnings: string[] = []
+  const server = await createServer({ root, configFile: false, base: '/about/', server: { port: 0 }, customLogger: { ...logger, warn: (m: string) => devWarnings.push(m) }, plugins: [clarusjs({ routes })] })
+  await server.listen()
+  try {
+    expect(devWarnings.some((w) => /route \/about starts with the base \/about\//.test(w))).toBe(true)
+  } finally {
+    await server.close()
+  }
+})
