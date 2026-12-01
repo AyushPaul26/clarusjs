@@ -273,8 +273,9 @@ test('#673 number field: a native number input between − and + (out of the tab
   const priced = await render('number-field', { id: 'price', label: 'Price', value: 1234.5, format: { style: 'currency', currency: 'EUR' }, locale: 'de-DE' })
   expect(priced).toMatch(/aria-valuetext="1\.234,50\s€"/)
   expect(priced).toMatch(/<output for="price" data-part="value" aria-hidden="true">1\.234,50\s€<\/output>/)
-  // No value: an empty field
-  expect(await render('number-field', { id: 'e', label: 'E' })).toMatch(/<input id="e" type="number"(?![^>]*value=)/)
+  // No value: an empty field, with its placeholder when given
+  expect(await render('number-field', { id: 'e', label: 'E' })).toMatch(/<input id="e" type="number"(?![^>]*value=)(?![^>]*placeholder=)/)
+  expect(await render('number-field', { id: 'e', label: 'E', placeholder: '2' })).toMatch(/<input id="e" type="number"[^>]* placeholder="2"/)
   expect(statefulOf('number-field')).toBe(true)
 })
 

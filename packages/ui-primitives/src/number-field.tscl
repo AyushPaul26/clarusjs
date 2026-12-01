@@ -15,12 +15,14 @@
 --}}
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
-  const { id, label, name = '', min, max, step = 1, disabled = false, required = false, wheel = false, format, locale = 'en' } = props<{
+  const { id, label, name = '', placeholder = '', min, max, step = 1, disabled = false, required = false, wheel = false, format, locale = 'en' } = props<{
     id: string
     /** What the field is for; also names the − and + buttons ("Decrease Quantity"). */
     label: string
     /** Sends the value with a form. */
     name?: string
+    /** Shown while the field is empty: an example of what goes in it. */
+    placeholder?: string
     min?: number
     max?: number
     /** The step the buttons and keys move by, and the grid values snap to (counted from min, else 0). */
@@ -108,6 +110,7 @@
       [max]="max"
       [step]="step"
       [name]="name || undefined"
+      [placeholder]="placeholder || undefined"
       [required]="required"
       [disabled]="disabled"
       [value]="initial ?? undefined"
