@@ -387,3 +387,30 @@ test('toolbar (#676): one Tab stop; the arrows move between its controls, Home a
   await expect(page.locator('.demo .out').first()).toHaveText('on')
   await expect(bar.getByRole('separator').first()).toHaveAttribute('aria-orientation', 'vertical')
 })
+
+test('context menu (#677): right-click opens it at the pointer; keys move and choose; Escape closes; Shift+F10 opens it under the focused element', async ({ page }) => {
+  await page.goto('/components/context-menu')
+  await page.locator('cl-island[c="context-menu"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const file = page.locator('.demo .file')
+  const menu = page.getByRole('menu')
+  const box = (await file.boundingBox())!
+  await page.mouse.click(box.x + 40, box.y + 20, { button: 'right' })
+  await expect(menu).toBeVisible()
+  const at = (await menu.boundingBox())!
+  expect(Math.abs(at.x - (box.x + 40))).toBeLessThan(3) // where the pointer was
+  expect(Math.abs(at.y - (box.y + 20))).toBeLessThan(3)
+  await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(menu).toBeHidden()
+  await expect(page.locator('.demo .out')).toHaveText('rename')
+  await expect(file).toBeFocused() // focus back where it was
+  // From the keyboard: Shift+F10 on the focused content, under it; Escape closes and returns focus
+  await page.keyboard.press('Shift+F10')
+  await expect(menu).toBeVisible()
+  const under = (await menu.boundingBox())!
+  expect(under.y).toBeGreaterThanOrEqual(box.y + box.height - 2)
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(file).toBeFocused()
+})

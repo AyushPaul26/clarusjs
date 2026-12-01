@@ -319,3 +319,18 @@ test('#676 toolbar: role toolbar, named and oriented, its controls one Tab stop 
   expect(await render('toolbar-separator', { orientation: 'horizontal' })).toContain('aria-orientation="horizontal"')
   expect(statefulOf('toolbar-separator')).toBe(false)
 })
+
+test('#677 context menu: a region holding its content and a menu list (the menu parts, by context); an island', async () => {
+  const page = `@import contextMenu from './context-menu.tscl'
+@import menuList from './menu-list.tscl'
+@import menuItem from './menu-item.tscl'
+<contextMenu id="files">
+  <p tabindex="0">report.pdf</p>
+  <menuList><menuItem value="open">Open</menuItem><menuItem value="delete">Delete</menuItem></menuList>
+</contextMenu>
+`
+  const html = await renderPage(page, ['context-menu', 'menu-list', 'menu-item'])
+  expect(html).toMatch(/^<div data-part="context-menu"><p tabindex="0">report\.pdf<\/p><div id="files-list" popover="auto" role="menu"/)
+  expect(html).toContain('<button type="button" role="menuitem" tabindex="-1" data-value="open" data-menu="files" data-part="menu-item">Open</button>')
+  expect(statefulOf('context-menu')).toBe(true)
+})
