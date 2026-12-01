@@ -1,4 +1,8 @@
 {{-- Closes the dialog whose id is `target` (command="close"): no JavaScript. --}}
-@input target: string
+<script lang="ts">
+  const props = props<{
+    target: string
+  }>()
+</script>
 
-<button type="button" [commandfor]="target" command="close" data-part="close"><slot /></button>
+<button type="button" [commandfor]="props.target" command="close" data-part="close"><slot /></button>

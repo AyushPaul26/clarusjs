@@ -7,24 +7,27 @@
   <field id="email" label="Email" type="email" [error]="errors.email" [(value)]="form.email" />
   autocomplete and inputmode go on the input: autocomplete="cc-number" inputmode="numeric" for a card number.
 --}}
-@input id: string
-@input label: string
-@input description: string = ''
-@input error: string = ''
-@input show: boolean = false
-@input type: string = 'text'
-@input name: string = ''
-@input placeholder: string = ''
-@input required: boolean = false
-@input autocomplete: string = ''
-@input inputmode: string = ''
-@model value: string = ''
-@event blur
 
-<script>
+<script lang="ts">
+  const props = props<{
+    id: string
+    label: string
+    description?: string
+    error?: string
+    show?: boolean
+    type?: string
+    name?: string
+    placeholder?: string
+    required?: boolean
+    autocomplete?: string
+    inputmode?: string
+  }>(() => ({ description: '', error: '', show: false, type: 'text', name: '', placeholder: '', required: false, autocomplete: '', inputmode: '' }))
+  let value = model<string>(() => '')
+  const emit = events<{ blur: void }>()
+
   let touched = state(false)
   const initial = value
-  const invalid = derived(() => !!error && (touched || show))
+  const invalid = derived(() => !!props.error && (touched || props.show))
 </script>
 
 <div
@@ -34,25 +37,25 @@
   [data-filled]="value ? '' : false"
   [data-invalid]="invalid ? '' : false"
 >
-  <label [for]="id" data-part="label">{{ label }}</label>
+  <label [for]="props.id" data-part="label">{{ props.label }}</label>
   <input
-    [id]="id"
-    [type]="type"
-    [name]="name || false"
-    [placeholder]="placeholder || false"
-    [required]="required"
-    [autocomplete]="autocomplete || false"
-    [inputmode]="inputmode || false"
+    [id]="props.id"
+    [type]="props.type"
+    [name]="props.name || false"
+    [placeholder]="props.placeholder || false"
+    [required]="props.required"
+    [autocomplete]="props.autocomplete || false"
+    [inputmode]="props.inputmode || false"
     [(value)]="value"
     [aria-invalid]="invalid ? 'true' : false"
-    [aria-describedby]="[description ? id + '-description' : '', invalid ? id + '-error' : ''].filter(Boolean).join(' ') || false"
+    [aria-describedby]="[props.description ? props.id + '-description' : '', invalid ? props.id + '-error' : ''].filter(Boolean).join(' ') || false"
     (blur)="touched = true; emit('blur')"
     data-part="control"
   />
-  @if (description) {
-    <p [id]="id + '-description'" data-part="description">{{ description }}</p>
+  @if (props.description) {
+    <p [id]="props.id + '-description'" data-part="description">{{ props.description }}</p>
   }
   @if (invalid) {
-    <p [id]="id + '-error'" data-part="error" role="alert">{{ error }}</p>
+    <p [id]="props.id + '-error'" data-part="error" role="alert">{{ props.error }}</p>
   }
 </div>

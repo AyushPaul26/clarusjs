@@ -3,7 +3,9 @@
 
   <toggle [(pressed)]="bold" aria-label="Bold">B</toggle>
 --}}
-@model pressed: boolean = false
+<script lang="ts">
+  let pressed = model<boolean>(() => false)
+</script>
 
 <button type="button" [aria-pressed]="String(pressed)" [data-state]="pressed ? 'on' : 'off'" data-part="toggle" (click)="pressed = !pressed">
   <slot />

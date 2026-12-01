@@ -7,29 +7,33 @@
   <popover-trigger target="share">Share</popover-trigger>
   <popover id="share" side="bottom" align="start">…</popover>
 --}}
-@input id: string
-@input side: 'top' | 'bottom' | 'left' | 'right' = 'bottom'
-@input align: 'start' | 'center' | 'end' = 'center'
+<script lang="ts">
+  const props = props<{
+    id: string
+    side?: 'top' | 'bottom' | 'left' | 'right'
+    align?: 'start' | 'center' | 'end'
+  }>(() => ({ side: 'bottom', align: 'center' }))
+</script>
 
 <div
-  [id]="id"
+  [id]="props.id"
   popover="auto"
   data-part="popover"
-  [data-side]="side"
-  [data-align]="align"
+  [data-side]="props.side"
+  [data-align]="props.align"
   [style]="
     'position-anchor: --' +
-    id +
+    props.id +
     '; position-area: ' +
-    side +
-    (align === 'center'
+    props.side +
+    (props.align === 'center'
       ? ''
       : ' ' +
-        (side === 'top' || side === 'bottom'
-          ? align === 'start'
+        (props.side === 'top' || props.side === 'bottom'
+          ? props.align === 'start'
             ? 'span-x-end'
             : 'span-x-start'
-          : align === 'start'
+          : props.align === 'start'
             ? 'span-bottom'
             : 'span-top')) +
     '; position-try-fallbacks: flip-block, flip-inline'

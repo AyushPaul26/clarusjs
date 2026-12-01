@@ -6,8 +6,12 @@
   <sidebar id="app-nav" label="Main">…links…</sidebar>
   <sidebar-trigger target="app-nav">Menu</sidebar-trigger>
 --}}
-@input id: string
-@input label: string = 'Sidebar'
-@input collapsed: boolean = false
+<script lang="ts">
+  const props = props<{
+    id: string
+    label?: string
+    collapsed?: boolean
+  }>(() => ({ label: 'Sidebar', collapsed: false }))
+</script>
 
-<nav [id]="id" [aria-label]="label" popover="auto" data-part="sidebar" [data-state]="collapsed ? 'collapsed' : 'open'"><slot /></nav>
+<nav [id]="props.id" [aria-label]="props.label" popover="auto" data-part="sidebar" [data-state]="props.collapsed ? 'collapsed' : 'open'"><slot /></nav>

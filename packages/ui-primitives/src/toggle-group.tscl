@@ -8,23 +8,25 @@
     <toggle-item value="center">Center</toggle-item>
   </toggle-group>
 --}}
-@input label: string
-@input type: 'single' | 'multiple' = 'single'
-@model value: string = ''
-@model values: string[] = []
 
-<script>
+<script lang="ts">
   import { effect } from 'clarusjs/runtime'
   import { rovingFocus } from '@clarusjs/ui-primitives'
-  provide('toggleGroup', { type, value, values })
-  const isOn = (v) => (type === 'multiple' ? values.includes(v) : value === v)
+  const props = props<{
+    label: string
+    type?: 'single' | 'multiple'
+  }>(() => ({ type: 'single' }))
+  let value = model<string>(() => '')
+  let values = model<string[]>(() => [])
+  provide('toggleGroup', { type: props.type, value, values })
+  const isOn = (v) => (props.type === 'multiple' ? values.includes(v) : value === v)
   function wire(el) {
     const own = (node) => node.closest('[data-part="toggle-group"]') === el
     const click = (event) => {
       const item = event.target.closest('[data-part="toggle-item"]')
       if (!item || !own(item) || item.disabled) return
       const v = item.dataset.value
-      if (type === 'multiple') values = values.includes(v) ? values.filter((x) => x !== v) : [...values, v]
+      if (props.type === 'multiple') values = values.includes(v) ? values.filter((x) => x !== v) : [...values, v]
       else if (value !== v) value = v
     }
     el.addEventListener('click', click)
@@ -45,4 +47,4 @@
   }
 </script>
 
-<div role="group" [aria-label]="label" data-part="toggle-group" [data-type]="type" [use]="wire"><slot /></div>
+<div role="group" [aria-label]="props.label" data-part="toggle-group" [data-type]="props.type" [use]="wire"><slot /></div>

@@ -9,11 +9,13 @@
   <toast-region />   …   import { toast } from '@clarusjs/ui-primitives'; toast('Saved')
   [label] names the region ("Notifications"): give a second region on a page its own.
 --}}
-@input label: string = 'Notifications'
 
-<script>
+<script lang="ts">
   import { dismissToast, subscribeToasts, toasts } from '@clarusjs/ui-primitives'
   import { swipe } from './swipe.js'
+  const props = props<{
+    label?: string
+  }>(() => ({ label: 'Notifications' }))
   const KINDS = { success: 'Success:', error: 'Error:', info: 'Info:', warning: 'Warning:' }
   const PATHS = {
     success: 'M5 12l5 5 9-10',
@@ -167,7 +169,7 @@
   }
 </script>
 
-<section [aria-label]="label" data-part="toast-region" [use]="wire">
+<section [aria-label]="props.label" data-part="toast-region" [use]="wire">
   <template data-type="toast"><slot name="toast" /></template>
   <template data-type="success"><slot name="success" /></template>
   <template data-type="error"><slot name="error" /></template>

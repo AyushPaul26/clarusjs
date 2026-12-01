@@ -15,15 +15,17 @@
 
   Give each one its own id: its tabs and panels are named after it.
 --}}
-@input id: string
-@input label: string
-@model value: string
-@event change: string
 
-<script>
+<script lang="ts">
   import { effect } from 'clarusjs/runtime'
   import { rovingFocus } from '@clarusjs/ui-primitives'
-  provide('tabs', { id, label, value })
+  const props = props<{
+    id: string
+    label: string
+  }>()
+  let value = model<string>()
+  const emit = events<{ change: string }>()
+  provide('tabs', { id: props.id, label: props.label, value })
   // The tabs and panels are the page's server HTML (no markers of their own): wired here, by data-value and id.
   // Only this group's: a tabs group nested in a panel has its own.
   function wire(el) {
@@ -45,7 +47,7 @@
         tab.tabIndex = tab.dataset.value === selected ? 0 : -1
       }
       for (const panel of el.querySelectorAll('[role="tabpanel"]')) {
-        if (own(panel)) panel.hidden = panel.id !== id + '-panel-' + selected
+        if (own(panel)) panel.hidden = panel.id !== props.id + '-panel-' + selected
       }
     })
     return () => {

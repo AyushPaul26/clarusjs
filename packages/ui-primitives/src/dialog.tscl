@@ -10,10 +10,14 @@
     <dialog-close target="confirm">Cancel</dialog-close>
   </dialog>
 --}}
-@input id: string
-@input dismissible: boolean = true
+<script lang="ts">
+  const props = props<{
+    id: string
+    dismissible?: boolean
+  }>(() => ({ dismissible: true }))
+</script>
 
-<dialog [id]="id" [aria-labelledby]="id + '-title'" [closedby]="dismissible ? 'any' : 'closerequest'" data-part="dialog">
-  <h2 [id]="id + '-title'" data-part="title"><slot name="title" /></h2>
+<dialog [id]="props.id" [aria-labelledby]="props.id + '-title'" [closedby]="props.dismissible ? 'any' : 'closerequest'" data-part="dialog">
+  <h2 [id]="props.id + '-title'" data-part="title"><slot name="title" /></h2>
   <slot />
 </dialog>

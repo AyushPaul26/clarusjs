@@ -23,10 +23,18 @@
   <combobox … (change)="if (tooMany && $event.selected) $info.cancel()" />
   Give each one its own id: its listbox and options are named after it.
 --}}
-@type Option = { value: string; label: string }
-@input id: string = 'combobox'
-@input label: string = 'Fruit'
-@input options: Option[] = [
+
+<script lang="ts">
+  import { json, resource } from 'clarusjs/fetch'
+  type Option = { value: string; label: string }
+  const props = props<{
+    id?: string
+    label?: string
+    options?: Option[]
+    multiple?: boolean
+    placeholder?: string
+    src?: string
+  }>(() => ({ id: 'combobox', label: 'Fruit', options: [
   { value: 'apple', label: 'Apple' },
   { value: 'apricot', label: 'Apricot' },
   { value: 'banana', label: 'Banana' },
@@ -35,17 +43,10 @@
   { value: 'mango', label: 'Mango' },
   { value: 'orange', label: 'Orange' },
   { value: 'pear', label: 'Pear' },
-]
-@input multiple: boolean = false
-@input placeholder: string = 'Search…'
-@input src: string = ''
-@model value: string = ''
-@model values: string[] = []
-@event change: { value: string; label: string; selected: boolean }
-@event search: { term: string; signal: AbortSignal; respond: (options: Option[] | Promise<Option[]>) => void }
-
-<script>
-  import { json, resource } from 'clarusjs/fetch'
+], multiple: false, placeholder: 'Search…', src: '' }))
+  let value = model<string>(() => '')
+  let values = model<string[]>(() => [])
+  const emit = events<{ change: { value: string; label: string; selected: boolean }; search: { term: string; signal: AbortSignal; respond: (options: Option[] | Promise<Option[]>) => void } }>()
   let query = state('')
   let term = state('') // the search sent to src: the query, 200 ms after the last key
   let known = state({}) // labels of remote options picked, by value (the next search may not list them)
@@ -53,12 +54,12 @@
   let open = state(false)
   let active = state(0)
   // What's chosen, as a list in both modes.
-  const chosen = derived(() => (multiple ? values : value ? [value] : []))
+  const chosen = derived(() => (props.multiple ? values : value ? [value] : []))
   // Answered by a (search) listener (known once one responds) or by src: the answer for the term, cached by it;
   // nothing is asked until the list opens.
   // A plain flag, not state: the fetcher runs while the options are read, where state can't be written.
   let answered = false
-  const remotely = () => answered || !!src
+  const remotely = () => answered || !!props.src
   const remote = resource(
     ({ signal }) => {
       if (!open) return false
@@ -68,18 +69,18 @@
         answered = true
         return Promise.resolve(answer)
       }
-      return src ? json(src + (src.includes('?') ? '&' : '?') + 'q=' + encodeURIComponent(term), { signal }) : false
+      return props.src ? json(props.src + (props.src.includes('?') ? '&' : '?') + 'q=' + encodeURIComponent(term), { signal }) : false
     },
-    { key: () => (open ? ['combobox', src || '#' + id, term] : false) },
+    { key: () => (open ? ['combobox', props.src || '#' + props.id, term] : false) },
   )
   // The options matching what's typed (by label, ignoring case), or the server's.
   const shown = derived(() => {
     const answer = remote.value // read first, always: the first (search) answer arrives after this runs
     if (remotely()) return answer ?? []
     const q = query.trim().toLowerCase()
-    return q ? options.filter((o) => o.label.toLowerCase().includes(q)) : options
+    return q ? props.options.filter((o) => o.label.toLowerCase().includes(q)) : props.options
   })
-  const labelOf = (v) => known[v] ?? options.find((o) => o.value === v)?.label ?? v
+  const labelOf = (v) => known[v] ?? props.options.find((o) => o.value === v)?.label ?? v
   const status = derived(() => {
     if (!open) return ''
     const { loading, error } = remote
@@ -96,7 +97,7 @@
     )
   }
   function pick(option, event) {
-    const selected = !(multiple && chosen.includes(option.value))
+    const selected = !(props.multiple && chosen.includes(option.value))
     if (
       !emit(
         'change',
@@ -106,7 +107,7 @@
     )
       return
     if (remotely()) known = { ...known, [option.value]: option.label }
-    if (multiple) {
+    if (props.multiple) {
       values = chosen.includes(option.value) ? chosen.filter((v) => v !== option.value) : [...chosen, option.value]
     } else {
       value = option.value
@@ -142,7 +143,7 @@
       event.preventDefault()
       open = false
       query = '' // back to what's chosen
-    } else if (event.key === 'Backspace' && multiple && !query && chosen.length) {
+    } else if (event.key === 'Backspace' && props.multiple && !query && chosen.length) {
       remove(chosen[chosen.length - 1], event)
     }
   }
@@ -156,9 +157,9 @@
 </script>
 
 <div data-part="combobox" (focusout)="leave($event)">
-  <label [for]="id + '-input'" data-part="label">{{ label }}</label>
+  <label [for]="props.id + '-input'" data-part="label">{{ props.label }}</label>
   <div data-part="control">
-    @if (multiple) {
+    @if (props.multiple) {
       @for (v of chosen; track v) {
         <span data-part="chip"
           >{{ labelOf(v) }}
@@ -167,33 +168,33 @@
       }
     }
     <input
-      [id]="id + '-input'"
+      [id]="props.id + '-input'"
       role="combobox"
       autocomplete="off"
       data-part="input"
       aria-autocomplete="list"
       [aria-expanded]="open ? 'true' : 'false'"
-      [aria-controls]="id + '-list'"
-      [aria-activedescendant]="open && shown[active] ? id + '-' + shown[active].value : false"
-      [placeholder]="multiple || !chosen.length ? placeholder : false"
-      [value]="open || multiple ? query : labelOf(value)"
+      [aria-controls]="props.id + '-list'"
+      [aria-activedescendant]="open && shown[active] ? props.id + '-' + shown[active].value : false"
+      [placeholder]="props.multiple || !chosen.length ? props.placeholder : false"
+      [value]="open || props.multiple ? query : labelOf(value)"
       (input)="type($event.target.value)"
       (click)="show()"
       (keydown)="key($event)"
     />
   </div>
   <ul
-    [id]="id + '-list'"
+    [id]="props.id + '-list'"
     role="listbox"
-    [aria-label]="label"
-    [aria-multiselectable]="multiple ? 'true' : false"
+    [aria-label]="props.label"
+    [aria-multiselectable]="props.multiple ? 'true' : false"
     [hidden]="!open"
     (mousedown)="$event.preventDefault()"
     data-part="listbox"
   >
     @for (option of shown; track option.value) {
       <li
-        [id]="id + '-' + option.value"
+        [id]="props.id + '-' + option.value"
         role="option"
         [aria-selected]="chosen.includes(option.value) ? 'true' : 'false'"
         [data-highlighted]="$index === active ? '' : false"

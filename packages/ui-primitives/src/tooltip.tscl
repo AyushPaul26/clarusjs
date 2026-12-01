@@ -6,16 +6,20 @@
   <tooltip-trigger target="copy-tip">Copy</tooltip-trigger>
   <tooltip id="copy-tip">Copy the link</tooltip>
 --}}
-@input id: string
-@input side: 'top' | 'bottom' | 'left' | 'right' = 'top'
+<script lang="ts">
+  const props = props<{
+    id: string
+    side?: 'top' | 'bottom' | 'left' | 'right'
+  }>(() => ({ side: 'top' }))
+</script>
 
 <div
-  [id]="id"
+  [id]="props.id"
   popover="hint"
   role="tooltip"
   data-part="tooltip"
-  [data-side]="side"
-  [style]="'position-anchor: --' + id + '; position-area: ' + side + '; position-try-fallbacks: flip-block, flip-inline'"
+  [data-side]="props.side"
+  [style]="'position-anchor: --' + props.id + '; position-area: ' + props.side + '; position-try-fallbacks: flip-block, flip-inline'"
 >
   <slot />
 </div>

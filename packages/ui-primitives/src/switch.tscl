@@ -3,12 +3,16 @@
   keyboard as is. Bind it two ways: <switch label="Wi-Fi" [(checked)]="settings.wifi" />. data-checked and
   data-disabled on the label are for styling.
 --}}
-@input label: string
-@input name: string = ''
-@input disabled: boolean = false
-@model checked: boolean = false
+<script lang="ts">
+  const props = props<{
+    label: string
+    name?: string
+    disabled?: boolean
+  }>(() => ({ name: '', disabled: false }))
+  let checked = model<boolean>(() => false)
+</script>
 
-<label data-part="switch" [data-checked]="checked ? '' : false" [data-disabled]="disabled ? '' : false">
-  <input type="checkbox" role="switch" [name]="name || false" [disabled]="disabled" [(checked)]="checked" />
-  <span data-part="label">{{ label }}</span>
+<label data-part="switch" [data-checked]="checked ? '' : false" [data-disabled]="props.disabled ? '' : false">
+  <input type="checkbox" role="switch" [name]="props.name || false" [disabled]="props.disabled" [(checked)]="checked" />
+  <span data-part="label">{{ props.label }}</span>
 </label>
