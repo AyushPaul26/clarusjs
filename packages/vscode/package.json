@@ -2,7 +2,7 @@
   "name": "clarusjs-vscode",
   "displayName": "clarusjs",
   "description": "clarusjs .tscl templates: the clarusjs language server (template errors, HTML/CSS/Emmet, components, references, renames), highlighting, snippets, file icon.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "publisher": "forinda",
   "license": "MIT",
@@ -97,6 +97,7 @@
   "scripts": {
     "test": "vitest run",
     "package": "pnpm build && vsce package --no-dependencies",
+    "release": "node scripts/release.mjs",
     "typecheck": "tsc --noEmit",
     "build": "vite build && vite build --mode server"
   },

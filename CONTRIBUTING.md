@@ -55,6 +55,11 @@ pnpm dev         # serves examples/counter at http://localhost:5173
    changelog. Commit the generated file in `.changeset/`. Dependabot PRs that bump a runtime dependency of
    `clarusjs` (like `acorn`) need one too; dev-dependency bumps don't. Releases are automated from `main`; see
    [RELEASE.md](RELEASE.md).
+   **Something the editor shows?** The VS Code extension bundles the compiler, the checker and the language server,
+   so a change to `packages/clarusjs/src/compiler`, `src/check`, `packages/language-server/src` or the extension
+   itself reaches VS Code only with the extension's next release. Add a line for users under `## Unreleased` at the
+   top of `packages/vscode/CHANGELOG.md` (not a changeset: the extension has none). CI checks it; if the editor shows
+   nothing new (an internal refactor, build output only), label the PR `no-editor-change`.
 6. Commit with [Conventional Commits](https://www.conventionalcommits.org): `feat:`, `fix:`, `docs:`, `test:`,
    `build:`, `chore:`.
 7. Open a pull request that says what changed, why, and how you tested it.
