@@ -1328,7 +1328,7 @@ test('highlighted code: colours follow the theme, code groups switch without Jav
   const noJs = await browser.newContext({ javaScriptEnabled: false })
   const p2 = await noJs.newPage()
   await p2.goto('/guide/markdown')
-  const group = p2.locator('.code-group')
+  const group = p2.locator('.code-group').first() // the page's first group (npm, pnpm); later ones (#696) have labels named npm too
   await expect(group.locator('.code-block').nth(0)).toBeVisible()
   await expect(group.locator('.code-block').nth(1)).toBeHidden()
   await group.locator('label', { hasText: 'npm' }).filter({ hasNotText: 'pnpm' }).click()

@@ -323,7 +323,7 @@ flowchart LR
   client --> html
 ```
 
-#### A request, as a sequence diagram
+### A request, as a sequence diagram
 
 What happens when a reader opens a [server route](/guide/rendering-modes): who calls whom, in order. A sequence diagram says it in fewer words than a paragraph, and stays right when a step is renamed in a review.
 
@@ -353,7 +353,7 @@ sequenceDiagram
   B->>B: attach islands
 ```
 
-#### An @await block, as a state diagram
+### An @await block, as a state diagram
 
 The states a value goes through, and what moves it between them:
 
@@ -369,7 +369,7 @@ stateDiagram-v2
 - **Dark mode:** each diagram is drawn in the page's theme and again when the reader switches it. Leave colours to the theme: a `classDef` or `style` with fixed colours is the same in both themes, so one of them may be unreadable.
 - **Variants:** `flowchart` for steps and choices, `sequenceDiagram` for calls in order, `stateDiagram-v2` for states, `erDiagram` for data. A diagram wider than a phone scrolls sideways rather than shrinking its text.
 
-#### When a diagram beats an image
+### When a diagram beats an image
 
 - **A diagram:** when it's about the code, and will change with it. Its source is text in the page: a review shows what changed, search finds its labels, screen readers read them, and it follows the theme. There's no file to redraw.
 - **An image:** for a screenshot, an illustration, or a layout where where things sit is the point. An image costs no JavaScript; a page with a diagram loads Mermaid, a large script (only on that page, and only when a diagram is about to show).
