@@ -7,6 +7,7 @@
 <script lang="ts">
   import { withoutBase } from 'clarusjs/navigation'
   import { load, stats } from './progress.ts'
+  import { browser } from 'clarusjs/runtime'
   const props = props<{
     lessons: string[]
     progress: string
@@ -33,7 +34,7 @@
       note.textContent = ' (' + words[status] + ')'
     }
   }
-  if (typeof document !== 'undefined') {
+  if (browser) {
     refresh()
     window.addEventListener('learn:progress', refresh)
   }

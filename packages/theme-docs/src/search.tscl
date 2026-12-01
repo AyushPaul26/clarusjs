@@ -7,6 +7,7 @@
 <script>
   import { navigate } from 'clarusjs/navigation'
   import { base, search } from './search.js'
+  import { browser } from 'clarusjs/runtime'
   let query = state('')
   let results = state([])
   let active = state(0)
@@ -64,7 +65,7 @@
       dialog()?.close()
     }
   }
-  if (typeof document !== 'undefined') {
+  if (browser) {
     document.addEventListener('keydown', (event) => {
       const typing =
         event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')

@@ -6,6 +6,7 @@
 
 <script lang="ts">
   import { answer, finish, load, save, step, type Progress } from './progress.ts'
+  import { browser } from 'clarusjs/runtime'
   const props = props<{
     lesson?: string
     prev?: string
@@ -100,7 +101,7 @@
     step.append(text, aside)
     step.classList.add('split')
   }
-  if (typeof document !== 'undefined' && steps().length) {
+  if (browser && steps().length) {
     if (props.layout === 'split') steps().forEach(split)
     document.body.classList.add('one-step')
     const lessonBar = document.querySelector('.lesson-bar')
