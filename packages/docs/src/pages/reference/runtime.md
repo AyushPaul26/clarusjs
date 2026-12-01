@@ -203,6 +203,20 @@ if (browser) {
 }
 ```
 
+## When cleanups run
+
+Everything an island starts in the browser (a timer, a listener, a subscription) needs stopping when what started it goes. Four ways, each tied to something:
+
+| Cleanup | Runs |
+|---|---|
+| [`onDispose(fn)`](#ondispose) | when the scope it was called in ends: the island leaves the page, or the `@if` branch or `@for` row it's in goes away |
+| the function [`effect()`](#effect)'s callback returns | before each re-run, and when the effect stops |
+| [`effect()`](#effect)'s stop function, as returned | when you call it; an effect also stops by itself with its scope (as `onDispose`) |
+| the function a [`[use]`](/guide/events#on-an-element-use) returns | when its element goes: its `@if` branch closes, its `@for` row is removed, or the island leaves |
+| [`scope(fn)`](#scope)'s returned function | when you call it: it undoes everything created inside (effects, `onDispose` cleanups, nested scopes) |
+
+An island's script already runs in a scope, as does each `@if` branch and `@for` row, so in a component you rarely call `scope()` yourself: `onDispose`, effects and `[use]` are undone with the part of the page they belong to.
+
 ## props() {since=0.20.0}
 
 ```ts
