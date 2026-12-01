@@ -11,7 +11,7 @@ description: "Editor support for .tscl templates: the clarusjs language server i
 
 ## VS Code
 
-Install **clarusjs** (`forinda.clarusjs-vscode`) from the Extensions view, and keep it up to date: it bundles the language server, so new template features reach the editor with the extension's releases. A version older than the project's clarusjs can report what it doesn't know yet as errors (before 0.3.0, every `<icon>` showed *icons are resolved at build time*), though the site builds fine. It runs [the language server](#the-language-server) for you, so it gives everything listed there, plus (hover and completion inside expressions and scripts come from TypeScript: see below):
+Install [**clarusjs** from the Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=forinda.clarusjs-vscode) (or search `forinda.clarusjs-vscode` in the Extensions view), and keep it up to date: it bundles the language server, so new template features reach the editor with the extension's releases. A version older than the project's clarusjs can report what it doesn't know yet as errors (before 0.3.0, every `<icon>` showed *icons are resolved at build time*), though the site builds fine. It runs [the language server](#the-language-server) for you, so it gives everything listed there, plus (hover and completion inside expressions and scripts come from TypeScript: see below):
 
 - **Highlighting.** HTML, with TypeScript wherever a template holds code: `{{ }}` holes, `[prop]`, `(event)` and `[(model)]` bindings, `@if`/`@for` conditions, `@input`/`@model` types, `@type`/`@interface` and `<script>`. CSS in `<style>`, and `{{-- comments --}}`.
 - **Snippets.** Type the prefix and press Tab:
