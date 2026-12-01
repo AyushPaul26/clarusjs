@@ -15,7 +15,8 @@
     "src/nav-menu-key.js",
     "src/drag-drop.js",
     "src/swipe.js",
-    "src/virtual-list.js"
+    "src/virtual-list.js",
+    "src/virtual-grid.js"
   ],
   "include": []
 }

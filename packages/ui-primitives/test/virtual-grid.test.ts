@@ -1,0 +1,54 @@
+// @vitest-environment happy-dom
+// #688: a big grid renders only the cells in view (rows and columns); arrow keys, Home/End (Ctrl: the corners) and
+// PageUp/PageDown move focus by cell through all of it (WAI-ARIA grid), scrolling the next cell into view.
+import { afterEach, expect, test } from 'vitest'
+import { virtualGrid, type GridRange } from '../src/virtual-grid.js'
+
+afterEach(() => { document.body.innerHTML = '' })
+const viewport = (w: number, h: number) => {
+  document.body.innerHTML = '<div id="g" tabindex="0"></div>'
+  const el = document.getElementById('g')!
+  Object.defineProperty(el, 'clientWidth', { value: w })
+  Object.defineProperty(el, 'clientHeight', { value: h })
+  return el
+}
+const settle = () => new Promise((r) => requestAnimationFrame(r))
+
+test('rows and columns in view, with overscan; columns of their own widths; a scroll moves both', () => {
+  const el = viewport(300, 100)
+  let r!: GridRange
+  virtualGrid(el, { rows: () => 1000, cols: 5, colSize: [100, 200, 100, 100, 100], rowSize: 20, overscan: 1, onRange: (x) => { r = x } })
+  expect(r.rows).toEqual({ start: 0, end: 6, before: 0, after: 994 * 20 })
+  expect(r.cols).toEqual({ start: 0, end: 3, before: 0, after: 200 })
+  el.scrollTop = 200
+  el.scrollLeft = 250 // columns 1 (100–300) to 3 (400–500) in view
+  el.dispatchEvent(new Event('scroll'))
+  expect(r.rows).toEqual({ start: 9, end: 16, before: 180, after: 984 * 20 })
+  expect(r.cols).toEqual({ start: 0, end: 5, before: 0, after: 0 })
+})
+
+test('keys move focus by cell; Ctrl+End to the last cell, scrolled into view; focus on the grid goes to its cell', async () => {
+  const el = viewport(300, 100)
+  let r!: GridRange
+  const render = () => {
+    el.innerHTML = ''
+    for (let i = r.rows.start; i < r.rows.end; i++)
+      for (let j = r.cols.start; j < r.cols.end; j++) el.insertAdjacentHTML('beforeend', `<div data-row="${i}" data-col="${j}" tabindex="-1"></div>`)
+  }
+  virtualGrid(el, { rows: () => 1000, cols: 50, rowSize: 20, colSize: 100, onRange: (x) => { r = x; render() } })
+  const press = (key: string, ctrlKey = false) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true }))
+  el.focus()
+  await settle()
+  const at = () => { const a = document.activeElement as HTMLElement; return [a.dataset.row, a.dataset.col].join() }
+  expect(at()).toBe('0,0')
+  press('ArrowRight'); await settle()
+  press('ArrowDown'); await settle()
+  expect(at()).toBe('1,1')
+  press('End', true); await settle()
+  expect(at()).toBe('999,49')
+  expect(el.scrollTop).toBe(1000 * 20 - 100)
+  expect(el.scrollLeft).toBe(50 * 100 - 300)
+  press('Home'); await settle()
+  expect(at()).toBe('999,0')
+  expect(el.scrollLeft).toBe(0)
+})

@@ -1118,6 +1118,48 @@
     outline-offset: -2px;
   }
   /* end part */
+  /* part: virtual-grid */
+  /* Virtual grid: a scrolling box of rows of cells, one height (36px: the behaviour's rowSize); the header row
+     stays at the top; a focused cell is outlined inside itself. */
+  :where([data-part='virtual-grid']) {
+    max-height: 24rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='virtual-grid']) :where([role='row']) {
+    display: flex;
+    width: max-content;
+  }
+  :where([data-part='virtual-grid']) :where([role='gridcell'], [role='columnheader']) {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 36px;
+    padding: 0 var(--ui-space-2);
+    border-right: 1px solid var(--ui-border);
+    border-bottom: 1px solid var(--ui-border);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  :where([data-part='grid-header']) {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--ui-muted-bg);
+    font-weight: 600;
+  }
+  :where([data-part='virtual-grid']) :where([role='gridcell']:focus-visible) {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: -2px;
+  }
+  /* end part */
   /* part: sidebar */
   /* Sidebar: inline beside the page on wide screens (hidden when collapsed: its data-state, or data-sidebar on <html>
      from the remembered choice); on phones a popover panel from the left. */
