@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { createBuilder, createServer, type HotPayload, type ViteDevServer } from 'vite'
+import { createBuilder, createServer, type HotPayload, type Plugin, type ViteDevServer } from 'vite'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import clarusjs from '../../src/vite/plugin.ts'
 
@@ -81,3 +81,52 @@ test('vite build: no hot code in the island chunks', async () => {
   expect(js).not.toContain('__cl_hot')
   expect(js).not.toContain('could not be swapped')
 }, 60_000)
+
+test('a stateless component a stylesheet depends on (Tailwind scans it for classes) still reloads the browser', async () => {
+  const tw = app()
+  tw.w('src/app.css', 'p { color: red; }\n')
+  tw.w('src/pages/index.tscl', "@import './../app.css'\n@import note from '../components/note.tscl'\n<h1>Home</h1>\n<note />\n")
+  // Like @tailwindcss/vite: the stylesheet's transform watches the templates it reads classes from
+  const scanner: Plugin = { name: 'scanner', transform(code, id) { if (id.split('?')[0]!.endsWith('/src/app.css')) { this.addWatchFile(resolve(tw.root, 'src/components/note.tscl')); return code } } }
+  const s = await createServer({ root: tw.root, configFile: false, customLogger: quiet, plugins: [clarusjs(), scanner], server: { port: 0 } })
+  await s.listen()
+  try {
+    const address = s.httpServer!.address()
+    const url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
+    const got: HotPayload[] = []
+    const hot = s.environments.client.hot
+    const send = hot.send.bind(hot)
+    hot.send = ((p: HotPayload) => { got.push(p); send(p) }) as typeof hot.send
+    await fetch(`${url}/`)
+    await fetch(`${url}/src/app.css`, { headers: { accept: 'text/css' } }) // the browser's <link>: its graph now has note.tscl
+    expect(s.environments.client.moduleGraph.getModulesByFile(resolve(tw.root, 'src/components/note.tscl'))?.size).toBeGreaterThan(0)
+    tw.w('src/components/note.tscl', '<p class="mt-4">changed</p>\n')
+    await until(() => got.some((p) => p.type === 'full-reload'))
+    expect(got).toContainEqual(expect.objectContaining({ type: 'full-reload' }))
+  } finally {
+    await s.close()
+  }
+}, 20_000)
+
+test('an app with no <style> at startup: a style added later is linked and served without restarting', async () => {
+  const bare = app() // no component has a <style>
+  const s = await createServer({ root: bare.root, configFile: false, customLogger: quiet, plugins: [clarusjs()], server: { port: 0 } })
+  await s.listen()
+  try {
+    const address = s.httpServer!.address()
+    const url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
+    await fetch(`${url}/`)
+    bare.w('src/components/note.tscl', '<p>note</p>\n<style>\n  p { color: rgb(1, 2, 3); }\n</style>\n')
+    let html = '', css = ''
+    for (let i = 0; i < 40 && !/rgb\(1, 2, 3\)/.test(css); i++) {
+      html = await (await fetch(`${url}/`)).text()
+      const href = /<link rel="stylesheet" href="([^"]*\.clarusjs\/styles\.css[^"]*)"/.exec(html)?.[1]
+      css = href ? await (await fetch(url + href, { headers: { accept: 'text/css' } })).text() : ''
+      await new Promise((r) => setTimeout(r, 100))
+    }
+    expect(html).toContain('/.clarusjs/styles.css')
+    expect(css).toMatch(/rgb\(1, 2, 3\)/)
+  } finally {
+    await s.close()
+  }
+}, 30_000)

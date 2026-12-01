@@ -174,6 +174,12 @@ function componentLoaderOf(root: string, file: string): string | undefined {
   return existsSync(loader) ? loader : undefined
 }
 
+/**
+ * Each component's compiled CSS by file, with the source it came from: a change recompiles only the file that changed
+ * (a site with hundreds of styled components otherwise compiles all of them on every edit).
+ */
+const compiledStyles = new Map<string, { text: string; css: string }>()
+
 /** Write .clarusjs/styles.css from every component under src/; false when no component has a <style>. */
 function writeStyles(root: string, files: Files): boolean {
   let css = ''
@@ -186,7 +192,9 @@ function writeStyles(root: string, files: Files): boolean {
       const text = files.read(file, root)
       // Only a top-level <style> gives a component CSS: most files (every Markdown page) have none, so skip compiling.
       if (!/<style[\s>]/i.test(text)) continue
-      let out = compile(text, { file, target: 'client', scope: scopeFor(root, file), icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
+      const known = compiledStyles.get(file)
+      let out = known?.text === text ? known.css : compile(text, { file, target: 'client', scope: scopeFor(root, file), icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
+      compiledStyles.set(file, { text, css: out })
       out = out.replace(/^(?:[ \t]*@(?:reference|import)\b[^;{]*;[ \t]*\n?)+/, (statements) => {
         for (const statement of statements.split(';').map((x) => x.trim()).filter(Boolean)) {
           head.add(statement.replace(/(["'])(\.{1,2}\/[^"']*)\1/, (_, q: string, spec: string) => {
@@ -833,8 +841,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           return url
         })
       }
-      // Built: the hashed stylesheet, if any component has styles. Dev: the generated file, served by Vite.
-      const stylesUrl = urls ? urls.get(STYLES_ENTRY) : writeStyles(root, files) ? `/${STYLES_FILE}` : undefined
+      // Built: the hashed stylesheet, if any component has styles. Dev: the generated file, served by Vite, linked even
+      // while it's empty: a <style> added later fills it, and a page that didn't link it would need a server restart.
+      const stylesUrl = urls ? urls.get(STYLES_ENTRY) : (writeStyles(root, files), `/${STYLES_FILE}`)
       // Built: hashed chunk URLs. Dev: the source, served as JS by Vite.
       const client: Record<string, string> = {}
       for (const [route, file] of clientPages(root, modes, files)) {
@@ -990,9 +999,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     },
     // A change only the server's modules see (a page, a layout, a stateless component, a loader) is a full reload:
     // the browser has nothing to update. Changes the browser has loaded go through its own HMR (islands swap in place).
+    // Loaded means a module it imported (with an id): a stylesheet that only watches the file (Tailwind scanning a
+    // template for classes) puts a file-only entry in the browser's graph, and updates the CSS but not the markup.
     hotUpdate({ file, modules, server }) {
       if (this.environment.name !== 'ssr' || !modules.length) return
-      if (server.environments.client.moduleGraph.getModulesByFile(file)?.size) return
+      if ([...(server.environments.client.moduleGraph.getModulesByFile(file) ?? [])].some((m) => m.id)) return
       server.environments.client.hot.send({ type: 'full-reload' })
     },
     configureServer(server) {

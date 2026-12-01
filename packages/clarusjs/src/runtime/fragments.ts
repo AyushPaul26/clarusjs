@@ -30,13 +30,17 @@ export async function swap(
   if ((next === doc.body) !== (old === document.body)) throw new Error('different swap regions')
   for (const title of next.querySelectorAll('title')) title.remove() // some parsers leave the leading <title> in the body
   // The page's stylesheets: add the ones not loaded yet to <head>, and wait for them, so nothing shows unstyled.
+  // A sheet is known by its URL without the dev server's cache-buster: a hot update relinks it as href?t=…, and a
+  // second, stale copy added after it would win the cascade on every later update.
+  const sheet = (href: string) => href.replace(/[?&]t=\d+$/, '')
   const loading: Promise<unknown>[] = []
   for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
     link.remove()
-    if (document.head.querySelector(`link[rel="stylesheet"][href="${CSS.escape(link.getAttribute('href')!)}"]`)) continue
     const added = document.createElement('link')
     added.rel = 'stylesheet'
     added.href = link.getAttribute('href')!
+    // Resolved URLs (.href): Vite writes a relinked sheet's as an absolute URL, the page's own are relative
+    if ([...document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].some((l) => sheet(l.href) === sheet(added.href))) continue
     loading.push(new Promise((done) => { added.onload = added.onerror = done }))
     document.head.append(added)
   }
