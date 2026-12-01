@@ -9,24 +9,29 @@
 @import learnStatus from './learn-status.tscl'
 @import learnPath from './learn-path.tscl'
 @import pageHead from './page-head.tscl'
-@import type { ThemeConfig, Heading } from './nav.ts'
-@import { lessonOf, lessonsOf } from './nav.ts'
+<script lang="ts">
+  import { lessonOf, lessonsOf } from './nav.ts'
+  import type { ThemeConfig, Heading } from './nav.ts'
+  const props = props<{
+    config: ThemeConfig
+    title: string
+    description?: string
+    path?: string
+    headings?: Heading[]
+  }>(() => ({ description: '', path: '/', headings: [] }))
+</script>
+
 @import './theme.css'
 @import './lesson.css'
-@input config: ThemeConfig
-@input title: string
-@input description: string = ''
-@input path: string = '/'
-@input headings: Heading[] = []
 
 <html lang="en">
   <head>
-    <pageHead [config]="config" [title]="title" [description]="description" [url]="path" />
+    <pageHead [config]="props.config" [title]="props.title" [description]="props.description" [url]="props.path" />
   </head>
   <body class="lesson-page">
     <a class="skip-link" href="#content">Skip to content</a>
     <header class="lesson-header">
-      <a class="leave" [href]="lessonOf(config, path).leave" aria-label="Leave the lesson">
+      <a class="leave" [href]="lessonOf(props.config, props.path).leave" aria-label="Leave the lesson">
         <svg
           width="20"
           height="20"
@@ -41,37 +46,37 @@
         </svg>
       </a>
       <div class="lesson-name">
-        @if (lessonOf(config, path).total) {
-          <p class="eyebrow">{{ lessonOf(config, path).label }}</p>
+        @if (lessonOf(props.config, props.path).total) {
+          <p class="eyebrow">{{ lessonOf(props.config, props.path).label }}</p>
         }
-        <p class="name">{{ title }}</p>
+        <p class="name">{{ props.title }}</p>
       </div>
       {{-- Links to each step: jumps without JavaScript, the progress bar with it. --}}
       <ol class="segments" aria-label="Steps">
-        @for (h of headings.filter((h) => h.level === 2); track h.id) {
+        @for (h of props.headings.filter((h) => h.level === 2); track h.id) {
           <li>
             <a [href]="'#' + h.id">{{ h.text }}</a>
           </li>
         }
       </ol>
-      @if (config.learn) {<learnStatus [lessons]="lessonsOf(config).map((l) => l.href)" [progress]="config.learn.progress" />}
+      @if (props.config.learn) {<learnStatus [lessons]="lessonsOf(props.config).map((l) => l.href)" [progress]="props.config.learn.progress" />}
       <slot name="header-end"></slot>
     </header>
     <div class="lesson-body">
       {{-- The path (#371): a lesson of config.learn's section, from 1024px. --}}
-      @if (config.learn && lessonsOf(config).some((l) => l.href === path)) {
+      @if (props.config.learn && lessonsOf(props.config).some((l) => l.href === props.path)) {
         <aside class="lesson-path">
           <learnPath
-            [lessons]="lessonsOf(config)"
-            [path]="path"
-            [eyebrow]="config.sections.find((s) => s.key === config.learn?.section)?.title ?? 'Learn'"
+            [lessons]="lessonsOf(props.config)"
+            [path]="props.path"
+            [eyebrow]="props.config.sections.find((s) => s.key === props.config.learn?.section)?.title ?? 'Learn'"
             [course]="
-              config.sections
-                .find((s) => s.key === config.learn?.section)
-                ?.groups.find((g) => g.items.some((i) => i.href === path))?.title ?? ''
+              props.config.sections
+                .find((s) => s.key === props.config.learn?.section)
+                ?.groups.find((g) => g.items.some((i) => i.href === props.path))?.title ?? ''
             "
-            [steps]="headings.filter((h) => h.level === 2)"
-            [progress]="config.learn.progress"
+            [steps]="props.headings.filter((h) => h.level === 2)"
+            [progress]="props.config.learn.progress"
           />
         </aside>
       }
@@ -79,11 +84,11 @@
     </div>
     <div class="lesson-bar" role="region" aria-label="Lesson actions" hidden>
       <lessonBar
-        [lesson]="path"
-        [prev]="lessonOf(config, path).prev"
-        [next]="lessonOf(config, path).next"
-        [leave]="lessonOf(config, path).leave"
-        [layout]="config.learn?.layout ?? 'split'"
+        [lesson]="props.path"
+        [prev]="lessonOf(props.config, props.path).prev"
+        [next]="lessonOf(props.config, props.path).next"
+        [leave]="lessonOf(props.config, props.path).leave"
+        [layout]="props.config.learn?.layout ?? 'split'"
       />
     </div>
   </body>

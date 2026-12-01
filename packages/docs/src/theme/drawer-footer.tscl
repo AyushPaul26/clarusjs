@@ -2,18 +2,22 @@
   The phone drawer's end (#373), through the theme's sidebar-bottom slot: the project's links its links row doesn't
   already have (config.menuLinks and config.social), and the footer line. Only in the drawer, below 1024px.
 --}}
-@import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
-@import { projectLinks } from './links.ts'
-@input config: ThemeConfig
+<script lang="ts">
+  import { projectLinks } from './links.ts'
+  import type { ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
+  const props = props<{
+    config: ThemeConfig
+  }>()
+</script>
 
 <div class="drawer-footer">
   <nav aria-label="Project">
-    @for (link of projectLinks.filter((l) => ![...(config.menuLinks ?? []), ...(config.social ?? [])].some((r) => r.href === l.href)); track link.href) {
+    @for (link of projectLinks.filter((l) => ![...(props.config.menuLinks ?? []), ...(props.config.social ?? [])].some((r) => r.href === l.href)); track link.href) {
       <a [href]="link.href">{{ link.label }}</a>
     }
   </nav>
-  @if (config.footer) {
-    <p>{{ config.footer }}</p>
+  @if (props.config.footer) {
+    <p>{{ props.config.footer }}</p>
   }
 </div>
 

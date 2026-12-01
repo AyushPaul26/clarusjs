@@ -1,21 +1,25 @@
 @import docsLayout from '~/layouts/docs.tscl'
-@import type { Release } from '~/releases.ts'
-@input version: string
-@input release: Release
+<script lang="ts">
+  import type { Release } from '~/releases.ts'
+  const props = props<{
+    version: string
+    release: Release
+  }>()
+</script>
 
 <docsLayout
-  [title]="'clarusjs ' + version"
+  [title]="'clarusjs ' + props.version"
   [path]="'/releases'"
   [source]="'/releases/[version]'"
-  [url]="'/releases/' + version"
-  [description]="'What changed in clarusjs ' + version + '.'"
+  [url]="'/releases/' + props.version"
+  [description]="'What changed in clarusjs ' + props.version + '.'"
 >
-  <h1>clarusjs {{ version }}</h1>
+  <h1>clarusjs {{ props.version }}</h1>
   <p class="lead">
     <a href="/releases">All releases</a> ·
-    <a href="https://www.npmjs.com/package/clarusjs/v/{{ version }}">clarusjs@{{ version }} on npm</a>
+    <a href="https://www.npmjs.com/package/clarusjs/v/{{ props.version }}">clarusjs@{{ props.version }} on npm</a>
   </p>
-  @for (group of release.groups; track group.title) {
+  @for (group of props.release.groups; track group.title) {
     <h2>{{ group.title }}</h2>
     <ul class="changes">
       @for (change of group.changes; track change.url) {

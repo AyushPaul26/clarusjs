@@ -1,7 +1,7 @@
 ---
 title: "Performance"
 group: "Build & deploy"
-order: 6
+order: 7
 description: "What clarusjs does for speed on its own, what a site should do (images, fonts, caching, third-party scripts), and how to measure it and keep it fast."
 ---
 

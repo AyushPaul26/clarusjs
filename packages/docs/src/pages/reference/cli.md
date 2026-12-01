@@ -2,7 +2,7 @@
 title: "CLI"
 group: "APIs"
 order: 3
-description: "The clarusjs command line: check, explain and serve."
+description: "The clarusjs command line: check, explain, migrate and serve."
 ---
 
 # CLI
@@ -57,6 +57,21 @@ A route with [folder or config layouts](/guide/layouts#folder-layouts) or [guard
 ```
 
 Exits with 1 when the route doesn't exist or the site hasn't been built.
+
+## clarusjs migrate
+
+Moves each component's `@input`, `@model` and `@event` lines (and `@type`, `@interface` and `@import type`) into its `<script lang="ts">`, as `props()`, `model()` and `events()`, and rewrites reads of an input to `props.name`. See [converting from directives](/guide/component-api-recipes#converting-from-directives).
+
+```sh
+clarusjs migrate [paths...] [--write]
+```
+
+| Option | Meaning |
+|---|---|
+| `paths` | `.tscl` files or folders (default: `src`) |
+| `--write` | change the files; without it, only lists what would change |
+
+It prints a note for each thing it leaves (an `@context`, an island's data `@import`) and for each script that became TypeScript.
 
 ## clarusjs serve {since=0.17.0}
 

@@ -1,9 +1,13 @@
 {{-- A list whose rows the page renders (#455): the row slot passes each item and its index. Unfilled, a row shows
      the item's label. --}}
-@input items: { id: string; label: string }[]
+<script lang="ts">
+  const props = props<{
+    items: { id: string; label: string }[]
+  }>()
+</script>
 
 <ul class="item-list">
-  @for (item of items; track item.id) {
+  @for (item of props.items; track item.id) {
     <li>
       <slot name="row" [item]="item" [index]="$index">{{ item.label }}</slot>
     </li>

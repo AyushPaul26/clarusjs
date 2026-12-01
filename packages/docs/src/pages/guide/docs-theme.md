@@ -197,7 +197,23 @@ export const config: ThemeConfig = {
 - **Where it shows:** an XP chip in the lesson header and on the section's pages; in the Learn sidebar each lesson is marked done, up next or not started (a hint: every lesson stays open); the progress page has XP, lessons, quiz accuracy, badges and a Reset button.
 - **When storage is blocked** the progress page says so and lessons work as usual; without JavaScript the progress page lists the lessons as links.
 - Finishing the last lesson, and ✕ in a lesson, lead to the progress page.
-- **Code beside the text or inline:** from 1024px wide, a step's code blocks and results go in a column beside its text (`layout: 'split'`, the default). `learn: { …, layout: 'stacked' }` keeps them where they are in the text, as on a phone.
+- **Code beside the text or inline:** see [split or stacked](#split-or-stacked).
+
+### Split or stacked
+
+From 1024px wide, a lesson shows a step in one of two ways, set for the whole site:
+
+```ts
+learn: { section: 'learn', progress: '/learn/progress', layout: 'stacked' }, // 'split' is the default
+```
+
+<lessonLayouts />
+
+- **Pick `'split'` when steps are "read this, then type that":** short text about one block of code, its result beside it. The reader keeps the explanation in view while copying, without scrolling back. This site's [Learn](/learn/first-page) lessons are split.
+- **Pick `'stacked'` when the text walks through the code:** several blocks per step with a paragraph between each, prose that refers to "the line above", or wide code (tables, long commands) that would wrap in half the width.
+- **On a phone both are stacked:** below 1024px there's no room for two columns, so the choice only changes wider screens.
+- **How split works:** in the browser, each step's code blocks, samples and results (`.code-block`, `.sample`, `pre`, `.result`) move to a column beside the rest, in their order. A step with none stays one column. Without JavaScript a lesson is stacked.
+- **Variants:** the setting is site-wide; a lesson can't choose for itself yet ([#658](https://github.com/forinda/clarusjs/issues/658)).
 
 ## Regions at every width
 

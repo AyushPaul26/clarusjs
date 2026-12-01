@@ -211,6 +211,71 @@ end
 
 Without JavaScript, or without the option, each group works on its own. Your own component works too: it goes in each named group (`.code-group[data-sync]`), whose tabs are radio inputs, each followed by its label.
 
+#### Package-manager tabs across the site
+
+Install commands for pnpm, npm and yarn, where a reader who picks npm once sees npm on every page. Give every such group the same name, on every page:
+
+````md
+::: code-group pm
+```sh [pnpm]
+pnpm add @acme/sdk
+```
+```sh [npm]
+npm install @acme/sdk
+```
+```sh [yarn]
+yarn add @acme/sdk
+```
+:::
+````
+
+::: code-group pm
+```sh [pnpm]
+pnpm add @acme/sdk
+```
+```sh [npm]
+npm install @acme/sdk
+```
+```sh [yarn]
+yarn add @acme/sdk
+```
+:::
+
+::: code-group pm
+```sh [pnpm]
+pnpm add -D @acme/cli
+```
+```sh [npm]
+npm install --save-dev @acme/cli
+```
+```sh [yarn]
+yarn add --dev @acme/cli
+```
+:::
+
+- **Why a name and not a component:** the choice is stored per group name (`pm`) for the whole site, so the groups need nothing but the name. Each stays a plain code block that a search engine, a reader without JavaScript and the copy button all read.
+- **Labels are the key:** tabs match by their label's text, so write `[npm]` the same way everywhere; `[NPM]` is another tab.
+- **Variants:** a group that adds `[bun]` works next to ones that don't: picking bun there leaves the others on their tab. For commands where only the manager's name changes, this site uses a component that writes all of them from one list ([`pm.tscl`](https://github.com/forinda/clarusjs/blob/main/packages/docs/src/components/pm.tscl)).
+
+#### Commands per operating system
+
+Setting an environment variable, which differs on Windows:
+
+::: code-group os
+```sh [macOS]
+export ACME_KEY=sk_test_123
+```
+```sh [Linux]
+export ACME_KEY=sk_test_123
+```
+```powershell [Windows]
+$env:ACME_KEY = "sk_test_123"
+```
+:::
+
+- **Why repeat the macOS and Linux tab:** a tab labelled `macOS and Linux` wouldn't match a reader's `macOS` from another group. Repeating the command keeps every group in step.
+- **Variants:** when only Windows differs and repetition gets long, use two tabs, `[macOS and Linux]` and `[Windows]`, under a name of their own (`::: code-group shell`), so they keep in step with each other but not with `os`.
+
 ## Code in templates
 
 Code in a `.tscl` page (a page that has to stay a template) can be highlighted the same way, at build time. Add `highlightTemplates()` from `@clarusjs/content` before clarusjs:
@@ -257,6 +322,58 @@ flowchart LR
   server --> html[HTML]
   client --> html
 ```
+
+### A request, as a sequence diagram
+
+What happens when a reader opens a [server route](/guide/rendering-modes): who calls whom, in order. A sequence diagram says it in fewer words than a paragraph, and stays right when a step is renamed in a review.
+
+````md
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant H as Handler
+  participant L as load()
+  B->>H: GET /account
+  H->>L: request, params
+  L-->>H: data
+  H-->>B: HTML (islands with their props)
+  B->>B: attach islands
+```
+````
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant H as Handler
+  participant L as load()
+  B->>H: GET /account
+  H->>L: request, params
+  L-->>H: data
+  H-->>B: HTML (islands with their props)
+  B->>B: attach islands
+```
+
+### An @await block, as a state diagram
+
+The states a value goes through, and what moves it between them:
+
+```mermaid
+stateDiagram-v2
+  [*] --> pending
+  pending --> then: resolved
+  pending --> catch: rejected
+  then --> [*]
+  catch --> [*]
+```
+
+- **Dark mode:** each diagram is drawn in the page's theme and again when the reader switches it. Leave colours to the theme: a `classDef` or `style` with fixed colours is the same in both themes, so one of them may be unreadable.
+- **Variants:** `flowchart` for steps and choices, `sequenceDiagram` for calls in order, `stateDiagram-v2` for states, `erDiagram` for data. A diagram wider than a phone scrolls sideways rather than shrinking its text.
+
+### When a diagram beats an image
+
+- **A diagram:** when it's about the code, and will change with it. Its source is text in the page: a review shows what changed, search finds its labels, screen readers read them, and it follows the theme. There's no file to redraw.
+- **An image:** for a screenshot, an illustration, or a layout where where things sit is the point. An image costs no JavaScript; a page with a diagram loads Mermaid, a large script (only on that page, and only when a diagram is about to show).
+- **Neither:** a list or a table, when the relationships are a line each. The page above (`page.md` → `.tscl` → …) could be a sentence; it's a diagram because it branches.
 
 Without the option, a ` ```mermaid ` block is code like any other, so a page can still show Mermaid's syntax: write it as ` ```text `, or turn the option off. Your own component works too: it gets `<pre class="mermaid">` with the source as its sibling, inside `.mermaid-diagram`.
 

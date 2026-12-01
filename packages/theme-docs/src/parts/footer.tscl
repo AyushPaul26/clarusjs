@@ -2,7 +2,11 @@
   The site footer (a public part, #360): its default content is config.footer. Replace it with
   themeDocs({ components: { footer } }) (#361).
 --}}
-@import type { ThemeConfig } from '../nav.ts'
-@input config: ThemeConfig
+<script lang="ts">
+  import type { ThemeConfig } from '../nav.ts'
+  const props = props<{
+    config: ThemeConfig
+  }>()
+</script>
 
-<footer class="site-footer"><slot>@if (config.footer) {<p>{{ config.footer }}</p>}</slot></footer>
+<footer class="site-footer"><slot>@if (props.config.footer) {<p>{{ props.config.footer }}</p>}</slot></footer>

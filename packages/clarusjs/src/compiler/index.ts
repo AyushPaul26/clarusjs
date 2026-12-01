@@ -2,7 +2,7 @@
 import { emitClient } from './emit-client.ts'
 import { ClarusError } from './errors.ts'
 import { emitServer } from './emit-server.ts'
-import { lower, SPREAD_REFUSED } from './ir.ts'
+import { isIsland, lower, SPREAD_REFUSED } from './ir.ts'
 import { autoImport, type ComponentNames } from './components.ts'
 import { ELEMENT_ATTRS } from './element-attrs.ts'
 import { awaitLists, fragmentRoot, parse, rootNodes, type Attr, type TemplateNode } from './parse.ts'
@@ -74,7 +74,7 @@ export type CompileResult = { code: string; stateful: boolean; css: string; warn
 export function compile(source: string, options: CompileOptions): CompileResult {
   const parsed = parse(source, options.file)
   // An island page (#472): its layouts go around the island, not inside it.
-  if (options.layouts?.length && parsed.layout !== 'none' && (parsed.script || parsed.inputs.some((i) => i.model))) return compileIslandPage(parsed, source, options)
+  if (options.layouts?.length && parsed.layout !== 'none' && isIsland(parsed, options.file, source)) return compileIslandPage(parsed, source, options)
   return compileParsed(parsed, source, options)
 }
 

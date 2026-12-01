@@ -4,6 +4,7 @@ import { Command } from 'commander'
 import { check } from './check.ts'
 import { loadProject } from './project.ts'
 import { explain } from './explain.ts'
+import { migrateFiles } from './migrate-files.ts'
 import { serve as mapper } from './mapper.ts'
 import { serve } from '../node/serve.ts'
 import { writeEnvTypes } from '../vite/env.ts'
@@ -46,6 +47,19 @@ program
     if (result.exitCode) console.error(result.text)
     else console.log(options.json ? result.json : result.text)
     process.exitCode = result.exitCode
+  })
+
+program
+  .command('migrate')
+  .description('move @input, @model and @event (and @type, @interface, @import type) into each component\'s <script lang="ts"> as props(), model() and events(); reads of an input become props.name. Without --write it only lists what would change')
+  .argument('[paths...]', '.tscl files or folders (default: src)', ['src'])
+  .option('--write', 'write the changed files')
+  .action((paths: string[], options: { write?: boolean }) => {
+    const result = migrateFiles(paths, !!options.write)
+    for (const file of result.changed) console.log(`${options.write ? 'migrated' : 'would migrate'} ${file}`)
+    for (const note of result.notes) console.log(`note: ${note}`)
+    if (!result.changed.length) console.log('Nothing to migrate.')
+    else if (!options.write) console.log('\nRun again with --write to change them, then clarusjs check.')
   })
 
 program

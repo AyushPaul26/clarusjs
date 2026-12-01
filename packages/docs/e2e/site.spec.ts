@@ -961,6 +961,15 @@ test('events: a custom event from a child island, mouseenter, keys, focus and bl
   await note.press('Enter')
   await note.blur()
   await expect(demo.locator('.event-log li')).toHaveText(['blur', 'submit: kept', 'focus', 'rate: 3 (click)'])
+  // the child reads max by its destructured name (const { max = 5 } = props<…>()): a new [max] from the parent shows
+  await expect(demo.locator('.star')).toHaveCount(5)
+  await demo.getByRole('button', { name: 'More stars' }).click()
+  await expect(demo.locator('.star')).toHaveCount(7)
+  await demo.getByRole('button', { name: '7 stars' }).click()
+  await expect(demo.locator('.event-rating')).toHaveText('Rating: 7')
+  await demo.getByRole('button', { name: 'Fewer stars' }).click()
+  await expect(demo.locator('.star')).toHaveCount(5)
+  await expect(demo.locator('.event-rating')).toHaveText('Rating: 5') // clamped to the new max
   expect(documents).toEqual(['/guide/events']) // submit was handled, not a page load
 })
 
@@ -1319,7 +1328,7 @@ test('highlighted code: colours follow the theme, code groups switch without Jav
   const noJs = await browser.newContext({ javaScriptEnabled: false })
   const p2 = await noJs.newPage()
   await p2.goto('/guide/markdown')
-  const group = p2.locator('.code-group')
+  const group = p2.locator('.code-group').first() // the page's first group (npm, pnpm); later ones (#696) have labels named npm too
   await expect(group.locator('.code-block').nth(0)).toBeVisible()
   await expect(group.locator('.code-block').nth(1)).toBeHidden()
   await group.locator('label', { hasText: 'npm' }).filter({ hasNotText: 'pnpm' }).click()
@@ -3291,6 +3300,16 @@ test('component API recipes (#694): each recipe works live, below the code it is
   await expect(page.locator('.api-counter')).toContainText('in three clicks: 25')
   await page.locator('.api-counter button').click()
   await expect(page.locator('.api-counter output')).toHaveText('15')
+  // the accordion: the server opens the item its parent names, the items read it from context, nothing ships
+  const items = page.locator('.api-accordion-item')
+  await expect(items).toHaveCount(3)
+  await expect(items.nth(1)).toHaveAttribute('open', '')
+  await expect(items.nth(0)).not.toHaveAttribute('open')
+  expect(html).not.toMatch(/<cl-island c="[^"]*api-accordion/)
+  await items.nth(0).locator('summary').click() // the browser's own toggle
+  await expect(items.nth(0)).toHaveAttribute('open', '')
+  // converting from directives: the after is the converted component's own source
+  await expect(page.locator('.code-block').filter({ hasText: "let value = model<string>(() => '')" }).filter({ hasText: 'text-field.tscl' })).toHaveCount(1)
   expect(errors).toEqual([])
 })
 
@@ -3303,4 +3322,66 @@ test('component API recipes (#694): updating context: the reader asks with an ev
   await expect(sw).toHaveAttribute('data-theme', 'dark')
   await expect(sw.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
   await expect(sw.locator('.api-note strong')).toHaveText('dark')
+})
+
+test('deploying under a path (#695): the island fetches through withBase(); at the root the URL has no base', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/guide/deploy-under-a-path')
+  await expect(page.locator('.code-block').filter({ hasText: "withBase('/recipes/changelog.json')" })).toHaveCount(1)
+  await expect(page.locator('cl-island[c*="base-fetch"]')).toHaveAttribute('data-cl-ready', '')
+  await page.getByRole('button', { name: 'Load the changelog' }).click()
+  await expect(page.locator('.base-fetch-url')).toHaveText('/recipes/changelog.json')
+  await expect(page.locator('.base-fetch li')).toHaveCount(3)
+  expect(errors).toEqual([])
+})
+
+test('tabs and diagram variants (#696): package-manager groups switch together and are remembered; OS tabs; sequence and state diagrams draw', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/guide/markdown')
+  const pm = page.locator('.code-group[data-sync="pm"]')
+  await expect(pm).toHaveCount(2)
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await pm.nth(0).locator('label', { hasText: /^npm$/ }).click()
+  await expect(pm.nth(1).locator('input:checked + label')).toHaveText('npm')
+  await expect(pm.nth(1).locator('.code-block:visible')).toContainText('npm install --save-dev @acme/cli')
+  await page.reload()
+  await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
+  await expect(pm.nth(0).locator('input:checked + label')).toHaveText('npm')
+  // the source shown for the recipe is text, not a group
+  await expect(page.locator('.code-block').filter({ hasText: '::: code-group pm' })).toHaveCount(1)
+  const os = page.locator('.code-group[data-sync="os"]')
+  await os.locator('label', { hasText: /^Windows$/ }).click()
+  await expect(os.locator('.code-block:visible')).toContainText('$env:ACME_KEY')
+  // the sequence and state diagrams are drawn
+  for (const label of ['GET /account', 'rejected']) {
+    const box = page.locator('.mermaid-diagram').filter({ hasText: label }).first()
+    await box.scrollIntoViewIfNeeded()
+    await expect(box).toHaveAttribute('data-state', 'drawn')
+    await expect(box.locator('.mermaid-svg svg')).toBeVisible()
+  }
+  expect(errors).toEqual([])
+})
+
+test('lesson layouts (#697): the guide pictures both; a lesson is split from 1024px (code beside the text) and stacked on a phone', async ({ page }) => {
+  await page.goto('/guide/docs-theme#split-or-stacked')
+  await expect(page.locator('.lesson-layouts figure')).toHaveCount(2)
+  await expect(page.locator('.lesson-layouts figcaption').first()).toContainText("'split'")
+  expect(await page.locator('cl-island[c*="lesson-layouts"]').count()).toBe(0) // a picture: static
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/learn/first-page')
+  await expect(page.locator('main .step.split').first()).toBeAttached()
+  // the lesson shows one step at a time: open the first step with code
+  const id = await page.locator('main .step.split').first().evaluate((el) => el.id || el.querySelector('[id]')!.id)
+  await page.goto('/learn/first-page#' + id)
+  const step = page.locator('main .step.split:visible').first()
+  await expect(step).toBeVisible()
+  const text = (await step.locator('.step-text').boundingBox())!
+  const side = (await step.locator('.step-side').boundingBox())!
+  expect(side.x).toBeGreaterThan(text.x + text.width - 1) // beside it
+  await page.setViewportSize({ width: 390, height: 800 })
+  const narrowText = (await step.locator('.step-text').boundingBox())!
+  const narrowSide = (await step.locator('.step-side').boundingBox())!
+  expect(narrowSide.y).toBeGreaterThanOrEqual(narrowText.y + narrowText.height - 1) // under it
 })
