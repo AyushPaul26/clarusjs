@@ -15,7 +15,7 @@
   <slot />
 </section>
 
-<style>
+<style scoped>
   .api-section { padding: 12px 16px; border: 1px solid var(--rule); border-radius: 8px; display: grid; gap: 8px; }
   .api-section[data-theme='dark'] { background: #1f2328; color: #f0f6fc; }
 </style>

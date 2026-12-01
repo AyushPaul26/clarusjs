@@ -3274,8 +3274,8 @@ test('component API recipes (#694): each recipe works live, below the code it is
   await field.blur()
   await expect(page.locator('.api-status')).toHaveText('Valid: ada@example.com')
   // context: the readers get the theme and the name; the token never reaches the page
-  await expect(page.locator('.api-note strong')).toHaveText('dark')
-  await expect(page.locator('.api-greeting strong')).toHaveText('Ada')
+  await expect(page.locator('.api-section .api-note strong')).toHaveText('dark')
+  await expect(page.locator('.api-section .api-greeting strong')).toHaveText('Ada')
   expect(html).not.toContain('never-in-the-page')
   expect(html).not.toMatch(/<cl-island c="[^"]*api-(themed-note|greeting)/)
   // TypeScript island: add, toggle, filter
@@ -3291,4 +3291,15 @@ test('component API recipes (#694): each recipe works live, below the code it is
   await page.locator('.api-counter button').click()
   await expect(page.locator('.api-counter output')).toHaveText('15')
   expect(errors).toEqual([])
+})
+
+test('component API recipes (#694): updating context: the reader asks with an event, the provider sets it, the note follows', async ({ page }) => {
+  await page.goto('/guide/component-api-recipes#updating-context-the-provider-owns-it')
+  const sw = page.locator('.api-switch')
+  await expect(page.locator('cl-island[c*="api-theme-switch"]')).toHaveAttribute('data-cl-ready', '')
+  await expect(sw.locator('.api-note strong')).toHaveText('light')
+  await sw.getByRole('button', { name: 'Dark' }).click()
+  await expect(sw).toHaveAttribute('data-theme', 'dark')
+  await expect(sw.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(sw.locator('.api-note strong')).toHaveText('dark')
 })

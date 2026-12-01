@@ -1,0 +1,13 @@
+{{-- Recipe: a reader that wants to change the context asks its provider with an event; it never writes the value. --}}
+<script lang="ts">
+  const props = props<{
+    /** The theme now, to mark the current choice. */
+    current: 'light' | 'dark'
+  }>()
+  const emit = events<{ pick: 'light' | 'dark' }>()
+</script>
+
+<p class="api-picker" role="group" aria-label="Theme">
+  <button type="button" [aria-pressed]="props.current === 'light' ? 'true' : 'false'" (click)="emit('pick', 'light')">Light</button>
+  <button type="button" [aria-pressed]="props.current === 'dark' ? 'true' : 'false'" (click)="emit('pick', 'dark')">Dark</button>
+</p>

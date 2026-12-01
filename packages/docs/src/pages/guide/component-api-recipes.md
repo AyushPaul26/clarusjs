@@ -53,6 +53,20 @@ A section provides two things to everything inside it: its colour scheme, which 
 - **The readers ship nothing:** their scripts only declare, so they're static.
 - **Variants:** for tabs or an accordion, the parent provides the open item and each item reads it ([Context](/guide/context)). Without a fallback, `context(key)` throws if nothing provides it, which suits a value a component can't work without.
 
+## Updating context: the provider owns it
+
+A section whose theme a reader can change. The value lives in the provider's state; the picker inside asks for a change with an event, and the note shows the current theme.
+
+<<< @/src/components/api-theme-switch.tscl [api-theme-switch.tscl]
+
+<<< @/src/components/api-theme-picker.tscl [api-theme-picker.tscl]
+
+<apiThemeSwitch />
+
+- **The provider writes, readers ask:** `provide(themeKey, theme)` hands children a getter, not a copy, so what the island renders reads the theme as it is now. A reader never assigns to a context; it sends an event (`pick`) and the provider sets its state.
+- **Why not a setter in the context:** an island's context is sent in the page as a snapshot, and a function can't be.
+- **Variants:** for islands that aren't inside the provider and must stay in sync as things change in the browser, use a [store](/guide/stores) (`shared()`) instead of context. Context is for values decided at render. See [updating context](/guide/context#updating-context).
+
 ## TypeScript in an island
 
 A to-do list: its data typed once in a `.ts` module, state typed where inference can't tell, and a union with its values where another language would use an `enum`.

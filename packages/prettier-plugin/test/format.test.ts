@@ -302,3 +302,10 @@ test('props()/model()/events() in a <script lang="ts"> stay in the script (they 
   expect(out).toBe(src)
   expect(await fmt(out, { semi: false })).toBe(out)
 })
+
+test('a directive\'s /** doc */ moves with it into the head, so it stays that directive\'s doc', async () => {
+  const src = '/** Where the count starts. */\n@input start: number = 0\n\n<p>{{ start }}</p>\n'
+  const out = await fmt(src, { semi: false })
+  expect(out).toContain('/** Where the count starts. */\n@input start: number = 0')
+  expect(parse(out, 'a.tscl').inputs[0]!.doc).toBe('/** Where the count starts. */')
+})

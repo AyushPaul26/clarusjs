@@ -36,7 +36,7 @@
   }
 </label>
 
-<style>
+<style scoped>
   .api-field { display: grid; gap: 4px; max-width: 320px; }
   .api-field input { padding: 6px 8px; border: 1px solid var(--rule); border-radius: 6px; font: inherit; }
   .api-field input[aria-invalid='true'] { border-color: light-dark(#cf222e, #ff7b72); }

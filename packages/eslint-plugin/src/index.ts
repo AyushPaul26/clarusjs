@@ -123,9 +123,12 @@ const usesVars: Rule.RuleModule = {
     const { sourceCode } = context
     return {
       Program(node) {
-        let nodes: TemplateNode[]
-        try { nodes = parse(sourceCode.text, context.filename).nodes } catch { return }
-        const corpus = [...expressions(nodes)].join('\n')
+        let parsed
+        try { parsed = parse(sourceCode.text, context.filename) } catch { return }
+        // the template's expressions, and the props()/model()/events()/context() statements (spaces in what ESLint
+        // parses, but a key or default they name is used: context(themeKey))
+        const factories = [parsed.script, parsed.serverScript].flatMap((s) => (s?.ts ? (s.factories ?? []).map(([a, b]) => s.ts!.slice(a, b)) : []))
+        const corpus = [...expressions(parsed.nodes), ...factories].join('\n')
         const scope = sourceCode.getScope(node)
         // The module scope's names (a script is a module), and the global scope's for scripts parsed as scripts.
         for (const variable of [...scope.variables, ...(scope.childScopes[0]?.variables ?? [])]) {
@@ -174,7 +177,7 @@ const processor: Linter.Processor = {
   postprocess(messages, filename) {
     const lines = (texts.get(filename) ?? '').split('\n')
     texts.delete(filename)
-    return messages.flat().filter((m) => m.ruleId !== 'prefer-const' || !/^[\w$]+\s*=\s*(state|shared)\s*\(/.test(lines[m.line - 1]?.slice(m.column - 1) ?? ''))
+    return messages.flat().filter((m) => m.ruleId !== 'prefer-const' || !/^[\w$]+\s*=\s*(state|shared)\s*(<.*>)?\s*\(/.test(lines[m.line - 1]?.slice(m.column - 1) ?? '')) // state<T>(…) too
   },
 }
 
