@@ -8,11 +8,13 @@
     path?: string
     description?: string
     headings?: Heading[]
-  }>(() => ({ path: '/', description: 'Learn clarusjs by building a site, one step at a time.', headings: [] }))
+    /** The page's frontmatter: the theme reads `lessonLayout` from it. */
+    frontmatter?: Record<string, unknown>
+  }>(() => ({ path: '/', description: 'Learn clarusjs by building a site, one step at a time.', headings: [], frontmatter: {} }))
 </script>
 
 @import '~/styles/docs.css'
 
-<lessonTheme [config]="theme" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings"
+<lessonTheme [config]="theme" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [frontmatter]="props.frontmatter"
   ><slot
 /></lessonTheme>

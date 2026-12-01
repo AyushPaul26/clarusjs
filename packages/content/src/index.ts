@@ -623,8 +623,9 @@ export default function markdown(options: MarkdownOptions = {}): Source {
         `[path]="${quote(route)}"`,
         // The page's h2 and h3, for the layout's "On this page" (ids as the heading anchors have them).
         headings.length ? `[headings]="[${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]"` : '',
-        // All of it, for layouts that read their own keys (theme-docs' lessonLayout, #658); others don't declare it.
-        Object.keys(data).length ? `[frontmatter]="JSON.parse(${quote(JSON.stringify(data))})"` : '',
+        // All of it, for layouts that read their own keys (theme-docs' lessonLayout, #658). As a spread: a layout that
+        // doesn't declare frontmatter drops it, and `clarusjs check` doesn't report a spread's extra keys.
+        Object.keys(data).length ? `[...]="{ frontmatter: JSON.parse(${quote(JSON.stringify(data))}) }"` : '',
       ].filter(Boolean).join(' ')
       return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout ${props}>${html}</cl-layout>`, ''].join('\n')
     },

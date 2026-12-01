@@ -3366,7 +3366,7 @@ test('tabs and diagram variants (#696): package-manager groups switch together a
 
 test('lesson layouts (#697): the guide pictures both; a lesson is split from 1024px (code beside the text) and stacked on a phone', async ({ page }) => {
   await page.goto('/guide/docs-theme#split-or-stacked')
-  await expect(page.locator('.lesson-layouts figure')).toHaveCount(2)
+  await expect(page.locator('.lesson-layouts figure')).toHaveCount(4) // split, split-reverse, stacked, stacked-reverse (#658)
   await expect(page.locator('.lesson-layouts figcaption').first()).toContainText("'split'")
   expect(await page.locator('cl-island[c*="lesson-layouts"]').count()).toBe(0) // a picture: static
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -3384,4 +3384,42 @@ test('lesson layouts (#697): the guide pictures both; a lesson is split from 102
   const narrowText = (await step.locator('.step-text').boundingBox())!
   const narrowSide = (await step.locator('.step-side').boundingBox())!
   expect(narrowSide.y).toBeGreaterThanOrEqual(narrowText.y + narrowText.height - 1) // under it
+})
+
+test('#658: a lesson picks its layout in frontmatter (split-reverse, stacked-reverse), over the site\'s split', async ({ page }) => {
+  const box = async (sel: string) => (await page.locator(`main .step.split:visible ${sel}`).first().boundingBox())!
+  /** Opens a lesson at its first step with code, by the step heading's #id. */
+  const open = async (path: string) => {
+    await page.goto(path)
+    await expect(page.locator('main .step.split').first()).toBeAttached()
+    const id = await page.locator('main .step.split h2').first().getAttribute('id')
+    await page.goto(`${path}#${id}`)
+    await expect(page.locator('main .step.split:visible')).toBeVisible()
+    return id!
+  }
+  // templates: split-reverse. Wide: the code is on the left, level with the text; phone: text, then code.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await open('/learn/templates')
+  await expect(page.locator('main .step.split:visible')).toHaveClass(/\breverse\b/)
+  let text = await box('.step-text'), side = await box('.step-side')
+  expect(side.x + side.width).toBeLessThanOrEqual(text.x + 1)
+  expect(Math.abs(side.y - text.y)).toBeLessThan(40)
+  await page.setViewportSize({ width: 390, height: 800 })
+  text = await box('.step-text'); side = await box('.step-side')
+  expect(side.y).toBeGreaterThanOrEqual(text.y + text.height - 1)
+  // pages-and-data: stacked-reverse. At every width: heading, then code, then text; the #heading still takes focus.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const id = await open('/learn/pages-and-data')
+    await expect(page.locator(`#${id}`)).toBeFocused()
+    const h2 = await box('> h2')
+    side = await box('.step-side'); text = await box('.step-text')
+    expect(side.y, `${width}px`).toBeGreaterThanOrEqual(h2.y + h2.height - 1)
+    expect(text.y, `${width}px`).toBeGreaterThanOrEqual(side.y + side.height - 1)
+  }
+  // first-page: no lessonLayout, the site's split: code on the right.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await open('/learn/first-page')
+  text = await box('.step-text'); side = await box('.step-side')
+  expect(side.x).toBeGreaterThan(text.x + text.width - 1)
 })

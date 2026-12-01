@@ -5,6 +5,7 @@ group: "Your first site"
 order: 4
 layout: /src/layouts/lesson.tscl
 steps: true
+lessonLayout: stacked-reverse
 minutes: 6
 ---
 
