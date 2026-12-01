@@ -9,10 +9,15 @@
   or the search box: the header has one on phones), and a row of links at the bottom.
 --}}
 @import groupIcon from './icon.tscl'
-@import type { ThemeConfig } from '../nav.ts'
+<script lang="ts">
+  import type { ThemeConfig } from '../nav.ts'
+  const props = props<{
+    config: ThemeConfig
+    path?: string
+  }>(() => ({ path: '/' }))
+</script>
+
 @import { groupsOf, sectionKey } from '../nav.ts'
-@input config: ThemeConfig
-@input path: string = '/'
 
 <nav id="sidebar" class="sidebar" aria-label="Pages" popover>
   <div class="sidebar-head">
@@ -33,16 +38,16 @@
     </button>
   </div>
   <div class="sidebar-switch mb-3 auto-cols-fr grid-flow-col gap-1 rounded-xl bg-surface p-1">
-    @for (s of config.sections.filter((s) => s.switch !== false); track s.key) {
+    @for (s of props.config.sections.filter((s) => s.switch !== false); track s.key) {
       <a
         [href]="s.href"
-        [aria-current]="s.key === sectionKey(config.sections, path) ? 'true' : false"
+        [aria-current]="s.key === sectionKey(props.config.sections, props.path) ? 'true' : false"
         class="rounded-lg py-2 text-center text-sm font-semibold text-muted no-underline aria-[current=true]:bg-bg aria-[current=true]:text-accent aria-[current=true]:shadow-sm"
         >{{ s.title }}</a
       >
     }
   </div>
-  @if (config.search) {
+  @if (props.config.search) {
     {{-- Opens the search dialog, as the header's button and Ctrl/⌘K do (search.tscl listens for data-search-open). --}}
     <button
       type="button"
@@ -70,11 +75,11 @@
     </button>
   }
   <slot name="top"></slot>
-  @for (group of groupsOf(config.sections, path); track group.title) {
+  @for (group of groupsOf(props.config.sections, props.path); track group.title) {
     <details
       class="group mb-1.5"
       [data-group]="group.title"
-      [open]="!group.collapsed || group.items.some((i) => i.href === path)"
+      [open]="!group.collapsed || group.items.some((i) => i.href === props.path)"
     >
       <summary
         class="flex cursor-pointer list-none items-center gap-2.5 rounded-md py-1.5 pr-1 text-[13px] font-semibold text-fg select-none [&::-webkit-details-marker]:hidden"
@@ -103,7 +108,7 @@
           <li class="m-0">
             <a
               [href]="item.href"
-              [aria-current]="item.href === path ? 'page' : false"
+              [aria-current]="item.href === props.path ? 'page' : false"
               class="-ml-px flex items-center gap-2 rounded-r-md border-l-2 border-transparent py-[5px] pr-2 pl-3 text-[13px] text-fg/80 no-underline transition-colors hover:text-fg aria-[current=page]:border-accent aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent"
             >
               <span class="flex-1">{{ item.title }}</span>
@@ -123,7 +128,7 @@
   <div
     class="sidebar-links mt-auto justify-between gap-x-3 gap-y-1 border-t border-rule pt-3 text-[13px] font-medium [&_a]:text-accent [&_a]:no-underline"
   >
-    @for (link of [...(config.menuLinks ?? []), ...(config.social ?? [])]; track link.href) {
+    @for (link of [...(props.config.menuLinks ?? []), ...(props.config.social ?? [])]; track link.href) {
       <a [href]="link.href">{{ link.label }}</a>
     }
   </div>

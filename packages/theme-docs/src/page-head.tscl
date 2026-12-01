@@ -1,9 +1,14 @@
 {{-- The <head> of every theme page: the saved theme before the first paint, the title and description, JSON-LD. --}}
-@import type { ThemeConfig } from './nav.ts'
-@input config: ThemeConfig
-@input title: string
-@input description: string = ''
-@input url: string = '/'
+<script lang="ts">
+  import type { ThemeConfig } from './nav.ts'
+  const props = props<{
+    config: ThemeConfig
+    title: string
+    description?: string
+    url?: string
+  }>(() => ({ description: '', url: '/' }))
+</script>
+
 {{-- Runs before the first paint: the saved theme is on <html> before anything shows (no flash). --}}
 
 <script inline>
@@ -15,13 +20,13 @@
 <fragment>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  @if (description) {
-    <meta name="description" content="{{ description }}" />
+  @if (props.description) {
+    <meta name="description" content="{{ props.description }}" />
   }
-  <title>{{ title }}</title>
-  @if (config.siteUrl) {
+  <title>{{ props.title }}</title>
+  @if (props.config.siteUrl) {
     <script type="application/ld+json">
-      {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: title, description, url: `${config.siteUrl}${url === '/' ? '' : url}` } }}
+      {{ { '@context': 'https://schema.org', '@type': 'TechArticle', headline: props.title, description: props.description, url: `${props.config.siteUrl}${props.url === '/' ? '' : props.url}` } }}
     </script>
   }
 </fragment>

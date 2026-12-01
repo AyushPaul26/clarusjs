@@ -4,17 +4,21 @@
   <details> shows the answer.
 --}}
 @import quizChoices from './quiz-choices.tscl'
-@input name: string
-@input question: string
-@input options: string[]
-@input answer: number
+<script lang="ts">
+  const props = props<{
+    name: string
+    question: string
+    options: string[]
+    answer: number
+  }>()
+</script>
 
-<div class="quiz" [data-quiz]="name">
-  <p class="quiz-question" [id]="name + '-q'">{{ question }}</p>
-  <quizChoices [name]="name" [options]="options" [answer]="answer" />
+<div class="quiz" [data-quiz]="props.name">
+  <p class="quiz-question" [id]="props.name + '-q'">{{ props.question }}</p>
+  <quizChoices [name]="props.name" [options]="props.options" [answer]="props.answer" />
   <details class="quiz-answer">
     <summary>Show the answer</summary>
-    <p class="quiz-correct">Answer: {{ options[answer] }}</p>
+    <p class="quiz-correct">Answer: {{ props.options[props.answer] }}</p>
     <slot />
   </details>
 </div>
