@@ -13,7 +13,7 @@
 
 <div class="event-demo">
   <starRating [max]="stars" (rate)="rating = $event; add('rate: ' + $event + ' (' + $info.reason + ')')" />
-  <button type="button" class="event-more" (click)="stars = stars === 5 ? 7 : 5">{{ stars === 5 ? 'More stars' : 'Fewer stars' }}</button>
+  <button type="button" class="event-more" (click)="stars = stars === 5 ? 7 : 5; rating = Math.min(rating, stars)">{{ stars === 5 ? 'More stars' : 'Fewer stars' }}</button>
   <form (submit.prevent)="add('submit: ' + (note || '(empty)'))">
     <input
       aria-label="Note"

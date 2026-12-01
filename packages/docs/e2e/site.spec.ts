@@ -965,8 +965,11 @@ test('events: a custom event from a child island, mouseenter, keys, focus and bl
   await expect(demo.locator('.star')).toHaveCount(5)
   await demo.getByRole('button', { name: 'More stars' }).click()
   await expect(demo.locator('.star')).toHaveCount(7)
+  await demo.getByRole('button', { name: '7 stars' }).click()
+  await expect(demo.locator('.event-rating')).toHaveText('Rating: 7')
   await demo.getByRole('button', { name: 'Fewer stars' }).click()
   await expect(demo.locator('.star')).toHaveCount(5)
+  await expect(demo.locator('.event-rating')).toHaveText('Rating: 5') // clamped to the new max
   expect(documents).toEqual(['/guide/events']) // submit was handled, not a page load
 })
 
