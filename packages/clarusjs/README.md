@@ -14,7 +14,7 @@ Write components in a familiar template language. clarusjs compiles them to plai
 only for the parts that are interactive. Static sites, server rendering and client apps share one component model,
 and you can always see where each line runs.
 
-> Status: early (`0.x`). The API will change between minor versions.
+> Status: **0.x, with stable syntax.** The template syntax and the script form (`props()`, `model()`, `events()`, `context()`) are stable: changes to them are additive, or come with `clarusjs migrate` and a deprecation that lasts at least one minor version, marked **Breaking** in the changelog. Other APIs (the Vite plugin's options, runtime internals, the HTML contract) can still change between minor versions.
 
 ## Install
 
