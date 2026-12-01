@@ -1,0 +1,55 @@
+@import './virtual-list.css'
+
+<script lang="ts">
+  import { virtualList, type Range } from '@clarusjs/ui-primitives/virtual-list.js'
+  const SIZE = 37 // a one-line row's height, until rows are measured
+  const rows = Array.from({ length: 10000 }, (_, i) => ({
+    id: i,
+    name: `Order #${String(i + 1).padStart(5, '0')}`,
+    note: i % 7 === 0 ? 'A longer row: rows are measured, so heights can differ.' : '',
+  }))
+  let range = state<Range>({ start: 0, end: 20, before: 0, after: (rows.length - 20) * SIZE })
+  const wire = (el: HTMLElement): (() => void) => virtualList(el, { count: () => rows.length, size: SIZE, onRange: (r) => { range = r } })
+</script>
+
+<div class="demo">
+  <div data-part="virtual-list" role="region" aria-label="Orders" tabindex="0" [use]="wire">
+    <ul [style]="'padding-block: ' + range.before + 'px ' + range.after + 'px'">
+      @for (row of rows.slice(range.start, range.end); track row.id) {
+        <li [data-index]="row.id" tabindex="-1" [aria-setsize]="rows.length" [aria-posinset]="row.id + 1">
+          {{ row.name }}
+          @if (row.note) {
+            <small>{{ row.note }}</small>
+          }
+        </li>
+      }
+    </ul>
+  </div>
+  <p class="count">10,000 orders; about {{ range.end - range.start }} rendered.</p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 420px;
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  ul {
+    margin: 0;
+    padding-inline: 0;
+    list-style: none;
+  }
+  small {
+    display: block;
+    color: var(--ui-muted-fg);
+  }
+  .count {
+    margin: 0;
+    color: var(--ui-muted-fg);
+  }
+</style>

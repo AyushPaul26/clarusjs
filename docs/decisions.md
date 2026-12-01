@@ -30,6 +30,9 @@ Revisit an entry only with a new reason (a new tool version, a changed constrain
   default status region for them) measured 1,438 B gzip; a tighter rewrite (one listener table) saved 15 B. Under 1 KB
   only by dropping the default announcer, so every app would have to add one to be accessible. It got its own budget,
   1.5 KB, and stays outside the package's index (like `resize-column.js`), so the 3 KB for the index is unchanged.
+- **Counting clarusjs's runtime in a behaviour's size** (#687). `virtual-list.js` imports `effect` from
+  `clarusjs/runtime`; bundled into the measurement it read 1,142 B, of which the signal code is every island's already.
+  The size test now leaves `clarusjs` external: a behaviour's budget is what it adds to a page that has islands.
 
 ## TypeScript in scripts
 

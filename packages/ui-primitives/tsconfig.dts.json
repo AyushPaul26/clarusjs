@@ -14,7 +14,8 @@
     "src/date-segments.js",
     "src/nav-menu-key.js",
     "src/drag-drop.js",
-    "src/swipe.js"
+    "src/swipe.js",
+    "src/virtual-list.js"
   ],
   "include": []
 }

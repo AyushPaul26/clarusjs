@@ -1096,6 +1096,28 @@
     user-select: none;
   }
   /* end part */
+  /* part: virtual-list */
+  /* Virtual list: a scrolling box (its scroll stays its own) of rows, divided by lines; a focused row is outlined
+     inside the box, where it isn't clipped. */
+  :where([data-part='virtual-list']) {
+    max-height: 24rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+    font: var(--ui-font-size) var(--ui-font);
+  }
+  :where([data-part='virtual-list']) :where([data-index]) {
+    padding: var(--ui-space-2) var(--ui-space-3);
+    border-bottom: 1px solid var(--ui-border);
+  }
+  :where([data-part='virtual-list']) :where([data-index]:focus-visible) {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: -2px;
+  }
+  /* end part */
   /* part: sidebar */
   /* Sidebar: inline beside the page on wide screens (hidden when collapsed: its data-state, or data-sidebar on <html>
      from the remembered choice); on phones a popover panel from the left. */
