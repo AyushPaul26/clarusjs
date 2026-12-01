@@ -84,7 +84,8 @@ test('every part type-checks and lints clean (clarusjs check --strict, as a proj
   symlinkSync(resolve(import.meta.dirname, '../node_modules/clarusjs'), resolve(root, 'node_modules/clarusjs'), 'junction') // the combobox imports clarusjs/fetch
   mkdirSync(resolve(root, 'node_modules/@clarusjs'))
   symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/@clarusjs/ui-primitives'), 'junction') // tabs import its behaviours
-  for (const f of readdirSync(resolve(import.meta.dirname, '../src')).filter((f: string) => f.endsWith('.tscl'))) {
+  // The parts, and the modules they import beside them (context keys: checkbox-group-key.js and its types)
+  for (const f of readdirSync(resolve(import.meta.dirname, '../src')).filter((f: string) => f.endsWith('.tscl') || f.endsWith('-key.js') || f.endsWith('-key.d.ts'))) {
     cpSync(resolve(import.meta.dirname, '../src', f), resolve(root, 'src/components', f))
   }
   const typescript = resolve(import.meta.dirname, '../node_modules/typescript')
@@ -118,6 +119,7 @@ async function renderPage(page: string, parts: string[]): Promise<string> {
   const fix = (code: string) => code.replaceAll("'clarusjs/runtime/server'", `'${runtime}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
     .replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.js')).href}'`)
     .replace(/from '\.\/([\w-]+)\.tscl'/g, (_, f) => `from './${f}.mjs'`)
+    .replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${pathToFileURL(resolve(import.meta.dirname, '../src', `${f}.js`)).href}'`) // a part's own modules (context keys)
   const server = (source: string, file: string) => compile(source, { file, target: 'server', clientUrl: `/${file}.js`, collapseWhitespace: true }).code
   for (const name of parts) writeFileSync(resolve(dir, `${name}.mjs`), fix(server(part(name), `${name}.tscl`)))
   writeFileSync(resolve(dir, 'page.mjs'), fix(server(page, 'page.tscl')))
@@ -274,4 +276,34 @@ test('#673 number field: a native number input between − and + (out of the tab
   // No value: an empty field
   expect(await render('number-field', { id: 'e', label: 'E' })).toMatch(/<input id="e" type="number"(?![^>]*value=)/)
   expect(statefulOf('number-field')).toBe(true)
+})
+
+test('#674 checkbox group: native checkboxes in a fieldset, one name, checked from the group\'s value; an optional "all" box checked when every one is', async () => {
+  const page = (value: string, all = 'All toppings') => `@import checkboxGroup from './checkbox-group.tscl'
+@import checkboxItem from './checkbox-item.tscl'
+<checkboxGroup name="topping" label="Toppings" [value]="${value}" all="${all}" [allValues]="['cheese', 'ham']">
+  <checkboxItem value="cheese" label="Cheese" /><checkboxItem value="ham" label="Ham" /><checkboxItem value="olive" label="Olives" [disabled]="true" />
+</checkboxGroup>
+`
+  const item = (v: string, label: string, on: boolean, off = false) => `<label data-part="checkbox"${on ? ' data-checked=""' : ''}${off ? ' data-disabled=""' : ''}><input type="checkbox" name="topping"${off ? ' disabled' : ''} value="${v}"${on ? ' checked' : ''}><span data-part="label">${label}</span></label>`
+  const all = (on: boolean, mixed: boolean) => `<label data-part="checkbox" data-all=""${on ? ' data-checked=""' : ''}${mixed ? ' data-indeterminate=""' : ''}><input type="checkbox"${on ? ' checked' : ''}><span data-part="label">All toppings</span></label>`
+  const html = await renderPage(page("['ham']"), ['checkbox-group', 'checkbox-item'])
+  expect(html).toBe('<fieldset data-part="checkbox-group"><legend data-part="legend">Toppings</legend>' + all(false, true)
+    + item('cheese', 'Cheese', false) + item('ham', 'Ham', true) + item('olive', 'Olives', false, true) + '</fieldset>')
+  // Every one in allValues checked: "all" is checked (the disabled olives aren't in it)
+  expect(await renderPage(page("['cheese', 'ham']"), ['checkbox-group', 'checkbox-item'])).toContain(all(true, false))
+  // None: neither checked nor mixed; and without [all], no box for it
+  expect(await renderPage(page('[]'), ['checkbox-group', 'checkbox-item'])).toContain(all(false, false))
+  expect(await renderPage(page("['ham']", ''), ['checkbox-group', 'checkbox-item'])).not.toContain('data-all')
+  expect(statefulOf('checkbox-group')).toBe(true)
+  expect(statefulOf('checkbox-item')).toBe(false)
+})
+
+test('#675 fieldset: a native fieldset and legend (disabled disables every control inside it); a description; no JavaScript', async () => {
+  expect(await render('fieldset', { legend: 'Shipping address' }, { default: '<input name="street">' })).toBe(
+    '<fieldset data-part="fieldset"><legend data-part="legend">Shipping address</legend><input name="street"></fieldset>')
+  const off = await render('fieldset', { legend: 'Billing', description: 'As on your card.', disabled: true, id: 'bill' }, { default: '<input>' })
+  expect(off).toBe('<fieldset data-part="fieldset" id="bill" disabled data-disabled="" aria-describedby="bill-description"><legend data-part="legend">Billing</legend>'
+    + '<p id="bill-description" data-part="description">As on your card.</p><input></fieldset>')
+  expect(statefulOf('fieldset')).toBe(false) // validity rolls up in CSS (:has([data-invalid])), disabling is the browser's
 })

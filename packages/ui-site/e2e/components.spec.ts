@@ -316,3 +316,51 @@ test('number field (#673): − and +, keys to jump, bounds disable a button, the
   await price.fill('')
   await expect(out.nth(1)).toHaveText('none')
 })
+
+test('checkbox group (#674): one array from many boxes; the "all" box goes mixed, all and none; a form sends each checked one', async ({ page }) => {
+  await page.goto('/components/checkbox-group')
+  const group = page.getByRole('group', { name: 'Toppings' })
+  await page.locator('cl-island[c="checkbox-group"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  const out = page.locator('.demo .out')
+  const all = group.getByRole('checkbox', { name: 'All toppings' })
+  await expect(out).toHaveText('cheese')
+  expect(await all.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(true) // some: mixed
+  await expect(page.locator('.demo [data-all]')).toHaveAttribute('data-indeterminate', '')
+  await group.getByRole('checkbox', { name: 'Ham' }).check()
+  await expect(out).toHaveText('cheese, ham')
+  await all.check() // every one in allValues; the sold-out anchovies stay out
+  await expect(out).toHaveText('cheese, ham, olive')
+  expect(await all.evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(false)
+  await expect(group.getByRole('checkbox', { name: 'Olives' })).toBeChecked()
+  await all.uncheck()
+  await expect(out).toHaveText('none')
+  await expect(group.getByRole('checkbox', { name: 'Cheese' })).not.toBeChecked()
+  // Keyboard: Tab to a box, Space toggles it
+  await group.getByRole('checkbox', { name: 'Cheese' }).focus()
+  await page.keyboard.press('Space')
+  await expect(out).toHaveText('cheese')
+  // One name, each checked value: what a form sends
+  expect(await group.evaluate((el) => [...el.querySelectorAll('input[name="topping"]:checked')].map((i) => (i as HTMLInputElement).value))).toEqual(['cheese'])
+})
+
+test('fieldset (#675): disabling it disables every field inside; an invalid field inside marks it; described by its description', async ({ page }) => {
+  await page.goto('/components/fieldset')
+  const group = page.getByRole('group', { name: 'Billing address' })
+  await expect(group).toHaveAccessibleDescription('As it appears on your card.')
+  const street = group.getByRole('textbox', { name: 'Street' })
+  const postcode = group.getByRole('textbox', { name: 'Postcode' })
+  await expect(street).toBeDisabled() // the same as shipping: the whole group is off
+  await expect(postcode).toBeDisabled()
+  const same = page.getByRole('checkbox', { name: 'Billing address is the shipping address' })
+  await page.locator('cl-island[data-cl-ready]', { has: same }).first().waitFor({ state: 'attached' })
+  await same.uncheck()
+  await expect(street).toBeEnabled()
+  const border = () => group.evaluate((el) => getComputedStyle(el).borderTopColor)
+  const valid = await border()
+  await postcode.fill('12')
+  await postcode.blur() // a field shows its error once it's been left
+  await expect(page.locator('#demo-billing:has([data-invalid])')).toHaveCount(1)
+  expect(await border()).not.toBe(valid) // the group takes the error colour
+  await postcode.fill('12345')
+  await expect(page.locator('#demo-billing:has([data-invalid])')).toHaveCount(0)
+})

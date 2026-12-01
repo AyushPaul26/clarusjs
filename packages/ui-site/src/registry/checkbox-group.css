@@ -1,0 +1,92 @@
+/*
+  Checkbox group: the same rules as @clarusjs/ui's ui.css for checkbox-group.tscl and checkbox-item.tscl from @clarusjs/ui-primitives.
+  Copy it into src/components/ui/, @import it once, and change it to change the look.
+*/
+
+@layer theme, base, components, utilities;
+@layer components {
+  /* Focus is always visible, on every part and what's inside it. */
+  :where([data-part]):focus-visible,
+  :where([data-part]) :focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
+  }
+  /* A combobox's or chip input's box shows its focus: the input inside doesn't draw a second ring (~=: another part's name, not this one's). */
+  :where([data-part~='combobox'] [data-part~='input'], [data-part~='chip-input'] [data-part~='input']):focus-visible {
+    outline: none;
+  }
+
+  /* Switch and checkbox: the native input, tinted; the label next to it. */
+  :where([data-part='switch'], [data-part='checkbox']) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ui-space-2);
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+    cursor: pointer;
+  }
+  :where([data-part='switch'], [data-part='checkbox']) input {
+    accent-color: var(--ui-accent);
+    width: 18px;
+    height: 18px;
+    margin: 0;
+  }
+  :where([data-part='switch']) input {
+    appearance: none;
+    width: 36px;
+    height: 20px;
+    border-radius: 999px;
+    background: var(--ui-border);
+    position: relative;
+    transition: background 150ms;
+  }
+  :where([data-part='switch']) input::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--ui-bg);
+    transition: transform 150ms;
+  }
+  :where([data-part='switch']) input:checked {
+    background: var(--ui-accent);
+  }
+  :where([data-part='switch']) input:checked::after {
+    transform: translateX(16px);
+  }
+  :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  /* Checkbox group: a fieldset with its legend; the boxes are the checkbox's own (the browser draws the mixed state's
+     dash). The "all" box comes first, set off from the others by a rule. */
+  :where([data-part='checkbox-group']) {
+    display: grid;
+    gap: var(--ui-space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='checkbox-group']) > :where([data-part='legend']) {
+    padding: 0;
+    margin-bottom: var(--ui-space-1);
+    font-weight: 600;
+  }
+  :where([data-part='checkbox-group']) > :where([data-all]) {
+    padding-bottom: var(--ui-space-2);
+    border-bottom: 1px solid var(--ui-border);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :where([data-part]),
+    :where([data-part]) * {
+      transition: none !important;
+    }
+  }
+}
