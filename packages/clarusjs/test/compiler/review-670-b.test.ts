@@ -84,3 +84,31 @@ test('review (#670): contextKey() treats only public: true as public', async () 
   expect((contextKey as (n: string, o: unknown) => { public?: true })('a', { public: 'false' }).public).toBeUndefined()
   expect((contextKey as (n: string, o: unknown) => { public?: true })('a', { public: 1 }).public).toBeUndefined()
 })
+
+test('review (#670): a <script server> can provide: a session stays on the server, the provider stays static', async () => {
+  const { importCode } = await import('../helpers.ts')
+  const keys = { './keys.ts': 'export const sessionKey = { name: "session" }\n' }
+  const reader = compile("<script lang=\"ts\">\n  import { sessionKey } from './keys.ts'\n  const s = context(sessionKey, () => ({ name: 'guest' }))\n</script>\n<p>{{ s.name }}</p>\n", { file: 'reader.tscl', target: 'server' }).code
+  const section = "@import reader from './reader.tscl'\n<script server lang=\"ts\">\n  import { sessionKey } from './keys.ts'\n  const user = await Promise.resolve({ name: 'Ada', token: 'secret' })\n  provide(sessionKey, user)\n</script>\n<section><reader /></section>\n"
+  expect(compile(section, { file: 'sec.tscl', target: 'client' }).code.trim()).toBe('export {}') // nothing of it ships
+  const html = await (await importCode(compile(section, { file: 'sec.tscl', target: 'server' }).code, 'srv-provide', { ...keys, './reader.tscl': reader })).render({})
+  expect(html).toMatch(/<p[^>]*>Ada<\/p>/)
+  expect(html).not.toContain('secret')
+})
+
+test('review (#670): the checker file parses with import { type A, b } and export interface in a script', async () => {
+  const ts = (await import('typescript6')).default
+  const code = generateTs("<script lang=\"ts\">\n  import { type A, b } from './b.ts'\n  export interface User { name: string }\n  let n = state(b)\n</script>\n<p>{{ n }}</p>\n", '/app/a.tscl').code
+  const file = ts.createSourceFile('a.ts', code, ts.ScriptTarget.Latest, true)
+  expect((file as unknown as { parseDiagnostics: { messageText: string }[] }).parseDiagnostics.map((d) => d.messageText)).toEqual([])
+})
+
+test('review (#670): a factory default written in TypeScript (1 as number) compiles', () => {
+  expect(error('<script lang="ts">\n  const props = props<{ size?: number }>(() => ({ size: 1 as number }))\n  let open = model<boolean>(() => false as boolean)\n</script>\n<p>{{ props.size }} {{ open }}</p>')).toBe('compiled')
+})
+
+test('review (#670): an imports-only script with template event handlers is an island; a doc comment alone is no code', () => {
+  const client = (src: string) => compile(src, { file: 'a.tscl', target: 'client' }).code
+  expect(client("<script lang=\"ts\">\n  import { handle } from './h.ts'\n</script>\n<button (click)=\"handle()\">x</button>\n")).toContain('export function attach')
+  expect(client("<script lang=\"ts\">\n  /** Item documentation */\n  interface Item { id: number }\n  const props = props<{ item: Item }>()\n</script>\n<p>{{ props.item.id }}</p>\n").trim()).toBe('export {}')
+})

@@ -53,7 +53,7 @@ export type TemplateNode =
  * (every position the same), `ts` is the TypeScript as written and `typeImports` its type-only imports (type checking
  * reads those).
  */
-export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** props()/model()/events() statements: what they declare is in inputs and events. */ factories?: [number, number][] }
+export type Script = { code: string; start: number; ts?: string; typeImports?: { text: string; start: number }[]; typeDecls?: { text: string; start: number }[]; /** props()/model()/events() statements: what they declare is in inputs and events. */ factories?: [number, number][]; /** The names those statements' arguments use (for linters: they're spaces in `code`). */ factoryRefs?: string[] }
 /**
  * An `@input` (or `@model`) declaration: its name, type text, default, and offsets.
  * @see https://clarusjs.com/reference/compiler#parse
@@ -177,14 +177,14 @@ export function parse(source: string, file: string): ParsedFile {
     try {
       const js = stripTypes(code)
       // props()/model()/events(): the declarations @input, @model and @event make; their statements turn to spaces.
-      const made = factories(code)
+      const made = factories(code, js.code) // defaults read from the JavaScript: 1 as number is 1
       let jsCode = js.code
       for (const [from, to] of made.blank) jsCode = jsCode.slice(0, from) + jsCode.slice(from, to).replace(/[^\n]/g, ' ') + jsCode.slice(to)
       for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}) })
       for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
       for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
       if (made.props) out.props = made.props
-      return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(made.blank.length ? { factories: made.blank } : {}) }
+      return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs } : {}) }
     } catch (e) {
       if (e instanceof StripError) fail(e.message, start + e.pos)
       throw e

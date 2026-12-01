@@ -94,11 +94,14 @@ The component that provides a value owns it. Readers never assign to a context; 
     let theme = state<'light' | 'dark'>('light')
     provide(themeKey, theme)
   </script>
-  <button (click)="theme = theme === 'light' ? 'dark' : 'light'">Toggle</button>
-  <themedNote />
+  <div>
+    <button (click)="theme = theme === 'light' ? 'dark' : 'light'">Toggle</button>
+    <themedNote />
+  </div>
   ```
 
 - **A reader that wants a change asks for it** with an event, and the provider sets its state: `emit('pick', 'dark')` in the reader, `(pick)="theme = $event"` on it in the provider. A setter in the context won't do for islands: their context is sent in the page as a snapshot, and a function can't be.
+- **Server-only values** (a session, anything secret) are provided from a `<script server>`: it runs on the server only, so the value is never in the browser's code. A value in an island's `<script>` ships with the island, whatever its key.
 - **Islands elsewhere on the page that must stay in sync** as things change in the browser: use a [store](/guide/stores) (a module's `state()`, read with `shared()`), not context. An island reading context keeps the value it was rendered with.
 
 The [component API recipes](/guide/component-api-recipes#updating-context-the-provider-owns-it) have the whole example, live.

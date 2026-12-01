@@ -3277,6 +3277,7 @@ test('component API recipes (#694): each recipe works live, below the code it is
   await expect(page.locator('.api-section .api-note strong')).toHaveText('dark')
   await expect(page.locator('.api-section .api-greeting strong')).toHaveText('Ada')
   expect(html).not.toContain('never-in-the-page')
+  expect(html).not.toMatch(/<cl-island c="[^"]*api-section/) // provided on the server: the section ships nothing
   expect(html).not.toMatch(/<cl-island c="[^"]*api-(themed-note|greeting)/)
   // TypeScript island: add, toggle, filter
   await expect(page.locator('cl-island[c*="api-todo"]')).toHaveAttribute('data-cl-ready', '')

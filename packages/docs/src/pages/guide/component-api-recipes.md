@@ -49,6 +49,7 @@ A section provides two things to everything inside it: its colour scheme, which 
 
 <apiSection theme="dark"><apiThemedNote /><apiGreeting /></apiSection>
 
+- **Provided on the server:** both `provide()` calls are in a `<script server>`, so the section is static and nothing of it is sent to the browser. A value written in an island's `<script>` would ship with the island's code, private key or not: a key only decides what may be written into the page's context.
 - **Public or not is the key's choice:** `themeKey` is public, so an island could read it too (its value travels with the island's props). `sessionKey` isn't, so only components without a script read it, and only what they render (the name) is in the page. The token never is.
 - **The readers ship nothing:** their scripts only declare, so they're static.
 - **Variants:** for tabs or an accordion, the parent provides the open item and each item reads it ([Context](/guide/context)). Without a fallback, `context(key)` throws if nothing provides it, which suits a value a component can't work without.

@@ -122,3 +122,8 @@ test('a key used only by context(), and state<T>() assigned in the template, are
   const src = "<script lang=\"ts\">\n  import { themeKey } from './keys.ts'\n  const theme = context(themeKey, () => 'light')\n  let mode = state<'a' | 'b'>('a')\n</script>\n<button (click)=\"mode = 'b'\">{{ theme }} {{ mode }}</button>\n"
   expect(run(src, { 'no-unused-vars': 'error', 'prefer-const': 'error', 'clarusjs/template': 'error' } as never).map((m) => `${m.ruleId}: ${m.message}`)).toEqual([])
 })
+
+test('review (#670): a type member named like a variable (events<{ pick }>) doesn\'t count as using it', () => {
+  const src = "<script lang=\"ts\">\n  import { size } from './s.ts'\n  const pick = 1\n  const emit = events<{ pick: string }>()\n  const props = props<{ w?: number }>(() => ({ w: size }))\n</script>\n<p>{{ props.w }}</p>\n"
+  expect(run(src, { 'no-unused-vars': 'error' }).map((m) => m.message)).toEqual(["'pick' is assigned a value but never used."])
+})

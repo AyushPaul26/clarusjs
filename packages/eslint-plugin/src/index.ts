@@ -125,9 +125,9 @@ const usesVars: Rule.RuleModule = {
       Program(node) {
         let parsed
         try { parsed = parse(sourceCode.text, context.filename) } catch { return }
-        // the template's expressions, and the props()/model()/events()/context() statements (spaces in what ESLint
-        // parses, but a key or default they name is used: context(themeKey))
-        const factories = [parsed.script, parsed.serverScript].flatMap((s) => (s?.ts ? (s.factories ?? []).map(([a, b]) => s.ts!.slice(a, b)) : []))
+        // the template's expressions, and the names the props()/model()/events()/context() arguments use (spaces in
+        // what ESLint parses, but context(themeKey) uses themeKey; a type member named like a variable doesn't)
+        const factories = [parsed.script, parsed.serverScript].flatMap((s) => s?.factoryRefs ?? [])
         const corpus = [...expressions(parsed.nodes), ...factories].join('\n')
         const scope = sourceCode.getScope(node)
         // The module scope's names (a script is a module), and the global scope's for scripts parsed as scripts.

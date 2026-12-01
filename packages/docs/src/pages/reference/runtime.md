@@ -284,7 +284,7 @@ A value a component around this one provides, read through a [typed key](#contex
 
 ### Caveats
 
-- **The key must be public.** A script makes the component an island, and an island's context is written into the page, so it's read only through a key made with `{ public: true }`. A component without a script can read any context, with `@context`.
+- **In an island, the key must be public.** An island's context is written into the page, so an island reads it only through a key made with `{ public: true }`. A static component (one whose script only declares: types, `props()`, `context()`) reads any key, public or not, as does one without a script (`@context`).
 - **The value at render.** An island gets the value it was rendered with, sent with its props. If a providing island changes it later in the browser, the reading island keeps the value it started with.
 
 ### Usage

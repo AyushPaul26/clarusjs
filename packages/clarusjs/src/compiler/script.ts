@@ -542,6 +542,16 @@ function provideCall(node: N, rec: (n: N) => string): string | undefined {
   return `provide(${rec(key!)}, () => (${rec(value!)}))`
 }
 
+/** Whether `code` has any statement (comments and blank space don't count). */
+export const hasStatements = (code: string): boolean => (parseScript(code).body as N[]).length > 0
+
+/** A <script server>'s provide(key, value) calls as provide(key, () => (value)), as the script's are (read when a child renders). */
+export function provideGetters(code: string): string {
+  const ast = parseScript(code)
+  const hook: Hook = (node) => provideCall(node, (n) => print(n, code, hook))
+  return code.slice(0, ast.start) + print(ast, code, hook) + code.slice(ast.end)
+}
+
 export function rewriteServer(code: string): string {
   const ast = parseScript(code)
   const hook: Hook = (node) => {

@@ -123,7 +123,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
   if (options.loader) emit(`import { load as __cl_load } from ${JSON.stringify(options.loader)}\n`)
   const script = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : null
   // provide's rules (#465), located like the build's.
-  const provides = !!parsed.script && !!script && providesIn(script, file, source, parsed.script.start)
+  const provides = (!!parsed.script && !!script && providesIn(script, file, source, parsed.script.start))
+    || (!!parsed.serverScript && providesIn(splitImports(parsed.serverScript.code, file, source, parsed.serverScript.start, true), file, source, parsed.serverScript.start))
   if (parsed.script && script) {
     for (const imp of script.imports) {
       copy(imp.text, parsed.script.start + imp.start)
@@ -289,7 +290,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
     if (from.ts) body = body.split('').map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('') // UTF-16 code units, as positions are
     const cuts = [
       ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),
-      ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: body.slice(imp.start, imp.start + imp.text.length) })),
+      ...split.imports.map((imp) => ({ at: imp.start, end: imp.start + imp.text.length, text: imp.text.replace(/[^\n]/g, ' ') })), // at the top already
       ...(from.ts ? [] : scriptAnnotations(from.code).map((e) => ({ ...e, end: e.at }))), // TypeScript types itself
     ].sort((a, b) => a.at - b.at)
     let pos = 0

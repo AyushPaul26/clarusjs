@@ -26,6 +26,7 @@
   <span>{{ props.label }}</span>
   <input
     type="email"
+    [required]="props.required"
     [value]="value"
     (input)="value = $event.target.value"
     (blur)="leave()"

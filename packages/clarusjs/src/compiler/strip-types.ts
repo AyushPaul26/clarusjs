@@ -118,7 +118,9 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
   // Not one that uses a script value (typeof item), or names a type that stays: the value only exists in the script.
   const top = (ast.body as N[]).map((s) => (s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s))
   const values = top.flatMap((s) => (s.type === 'VariableDeclaration' ? (s.declarations as N[]).flatMap((d) => names(d.id)) : (s.type === 'FunctionDeclaration' || s.type === 'ClassDeclaration') && s.id ? [s.id.name as string] : []))
-  const decls = top.filter((s) => s.type === 'TSInterfaceDeclaration' || s.type === 'TSTypeAliasDeclaration').map((s) => ({ name: s.id.name as string, text: code.slice(s.start, s.end), start: s.start }))
+  // (with its `export`, if it has one: the whole statement moves)
+  const outer = new Map((ast.body as N[]).filter((s) => s.type === 'ExportNamedDeclaration' && s.declaration).map((s) => [s.declaration, s]))
+  const decls = top.filter((s) => s.type === 'TSInterfaceDeclaration' || s.type === 'TSTypeAliasDeclaration').map((s) => { const w = outer.get(s) ?? s; return { name: s.id.name as string, text: code.slice(w.start, w.end), start: w.start } })
   const word = (w: string) => new RegExp(`(?<![\\w$.])${w.replace(/\$/g, '\\$')}(?![\\w$])`)
   const stays = new Set(decls.filter((d) => values.some((v) => new RegExp(`\\btypeof\\s+${v.replace(/\$/g, '\\$')}(?![\\w$])`).test(d.text))).map((d) => d.name))
   for (let grew = true; grew;) {

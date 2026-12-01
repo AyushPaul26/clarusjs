@@ -15,3 +15,5 @@ Context:
 - **The value is a snapshot at render,** sent with the island's props.
 
 A script that only declares (types, `props()`, `context()` and imports) leaves a component static: like one written with `@input`, it ships no JavaScript. `model()`, `events()` or any other code make it an island.
+
+A `<script server>` can call `provide()`, so a session or any other server-only value is provided where it stays: the component remains static and the value never reaches the browser's code. A script with only imports is still an island when its template has event or two-way bindings, `[use]`, `[engine]` or a transition, and comments don't count as code.
