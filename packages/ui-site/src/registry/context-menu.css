@@ -51,6 +51,12 @@
     cursor: not-allowed;
   }
 
+  /* Context menu: what it holds keeps the browser from showing its own long-press callout (iOS), so a long press opens
+     the menu; the menu itself is the menu's own list. */
+  :where([data-part='context-menu']) {
+    -webkit-touch-callout: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     :where([data-part]),
     :where([data-part]) * {

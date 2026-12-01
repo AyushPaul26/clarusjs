@@ -414,3 +414,38 @@ test('context menu (#677): right-click opens it at the pointer; keys move and ch
   await expect(menu).toBeHidden()
   await expect(file).toBeFocused()
 })
+
+test('date field (#678): segments in the locale\'s order, typed with the keyboard; the value once complete', async ({ page }) => {
+  await page.goto('/components/date-field')
+  const born = page.getByRole('group', { name: 'Date of birth' })
+  await page.locator('cl-island[c="date-field"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  await expect(born.getByRole('spinbutton')).toHaveCount(3)
+  const month = born.getByRole('spinbutton', { name: 'month' })
+  await expect(month).toHaveAttribute('aria-valuetext', 'July')
+  await month.focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('.demo .out').first()).toHaveText('1990-08-14')
+  // German order: day, month, year; typing fills each and moves on
+  const de = page.getByRole('group', { name: 'Beginn' })
+  expect(await de.getByRole('spinbutton').evaluateAll((s) => s.map((e) => e.getAttribute('data-segment')))).toEqual(['day', 'month', 'year'])
+  await de.getByRole('spinbutton', { name: 'day' }).focus()
+  await page.keyboard.type('0502')
+  await expect(de.getByRole('spinbutton', { name: 'year' })).toBeFocused()
+  await page.keyboard.type('2025')
+  await expect(page.locator('.demo .out').nth(1)).toHaveText('2025-02-05')
+  await expect(page.locator('.demo [data-part="date-field"]').nth(1)).toHaveAttribute('data-invalid', '') // before min
+})
+
+test('time field (#679): hour, minute and AM/PM; ↑ on AM/PM; a 24-hour field with seconds', async ({ page }) => {
+  await page.goto('/components/time-field')
+  const opens = page.getByRole('group', { name: 'Opens at' })
+  await page.locator('cl-island[c="time-field"][data-cl-ready]').first().waitFor({ state: 'attached' })
+  await opens.getByRole('spinbutton', { name: 'AM/PM' }).focus()
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('.demo .out').first()).toHaveText('21:30')
+  const alarm = page.getByRole('group', { name: 'Alarm (24-hour, with seconds)' })
+  await expect(alarm.getByRole('spinbutton')).toHaveCount(3)
+  await alarm.getByRole('spinbutton', { name: 'hour' }).focus()
+  await page.keyboard.type('230500')
+  await expect(page.locator('.demo .out').nth(1)).toHaveText('23:05:00')
+})

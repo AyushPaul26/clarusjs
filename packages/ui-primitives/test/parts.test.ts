@@ -17,7 +17,7 @@ const clarus = (path: string) => pathToFileURL(resolve(import.meta.dirname, '../
 const runtime = clarus('runtime/server.ts')
 async function render(name: string, props: Record<string, unknown>, slots?: Record<string, string>): Promise<string> {
   const { code, stateful } = compile(part(name), { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js`, collapseWhitespace: true })
-  const mod = await import(`data:text/javascript,${encodeURIComponent(code.replaceAll("'clarusjs/runtime/server'", `'${runtime}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.js')).href}'`))}`)
+  const mod = await import(`data:text/javascript,${encodeURIComponent(code.replaceAll("'clarusjs/runtime/server'", `'${runtime}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.js')).href}'`).replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${pathToFileURL(resolve(import.meta.dirname, '../src', `${f}.js`)).href}'`))}`)
   void stateful
   return unscoped(await mod.render(props, slots))
 }
@@ -84,8 +84,8 @@ test('every part type-checks and lints clean (clarusjs check --strict, as a proj
   symlinkSync(resolve(import.meta.dirname, '../node_modules/clarusjs'), resolve(root, 'node_modules/clarusjs'), 'junction') // the combobox imports clarusjs/fetch
   mkdirSync(resolve(root, 'node_modules/@clarusjs'))
   symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/@clarusjs/ui-primitives'), 'junction') // tabs import its behaviours
-  // The parts, and the modules they import beside them (context keys: checkbox-group-key.js and its types)
-  for (const f of readdirSync(resolve(import.meta.dirname, '../src')).filter((f: string) => f.endsWith('.tscl') || f.endsWith('-key.js') || f.endsWith('-key.d.ts'))) {
+  // The parts, and the modules they import beside them (context keys, date-segments.js) with their types
+  for (const f of readdirSync(resolve(import.meta.dirname, '../src')).filter((f: string) => /\.(tscl|js|d\.ts)$/.test(f))) {
     cpSync(resolve(import.meta.dirname, '../src', f), resolve(root, 'src/components', f))
   }
   const typescript = resolve(import.meta.dirname, '../node_modules/typescript')
@@ -333,4 +333,29 @@ test('#677 context menu: a region holding its content and a menu list (the menu 
   expect(html).toMatch(/^<div data-part="context-menu"><p tabindex="0">report\.pdf<\/p><div id="files-list" popover="auto" role="menu"/)
   expect(html).toContain('<button type="button" role="menuitem" tabindex="-1" data-value="open" data-menu="files" data-part="menu-item">Open</button>')
   expect(statefulOf('context-menu')).toBe(true)
+})
+
+test('#678 date field: a group of spinbutton segments in the locale\'s order, values from [value]; a hidden input for forms', async () => {
+  const html = await render('date-field', { id: 'dob', label: 'Date of birth', name: 'dob', value: '2024-03-09' })
+  expect(html).toMatch(/^<div data-part="date-field" role="group" aria-labelledby="dob-label" data-filled="">/)
+  expect(html).toContain('<span id="dob-label" data-part="label">Date of birth</span>')
+  const segs = [...html.matchAll(/role="spinbutton"[^>]*data-segment="(\w+)"[^>]*aria-valuenow="(\d+)"[^>]*aria-valuetext="([^"]*)"[^>]*>([^<]*)</g)].map((m) => `${m[1]}=${m[2]}:${m[3]}:${m[4]}`)
+  expect(segs).toEqual(['month=3:March:03', 'day=9:9:09', 'year=2024:2024:2024'])
+  expect(html).toContain('<span data-part="literal" aria-hidden="true">/</span>')
+  expect(html).toContain('<input type="hidden" name="dob" value="2024-03-09">')
+  // German order; an empty field shows placeholders, read as "Empty"
+  const de = await render('date-field', { id: 'd', label: 'Datum', locale: 'de-DE' })
+  expect([...de.matchAll(/data-segment="(\w+)"/g)].map((m) => m[1])).toEqual(['day', 'month', 'year'])
+  expect(de).toMatch(/data-segment="day"[^>]*aria-valuetext="Empty"[^>]*data-placeholder=""[^>]*>dd</)
+  expect(statefulOf('date-field')).toBe(true)
+})
+
+test('#679 time field: hour and minute segments (and AM/PM where the locale uses it), seconds on request; 24-hour value', async () => {
+  const us = await render('time-field', { id: 't', label: 'Start', name: 'start', value: '14:05' })
+  const segs = (html: string) => [...html.matchAll(/data-segment="(\w+)"[^>]*>([^<]*)</g)].map((m) => `${m[1]}=${m[2]}`)
+  expect(segs(us)).toEqual(['hour=02', 'minute=05', 'dayPeriod=PM'])
+  expect(us).toContain('<input type="hidden" name="start" value="14:05">')
+  expect(segs(await render('time-field', { id: 't', label: 'Start', locale: 'en-GB', seconds: true, value: '09:30:15' }))).toEqual(['hour=09', 'minute=30', 'second=15'])
+  expect(segs(await render('time-field', { id: 't', label: 'Start' }))).toEqual(['hour=hh', 'minute=mm', 'dayPeriod=AM'].map((s) => s.replace('AM', '--')))
+  expect(statefulOf('time-field')).toBe(true)
 })

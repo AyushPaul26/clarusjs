@@ -320,6 +320,13 @@
   }
   /* end part */
 
+  /* part: context-menu */
+  /* Context menu: what it holds keeps the browser from showing its own long-press callout (iOS), so a long press opens
+     the menu; the menu itself is the menu's own list. */
+  :where([data-part='context-menu']) {
+    -webkit-touch-callout: none;
+  }
+  /* end part */
   /* part: accordion */
   /* Accordion. */
   :where([data-part='accordion-item']) {
@@ -676,6 +683,55 @@
   }
   /* end part */
 
+  /* part: date-time-field */
+  /* Date and time fields: the segments in one bordered control, like a text field; the focused segment is highlighted
+     and empty ones show their placeholder, muted. */
+  :where([data-part='date-field'], [data-part='time-field']) {
+    display: grid;
+    gap: var(--ui-space-1);
+    max-width: 360px;
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']) {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    min-height: var(--ui-control-h, var(--ui-control-md));
+    padding: 0 var(--ui-space-2);
+    border: 1px solid var(--ui-input);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    font-variant-numeric: tabular-nums;
+  }
+  :where([data-part='date-field'], [data-part='time-field']) > :where([data-part='segments']):focus-within {
+    border-color: var(--ui-ring);
+    box-shadow: 0 0 0 3px var(--ui-accent-soft);
+  }
+  :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: calc(var(--ui-space) * 6);
+    min-height: calc(var(--ui-space) * 6);
+    padding: 0 calc(var(--ui-space) * 0.5);
+    border-radius: 4px;
+  }
+  :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment']):focus-visible {
+    outline: none;
+    background: var(--ui-accent);
+    color: var(--ui-accent-fg);
+  }
+  :where([data-part='date-field'], [data-part='time-field']) :where([data-part='segment'][data-placeholder]:not(:focus-visible), [data-part='literal']) {
+    color: var(--ui-muted);
+  }
+  :where([data-part='date-field'][data-invalid]) > :where([data-part='segments']) {
+    border-color: var(--ui-danger);
+  }
+  :where([data-part='date-field'][data-disabled], [data-part='time-field'][data-disabled]) > :where([data-part='segments']) {
+    opacity: 0.5;
+  }
+  /* end part */
   /* part: chips */
   /* Chips in a control, beside the field you type in (combobox, chip input). */
   :where([data-part='input']) {

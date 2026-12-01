@@ -1,0 +1,30 @@
+@import './time-field.css'
+@import uiTimeField from '@clarusjs/ui-primitives/time-field.tscl'
+
+<script lang="ts">
+  let opens = state('09:30')
+  let alarm = state('')
+</script>
+
+<div class="demo">
+  <uiTimeField id="demo-opens" label="Opens at" name="opens" [(value)]="opens" />
+  <uiTimeField id="demo-alarm" label="Alarm (24-hour, with seconds)" locale="en-GB" [seconds]="true" [(value)]="alarm" />
+  <p>
+    Opens: <span class="out">{{ opens || 'none' }}</span>, alarm: <span class="out">{{ alarm || 'none' }}</span>
+  </p>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: var(--ui-space-4);
+    padding: var(--ui-space-6);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-bg);
+    color: var(--ui-fg);
+  }
+  p {
+    margin: 0;
+  }
+</style>
