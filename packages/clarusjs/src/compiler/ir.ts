@@ -76,6 +76,15 @@ export const SPREAD_REFUSED = new Set(['iframe', 'frame', 'embed', 'object', 'ba
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
 
 /** A template that does something in the browser: an event or two-way binding, [use], [engine], or a transition. */
+/**
+ * An island: a script with code (more than imports, and the types and props()/context() declarations that are spaces
+ * by now), events it sends, browser work in its template, or a @model input (which it writes, even from a handler alone).
+ */
+export function isIsland(parsed: ParsedFile, file: string, source: string): boolean {
+  const body = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start).body : ''
+  return (!!parsed.script && (hasStatements(body) || parsed.events.length > 0 || needsBrowser(parsed.nodes))) || parsed.inputs.some((i) => i.model)
+}
+
 function needsBrowser(nodes: TemplateNode[]): boolean {
   return nodes.some((n) => {
     const kids: TemplateNode[][] = []
@@ -106,10 +115,8 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
   const outer = outerIndexIn(parsed.nodes)
   if (outer) fail(outer.message, outer.start)
   const split = parsed.script ? splitImports(parsed.script.code, file, source, parsed.script.start) : { imports: [], body: '' }
-  // An island: it has a script with code (more than imports, and the types and props()/context() declarations that are
-  // spaces by now), events it sends, or a @model input (which it writes, even from an event handler alone).
   // let: off while a fill that receives data inside an island is lowered, as plain server HTML (#472).
-  let stateful = (!!parsed.script && (hasStatements(split.body) || parsed.events.length > 0 || needsBrowser(parsed.nodes))) || parsed.inputs.some((i) => i.model)
+  let stateful = isIsland(parsed, file, source)
   // A component sends its events from its script (#442).
   if (parsed.events.length && !parsed.script) fail('@event needs a <script> that sends it with emit(\'name\', value)', parsed.events[0]!.start)
   // Context (#465): an island has no incoming context in the browser, so it can't read any yet.
