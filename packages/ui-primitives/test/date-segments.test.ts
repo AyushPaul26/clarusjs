@@ -44,7 +44,7 @@ test('#725: separators are the same whatever the ICU: a narrow no-break space (n
   const real = Intl.DateTimeFormat.prototype.formatToParts
   Intl.DateTimeFormat.prototype.formatToParts = function (d) { return real.call(this, d).map((p) => (p.type === 'literal' ? { ...p, value: p.value.replace(' ', ' ') } : p)) }
   try {
-    expect(timeOrder('en-US').map((p) => (p.type === 'literal' ? p.text : p.type)).join('')).toBe('hour:minute dayPeriod')
+    expect(timeOrder('en-US', false).map((p) => (p.type === 'literal' ? p.text : p.type)).join('')).toBe('hour:minute dayPeriod')
   } finally {
     Intl.DateTimeFormat.prototype.formatToParts = real
   }
