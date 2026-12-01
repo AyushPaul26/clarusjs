@@ -54,6 +54,21 @@ test('review: clarusjs\'s own markers can\'t be passed (data-cl-*, cl-*): they w
   expect(await r({ 'data-cl-e': '0', 'data-cl-u': '1', 'data-cl-path': 'x', 'data-ok': '1' })).toBe('<main data-ok="1">page</main>')
 })
 
+test('#720: the same @if / @else root with its inputs in the script form (props()): a declaring script is no island, so they land', async () => {
+  for (const script of [
+    "<script lang=\"ts\">\n  const props = props<{ href?: string }>(() => ({ href: '' }))\n</script>\n",
+    "<script lang=\"ts\">\n  const { href = '' } = props<{ href?: string }>()\n</script>\n",
+  ]) {
+    const ref = script.includes('const props') ? 'props.href' : 'href'
+    const child = `${script}@if (${ref}) {\n  <a [href]="${ref}" data-part="b"><slot /></a>\n} @else {\n  <button type="button" data-part="b"><slot /></button>\n}\n`
+    const button = await render(child, "@import child from './child.tscl'\n<child aria-pressed=\"true\">x</child>\n")
+    expect(tag(button, 'button'), ref).toBe('<button type="button" data-part="b" aria-pressed="true">')
+  }
+  // An island's branches still get none: its browser render doesn't have the passed attributes.
+  const island = await render("<script lang=\"ts\">\n  let open = state(false)\n</script>\n@if (open) {\n  <a href=\"/x\">open</a>\n} @else {\n  <button type=\"button\" (click)=\"open = true\">closed</button>\n}\n", "@import child from './child.tscl'\n<child data-x=\"1\" />\n")
+  expect(island).not.toContain('data-x')
+})
+
 test('a top-level @if / @else with one element in each branch: the passed attributes land on the branch shown', async () => {
   const child = "@input href: string = ''\n@if (href) {\n  <a [href]=\"href\" data-part=\"b\"><slot /></a>\n} @else {\n  <button type=\"button\" data-part=\"b\"><slot /></button>\n}\n"
   const link = await render(child, "@import child from './child.tscl'\n<child href=\"/d\" aria-pressed=\"true\" data-x=\"1\" style=\"margin: 0\">x</child>\n")
