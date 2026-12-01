@@ -1,0 +1,42 @@
+{{-- Recipe: TypeScript in an island. Types for the data, a union where another language would use an enum, and state
+  typed where inference can't tell (an empty list). --}}
+<script lang="ts">
+  import type { Todo } from '../recipe-types.ts'
+  // A union and its values, instead of an enum (an enum needs generated code; this is types only).
+  const FILTERS = ['all', 'open', 'done'] as const
+  type Filter = (typeof FILTERS)[number]
+
+  let todos = state<Todo[]>([])
+  let filter = state<Filter>('all')
+  let draft = state('')
+  const shown = derived((): Todo[] => todos.filter((t) => filter === 'all' || (filter === 'done') === t.done))
+
+  function add(): void {
+    const text = draft.trim()
+    if (!text) return
+    todos = [...todos, { id: todos.length + 1, text, done: false }]
+    draft = ''
+  }
+  const toggle = (id: number): void => {
+    todos = todos.map((t) => (t.id === id ? { ...t, done: !t.done } : t))
+  }
+</script>
+
+<div class="api-todo-app">
+  <form class="api-todo" (submit)="$event.preventDefault(); add()">
+    <input aria-label="New to-do" [value]="draft" (input)="draft = $event.target.value" placeholder="Add a to-do" />
+    <button type="submit">Add</button>
+  </form>
+  <p class="api-filters">
+    @for (f of FILTERS; track f) {
+      <button type="button" [aria-pressed]="filter === f ? 'true' : 'false'" (click)="filter = f">{{ f }}</button>
+    }
+  </p>
+  <ul class="api-list">
+    @for (t of shown; track t.id) {
+      <li><label><input type="checkbox" [checked]="t.done" (change)="toggle(t.id)" /> {{ t.text }}</label></li>
+    } @empty {
+      <li class="api-empty">Nothing here.</li>
+    }
+  </ul>
+</div>

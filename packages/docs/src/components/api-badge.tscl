@@ -1,0 +1,27 @@
+{{-- Recipe: required, optional and defaulted props, each documented. Declarations only, so nothing ships. --}}
+<script lang="ts">
+  interface Props {
+    /** What the badge says. Required: a badge without words is no badge. */
+    label: string
+    /** A number after the label, such as unread messages. Optional: left out, nothing shows. */
+    count?: number
+    /** Its colour. Defaulted: most badges are neutral. */
+    tone?: 'neutral' | 'success' | 'danger'
+  }
+  const props = props<Props>(() => ({ tone: 'neutral' }))
+</script>
+
+<span class="api-badge" [data-tone]="props.tone">
+  {{ props.label }}
+  @if (props.count !== undefined) {
+    <b>{{ props.count }}</b>
+  }
+</span>
+
+<style>
+  .api-badge { display: inline-flex; gap: 6px; align-items: center; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--rule); }
+  /* readable on both themes (the theme sets color-scheme) */
+  .api-badge[data-tone='success'] { border-color: currentColor; color: light-dark(#1a7f37, #3fb950); }
+  .api-badge[data-tone='danger'] { border-color: currentColor; color: light-dark(#cf222e, #ff7b72); }
+  .api-badge b { font-variant-numeric: tabular-nums; }
+</style>
