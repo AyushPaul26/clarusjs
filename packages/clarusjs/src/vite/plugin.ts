@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync,
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { isRunnableDevEnvironment, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
+import { isFileLoadingAllowed, isRunnableDevEnvironment, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
 import { compile, scopeId, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { autoImport, COMPONENT_DIRS, componentIndex, type ComponentNames } from '../compiler/components.ts'
@@ -870,6 +870,8 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       // A component's stylesheet in dev (#728): its compiled CSS; Vite's CSS pipeline takes it from here.
       if (styleRe.test(id)) {
         const file = id.replace(/\?.*$/, '').slice(0, -STYLE_SUFFIX.length)
+        // Read only what the dev server may serve (server.fs.allow): an /@fs/ URL can name any path on disk.
+        if (this.environment.mode === 'dev' && !isFileLoadingAllowed(this.environment.config, file)) this.error(`clarusjs: ${file} is outside server.fs.allow`)
         this.addWatchFile(file)
         return componentCss(root, files, file)
       }

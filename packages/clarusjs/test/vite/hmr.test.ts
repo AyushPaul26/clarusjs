@@ -189,3 +189,19 @@ test('#728 dev: a style-only edit to an island updates its stylesheet without sw
     await s.close()
   }
 }, 30_000)
+
+test('#728 dev: a component stylesheet outside server.fs.allow is never served (no reading .tscl files elsewhere on disk)', async () => {
+  const outside = mkdtempSync(resolve(tmpdir(), 'clarus-outside-'))
+  writeFileSync(resolve(outside, 'secret.tscl'), '<p>x</p>\n<style>\n  p { color: rgb(6, 6, 6); }\n</style>\n')
+  const st = app()
+  const s = await createServer({ root: st.root, configFile: false, customLogger: quiet, plugins: [clarusjs()], server: { port: 0, fs: { allow: [st.root] } } })
+  await s.listen()
+  try {
+    const address = s.httpServer!.address()
+    const url = `http://localhost:${typeof address === 'object' && address ? address.port : 0}`
+    const res = await fetch(`${url}/@fs${normalizePath(resolve(outside, 'secret.tscl'))}.css`, { headers: { accept: 'text/css' } })
+    expect(await res.text()).not.toMatch(/rgb\(6, 6, 6\)/)
+  } finally {
+    await s.close()
+  }
+}, 30_000)
