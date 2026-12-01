@@ -3,16 +3,18 @@
   follows the URL's #step (the header's segments link there), and after the last step goes to the next lesson.
   It reveals itself (and the one-step view) when it attaches: without JavaScript the lesson is a plain page.
 --}}
-@input lesson: string = ''
-@input prev: string = ''
-@input next: string = ''
-@input leave: string = '/'
-@input layout: 'split' | 'stacked' = 'split'
 
-<script>
-  import { answer, finish, load, save, step } from './progress.ts'
+<script lang="ts">
+  import { answer, finish, load, save, step, type Progress } from './progress.ts'
+  const props = props<{
+    lesson?: string
+    prev?: string
+    next?: string
+    leave?: string
+    layout?: 'split' | 'stacked'
+  }>(() => ({ lesson: '', prev: '', next: '', leave: '/', layout: 'split' }))
   // Progress lives in this browser; the XP chip and the progress page listen for learn:progress.
-  function record(update) {
+  function record(update: (p: Progress) => Progress): void {
     save(update(load()))
     window.dispatchEvent(new Event('learn:progress'))
   }
@@ -25,7 +27,7 @@
   let title = state('')
   let text = state('')
   const bar = () => document.querySelector('.lesson-bar')
-  function verdict(kind, heading, detail) {
+  function verdict(kind: string, heading: string, detail: string): void {
     result = kind
     title = heading
     text = detail
@@ -33,7 +35,7 @@
     bar()?.classList.toggle('bad', kind === 'bad')
   }
   const steps = () => [...document.querySelectorAll('main .step')].filter((el) => el instanceof HTMLElement)
-  function show(i, focus) {
+  function show(i: number, focus: boolean): void {
     const all = steps()
     if (!all.length) return
     current = Math.max(0, Math.min(i, all.length - 1))
@@ -60,7 +62,7 @@
     }
   }
   // The step a #hash points into: its own heading, or anything inside it.
-  const indexOf = (hash) => {
+  const indexOf = (hash: string): number => {
     const id = decodeURIComponent(hash.slice(1))
     return id
       ? steps().findIndex((s) => s.getAttribute('aria-labelledby') === id || s.querySelector('#' + CSS.escape(id)))
@@ -68,7 +70,7 @@
   }
   function back() {
     if (current > 0) show(current - 1, true)
-    else if (prev) location.href = prev
+    else if (props.prev) location.href = props.prev
   }
   function forward() {
     if (checking) {
@@ -79,15 +81,15 @@
     }
     const id = steps()[current]?.getAttribute('aria-labelledby')
     if (current < total - 1) {
-      if (id) record((p) => step(p, lesson, id))
+      if (id) record((p) => step(p, props.lesson, id))
       show(current + 1, true)
     } else {
-      record((p) => finish(id ? step(p, lesson, id) : p, lesson))
-      location.href = next || leave
+      record((p) => finish(id ? step(p, props.lesson, id) : p, props.lesson))
+      location.href = props.next || props.leave
     }
   }
   // Each step's code and results (code blocks, .result) go in a side column, its text in the main one ('split').
-  function split(step) {
+  function split(step: Element): void {
     const side = [...step.children].filter((el) => el.matches('.code-block, .sample, pre, .result'))
     if (!side.length || step.classList.contains('split')) return
     const text = document.createElement('div')
@@ -99,7 +101,7 @@
     step.classList.add('split')
   }
   if (typeof document !== 'undefined' && steps().length) {
-    if (layout === 'split') steps().forEach(split)
+    if (props.layout === 'split') steps().forEach(split)
     document.body.classList.add('one-step')
     const lessonBar = document.querySelector('.lesson-bar')
     if (lessonBar instanceof HTMLElement) lessonBar.hidden = false
@@ -125,7 +127,7 @@
       const { ok, done, text: detail } = event.detail
       if (!done) return verdict('', 'Pick an answer', detail)
       const quiz = event.target.dataset.quiz
-      record((p) => answer(p, lesson + '#' + quiz, ok))
+      record((p) => answer(p, props.lesson + '#' + quiz, ok))
       checking = !!steps()[current].querySelector('[data-quiz]:not([data-answered])')
       verdict(ok ? 'ok' : 'bad', ok ? 'Correct!' : 'Not quite', detail)
     })
@@ -134,7 +136,7 @@
 </script>
 
 <div class="lesson-actions">
-  <button type="button" class="back" (click)="back()" [disabled]="current === 0 && !prev">Back</button>
+  <button type="button" class="back" (click)="back()" [disabled]="current === 0 && !props.prev">Back</button>
   <div class="feedback" role="status">
     @if (title) {
       <p class="feedback-title">{{ title }}</p>
@@ -143,5 +145,5 @@
       <p class="feedback-title">Step {{ current + 1 }} of {{ total }}: {{ name }}</p>
     }
   </div>
-  <button type="button" class="primary" (click)="forward()">@if (checking) {Check} @else if (total && current === total - 1) {@if (next) {Next lesson} @else {Finish}} @else {Continue}</button>
+  <button type="button" class="primary" (click)="forward()">@if (checking) {Check} @else if (total && current === total - 1) {@if (props.next) {Next lesson} @else {Finish}} @else {Continue}</button>
 </div>

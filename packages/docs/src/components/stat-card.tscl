@@ -1,25 +1,27 @@
 {{-- A dashboard card: its stat comes from the shared batch, so cards on one page make one request. --}}
-@input key: string
-@input label: string
-@input money: boolean = false
 
-<script>
+<script lang="ts">
   import { resource } from 'clarusjs/fetch'
   import { stats } from '~/stores/dashboard.ts'
-  const stat = resource(() => stats.get(key))
+  const props = props<{
+    key: string
+    label: string
+    money?: boolean
+  }>(() => ({ money: false }))
+  const stat = resource(() => stats.get(props.key))
   function show(v) {
-    return (money ? '$' : '') + v.toLocaleString('en-US')
+    return (props.money ? '$' : '') + v.toLocaleString('en-US')
   }
 </script>
 
-<div class="stat-card" id="stat-{{ key }}">
-  <p class="stat-label">{{ label }}</p>
+<div class="stat-card" id="stat-{{ props.key }}">
+  <p class="stat-label">{{ props.label }}</p>
   @if (stat.value !== undefined) {
     <p class="stat-value">{{ show(stat.value) }}</p>
   } @else if (stat.error) {
-    <p class="stat-value stat-muted">Couldn't load {{ key }}</p>
+    <p class="stat-value stat-muted">Couldn't load {{ props.key }}</p>
   } @else {
-    <p class="stat-value stat-muted">Loading {{ key }}…</p>
+    <p class="stat-value stat-muted">Loading {{ props.key }}…</p>
   }
 </div>
 

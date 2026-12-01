@@ -1,15 +1,20 @@
-@import { href } from 'clarusjs/navigation'
-@import type { Step } from '~/tour.ts'
-@input step: string
-@input current: Step
-@input total: number
+<script lang="ts">
+  import { href } from 'clarusjs/navigation'
+  import type { Step } from '~/tour.ts'
+  const props = props<{
+    step: string
+    current: Step
+    total: number
+  }>()
+</script>
+
 {{-- Wrapped in ./+layout.tscl, the folder's layout. --}}
 
-<p class="eyebrow-step">Step {{ step }} of {{ total }}</p>
-<h1>{{ current.title }}</h1>
-<p class="lead">{{ current.text }}</p>
-<nav class="tour" aria-label="Tour">@if (current.n > 1) {<a class="prev" [href]="href('/tour/[step]', { step: String(current.n - 1) })">← Step {{ current.n - 1 }}</a>} @if (current.n < total) {<a class="next" [href]="href('/tour/[step]', { step: String(current.n + 1) })">Step {{ current.n + 1 }} →</a>} @else {<a class="next" href="/guide/client-routes">Back to the guide</a>}</nav>
+<p class="eyebrow-step">Step {{ props.step }} of {{ props.total }}</p>
+<h1>{{ props.current.title }}</h1>
+<p class="lead">{{ props.current.text }}</p>
+<nav class="tour" aria-label="Tour">@if (props.current.n > 1) {<a class="prev" [href]="href('/tour/[step]', { step: String(props.current.n - 1) })">← Step {{ props.current.n - 1 }}</a>} @if (props.current.n < props.total) {<a class="next" [href]="href('/tour/[step]', { step: String(props.current.n + 1) })">Step {{ props.current.n + 1 }} →</a>} @else {<a class="next" href="/guide/client-routes">Back to the guide</a>}</nav>
 <tour-keys
-  [prev]="current.n > 1 ? href('/tour/[step]', { step: String(current.n - 1) }) : ''"
-  [next]="current.n < total ? href('/tour/[step]', { step: String(current.n + 1) }) : ''"
+  [prev]="props.current.n > 1 ? href('/tour/[step]', { step: String(props.current.n - 1) }) : ''"
+  [next]="props.current.n < props.total ? href('/tour/[step]', { step: String(props.current.n + 1) }) : ''"
 />

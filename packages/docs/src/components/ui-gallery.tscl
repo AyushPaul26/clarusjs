@@ -18,9 +18,12 @@
 @import uiMenuTrigger from '@clarusjs/ui-primitives/menu-trigger.tscl'
 @import uiMenuList from '@clarusjs/ui-primitives/menu-list.tscl'
 @import uiMenuItem from '@clarusjs/ui-primitives/menu-item.tscl'
-@input part: 'dialog' | 'popover' | 'accordion' | 'switch' | 'field' | 'select' | 'combobox' | 'radio' | 'tooltip' | 'menu'
 
-<script>
+<script lang="ts">
+  const props = props<{
+    part: 'dialog' | 'popover' | 'accordion' | 'switch' | 'field' | 'select' | 'combobox' | 'radio' | 'tooltip' | 'menu'
+  }>()
+
   let on = state(true)
   let agreed = state(false)
   let name = state('')
@@ -39,8 +42,8 @@
   ]
 </script>
 
-<div class="ui-gallery" [data-gallery]="part">
-  @if (part === 'dialog') {
+<div class="ui-gallery" [data-gallery]="props.part">
+  @if (props.part === 'dialog') {
     <uiDialogTrigger target="gallery-dialog">Delete file…</uiDialogTrigger>
     <uiDialog id="gallery-dialog">
       @slot('title') {
@@ -49,10 +52,10 @@
       <p>It can't be undone.</p>
       <uiDialogClose target="gallery-dialog">Cancel</uiDialogClose>
     </uiDialog>
-  } @else if (part === 'popover') {
+  } @else if (props.part === 'popover') {
     <uiPopoverTrigger target="gallery-popover">Share</uiPopoverTrigger>
     <uiPopover id="gallery-popover" side="bottom" align="start">Copy the link, or send it by email.</uiPopover>
-  } @else if (part === 'accordion') {
+  } @else if (props.part === 'accordion') {
     <uiAccordionItem group="gallery-faq" [open]="true">
       @slot('trigger') {
         Is it free?
@@ -65,11 +68,11 @@
       }
       No: it's a details element.
     </uiAccordionItem>
-  } @else if (part === 'switch') {
+  } @else if (props.part === 'switch') {
     <uiSwitch label="Notifications" [(checked)]="on" />
     <uiCheckbox label="I agree to the terms" [(checked)]="agreed" />
     <p class="gallery-out">Notifications {{ on ? 'on' : 'off' }}, terms {{ agreed ? 'agreed' : 'not agreed' }}.</p>
-  } @else if (part === 'field') {
+  } @else if (props.part === 'field') {
     <uiField
       id="gallery-name"
       label="Name"
@@ -77,10 +80,10 @@
       [error]="name.trim() ? '' : 'Enter your name.'"
       [(value)]="name"
     />
-  } @else if (part === 'select') {
+  } @else if (props.part === 'select') {
     <uiSelect id="gallery-size" label="Size" [options]="sizes" [(value)]="size" />
     <p class="gallery-out">Size: {{ size }}</p>
-  } @else if (part === 'menu') {
+  } @else if (props.part === 'menu') {
     <uiMenu id="gallery-menu" (select)="picked = $event">
       <uiMenuTrigger>Actions</uiMenuTrigger>
       <uiMenuList>
@@ -91,10 +94,10 @@
       </uiMenuList>
     </uiMenu>
     <p class="gallery-out">Picked: {{ picked }}</p>
-  } @else if (part === 'tooltip') {
+  } @else if (props.part === 'tooltip') {
     <uiTooltipTrigger target="gallery-tip">Copy link</uiTooltipTrigger>
     <uiTooltip id="gallery-tip">Copies the page's address</uiTooltip>
-  } @else if (part === 'radio') {
+  } @else if (props.part === 'radio') {
     <uiRadioGroup name="gallery-size" label="Size" [(value)]="size">
       <uiRadio value="s" label="Small" />
       <uiRadio value="m" label="Medium" />
