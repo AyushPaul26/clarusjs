@@ -19,6 +19,7 @@
 @import '~/registry/swipe.css'
 @import '~/registry/virtual-list.css'
 @import '~/registry/virtual-grid.css'
+@import '~/registry/form.css'
 @import '~/registry/context-menu.css'
 @import '~/registry/editor.css'
 @import uiCheckbox from '~/registry/checkbox.tscl'
@@ -40,6 +41,7 @@
 @import uiPreviewCard from '@clarusjs/ui-primitives/preview-card.tscl'
 @import uiPreviewCardTrigger from '@clarusjs/ui-primitives/preview-card-trigger.tscl'
 @import uiMenubar from '@clarusjs/ui-primitives/menubar.tscl'
+@import uiFormErrors from '@clarusjs/ui-primitives/form-errors.tscl'
 @import uiSortableList from '@clarusjs/ui-primitives/sortable-list.tscl'
 @import uiNavMenu from '@clarusjs/ui-primitives/nav-menu.tscl'
 @import uiNavMenuTrigger from '@clarusjs/ui-primitives/nav-menu-trigger.tscl'
@@ -116,6 +118,7 @@
     <uiCombobox [id]="'p-many'" [label]="'Fruits'" [options]="fruits" [multiple]="true" [values]="['apple', 'pear']" />
   </div>
   <div data-sample="chip-input"><uiChipInput id="p-tags" label="Tags" [values]="['css', 'html']" /></div>
+  <div data-sample="form"><uiFormErrors [errors]="[{ path: 'a', message: 'Enter a' }]" /></div>
   <div data-sample="virtual-grid"><div data-part="virtual-grid" role="grid" aria-label="Sample" tabindex="0"><div role="rowgroup" data-part="grid-header"><div role="row"><div role="columnheader" style="width: 96px">A</div></div></div><div role="rowgroup"><div role="row"><div role="gridcell" data-row="0" data-col="0" tabindex="-1" style="width: 96px">1</div></div></div></div></div>
   <div data-sample="virtual-list"><div data-part="virtual-list" role="region" aria-label="Sample" tabindex="0"><ul><li data-index="0" tabindex="-1">One</li><li data-index="1" tabindex="-1">Two</li></ul></div></div>
   <div data-sample="swipe"><div data-swipe="x">Row</div><div data-swipe="y" data-swiping="">Sheet</div></div>

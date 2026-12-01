@@ -44,13 +44,15 @@ function pathOf(field: Element, root: Element): string {
     if (through) { through += openSlots(here); continue }
     through += openSlots(here)
     let part = here.getAttribute('data-cl-path')
-    if (part?.startsWith('@')) {
+    // @x is the field's own component's @model x: the island that owns it (#465: not one holding it in a slot). That
+    // island's binding can be another @model, a component passing its own on (#691: a Field wrapping a Field): again.
+    let at: Element = here
+    while (part?.startsWith('@')) {
       const [model, ...rest] = part.slice(1).split('.')
-      // @x is the field's own component's @model x: the island that owns it (#465: not one holding it in a slot).
-      const island = owner(here)
+      const island = owner(at)
       if (!island?.hasAttribute(`data-cl-path-${model}`)) return ''
       part = [island.getAttribute(`data-cl-path-${model}`), ...rest].filter(Boolean).join('.')
-      el = island
+      el = at = island
       through = openSlots(island)
     }
     if (part) parts.unshift(part)

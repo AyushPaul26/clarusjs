@@ -503,3 +503,10 @@ test('#689 date field and time field, right to left: ← moves to the next segme
     document.body.removeAttribute('dir')
   }
 })
+
+test('#691 form errors: a link focuses its field', async () => {
+  await mounted('form-errors', { errors: [{ path: 'email', message: 'Enter an email' }], ids: { email: 'acct-email' } })
+  document.body.insertAdjacentHTML('beforeend', '<input id="acct-email" />')
+  ;(document.querySelector('[data-part="form-errors"] a') as HTMLElement).click()
+  expect(document.activeElement?.id).toBe('acct-email')
+})

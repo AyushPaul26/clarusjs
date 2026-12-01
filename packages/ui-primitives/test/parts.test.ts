@@ -418,3 +418,10 @@ test('#685 sortable list: a named list (one drop zone) of draggable, focusable i
   expect([...html.matchAll(/<li data-part="sortable-item" data-drag="(\w)" tabindex="0">(\w+)</g)].map((m) => `${m[1]}=${m[2]}`)).toEqual(['b=Beta', 'a=Alpha'])
   expect(statefulOf('sortable-list')).toBe(true)
 })
+
+test('#691 form errors: hidden without errors; with them an alert listing each message as a link to its field', async () => {
+  expect(await render('form-errors', { errors: [] })).toBe('<div data-part="form-errors" role="alert" tabindex="-1" hidden></div>')
+  expect(statefulOf('form-errors')).toBe(true) // its links focus their fields
+  const html = await render('form-errors', { errors: [{ path: 'email', message: 'Enter an email' }, { path: 'name', message: 'Enter your name' }], ids: { email: 'acct-email' } })
+  expect(html).toContain('<p data-part="form-errors-title">There is a problem</p><ul><li><a href="#acct-email">Enter an email</a></li><li><a href="#name">Enter your name</a></li></ul>')
+})
