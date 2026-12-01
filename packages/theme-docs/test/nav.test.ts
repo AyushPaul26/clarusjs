@@ -1,6 +1,6 @@
 // The lesson helpers in nav.ts.
 import { expect, test } from 'vitest'
-import { lessonOf, type Section, type ThemeConfig } from '../src/nav.ts'
+import { lessonOf, lessonLayoutOf, type Section, type ThemeConfig } from '../src/nav.ts'
 
 test("#168: leave goes to the section's own page, or home when the section's link is one of its lessons", () => {
   const lessons = [{ title: 'A', href: '/learn/a' }, { title: 'B', href: '/learn/b' }]
@@ -10,4 +10,14 @@ test("#168: leave goes to the section's own page, or home when the section's lin
   expect(lessonOf(section('/learn/a'), '/learn/a').leave).toBe('/')
   // A Learn section (config.learn) leads to its progress page.
   expect(lessonOf({ ...section('/learn/a'), learn: { section: 'tour', progress: '/learn/progress' } }, '/learn/a').leave).toBe('/learn/progress')
+})
+
+test('#658: lessonLayoutOf: frontmatter wins, then config, then split', () => {
+  const config = (layout?: string) => ({ sections: [], learn: { section: 'learn', progress: '/learn/progress', ...(layout ? { layout } : {}) } }) as unknown as ThemeConfig
+  expect(lessonLayoutOf(config('stacked'), { lessonLayout: 'split-reverse' })).toBe('split-reverse')
+  expect(lessonLayoutOf(config('stacked'), { lessonLayout: 'stacked-reverse' })).toBe('stacked-reverse')
+  expect(lessonLayoutOf(config('stacked'), { lessonLayout: 'sideways' })).toBe('stacked')
+  expect(lessonLayoutOf(config('stacked'), undefined)).toBe('stacked')
+  expect(lessonLayoutOf(config(), {})).toBe('split')
+  expect(lessonLayoutOf({ sections: [] } as unknown as ThemeConfig, { lessonLayout: 'split' })).toBe('split')
 })

@@ -63,9 +63,11 @@ export type ThemeConfig = {
   /**
    * Learn: the section whose pages are lessons, and its progress page (not a lesson). Progress, XP and badges are
    * kept in the browser (localStorage); an XP chip shows in lesson headers and on the section's pages. `layout`: from
-   * 1024px a step's code goes in a side column beside its text (`'split'`, the default); `'stacked'` keeps it inline.
+   * 1024px a step's code goes in a side column beside its text (`'split'`, the default; `'split-reverse'` puts it on
+   * the left); `'stacked'` keeps it inline; `'stacked-reverse'` puts it under the step's heading, above the text. A
+   * lesson can pick its own with frontmatter `lessonLayout:`.
    */
-  learn?: { section: string; progress: string; layout?: 'split' | 'stacked' }
+  learn?: { section: string; progress: string; layout?: LessonLayout }
   /** A search button (and Ctrl/⌘K, /) in the header; the index comes from the themeDocs() Vite plugin. */
   search?: boolean
   /**
@@ -181,4 +183,14 @@ export function lessonOf(config: ThemeConfig, path: string): { leave: string; pr
     label: section ? `${section.title} · Lesson ${i + 1} of ${items.length}` : '',
     total: items.length,
   }
+}
+
+/** How a lesson places each step's code: beside the text (split) or in line with it (stacked), either way round. */
+export type LessonLayout = 'split' | 'split-reverse' | 'stacked' | 'stacked-reverse'
+const LESSON_LAYOUTS: readonly string[] = ['split', 'split-reverse', 'stacked', 'stacked-reverse']
+
+/** A lesson's layout: its frontmatter's `lessonLayout` when valid, else the site's `learn.layout`, else 'split'. */
+export function lessonLayoutOf(config: ThemeConfig, frontmatter?: Record<string, unknown>): LessonLayout {
+  const own = frontmatter?.lessonLayout
+  return typeof own === 'string' && LESSON_LAYOUTS.includes(own) ? (own as LessonLayout) : config.learn?.layout ?? 'split'
 }
