@@ -1,6 +1,10 @@
-@input text: string
+<script lang="ts">
+  const props = props<{
+    text: string
+  }>()
+</script>
 
-<span class="pill">{{ text }}</span>
+<span class="pill">{{ props.text }}</span>
 
 <style scoped>
   :scope {

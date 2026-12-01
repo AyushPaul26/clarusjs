@@ -1,10 +1,14 @@
 @import docsLayout from '~/layouts/docs.tscl'
 @import docsCallout from '@clarusjs/theme-docs/callout.tscl'
-@input name: string = ''
-@input renderedAt: string = ''
-@input agent: string = ''
-@input pillHtml: string = ''
-@input built: any = ''
+<script lang="ts">
+  const props = props<{
+    name?: string
+    renderedAt?: string
+    agent?: string
+    pillHtml?: string
+    built?: any
+  }>(() => ({ name: '', renderedAt: '', agent: '', pillHtml: '', built: '' }))
+</script>
 
 <docsLayout
   [title]="'Server demo'"
@@ -18,19 +22,19 @@
 
   <form class="playground" method="get" action="/playground">
     <label for="name">Your name</label>
-    <input id="name" name="name" [value]="name" maxlength="60" autocomplete="off" />
+    <input id="name" name="name" [value]="props.name" maxlength="60" autocomplete="off" />
     <button type="submit">Render again</button>
   </form>
 
   <dl class="facts">
     <dt>Greeting</dt>
-    <dd id="greeting">@if (name) {Hello, {{ name }}!} @else {Hello! Type a name and render again.}</dd>
+    <dd id="greeting">@if (props.name) {Hello, {{ props.name }}!} @else {Hello! Type a name and render again.}</dd>
     <dt>Rendered at</dt>
     <dd id="rendered-at">
-      <time [datetime]="renderedAt">{{ renderedAt }}</time>
+      <time [datetime]="props.renderedAt">{{ props.renderedAt }}</time>
     </dd>
     <dt>Your browser</dt>
-    <dd id="agent">{{ agent }}</dd>
+    <dd id="agent">{{ props.agent }}</dd>
   </dl>
 
   <h2>Rendering a view by name</h2>
@@ -39,7 +43,7 @@
     <code>render('components/pill', {{ '{' }} text {{ '}' }})</code> from <code>clarusjs/views</code>. Here is the HTML
     it returned, shown as text:
   </p>
-  <pre tabindex="0"><code id="pill-html">{{ pillHtml }}</code></pre>
+  <pre tabindex="0"><code id="pill-html">{{ props.pillHtml }}</code></pre>
 
   <h2>Building HTML with h()</h2>
   <p>
@@ -47,7 +51,7 @@
     <code>pill</code> and an <code>em</code>. Its result goes in the page with <code>{{ '{{' }} built {{ '}}' }}</code>,
     as HTML: <code>h()</code> escaped every piece of text it was given.
   </p>
-  <div id="h-built">{{ built }}</div>
+  <div id="h-built">{{ props.built }}</div>
 
   <docsCallout [type]="'info'"
     >@slot('title') {How it works}

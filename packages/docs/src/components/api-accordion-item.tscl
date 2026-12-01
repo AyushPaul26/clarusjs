@@ -1,0 +1,22 @@
+{{-- Recipe: one accordion item. It reads which item is open from its accordion, so the page doesn't pass it to each. --}}
+<script lang="ts">
+  import { accordionKey } from '../context-keys.ts'
+  const props = props<{
+    /** Its name, which the accordion's open matches. */
+    name: string
+    /** The line that opens and closes it. */
+    title: string
+  }>()
+  const open = context(accordionKey, () => '')
+</script>
+
+<details class="api-accordion-item" [open]="open === props.name">
+  <summary>{{ props.title }}</summary>
+  <div><slot /></div>
+</details>
+
+<style scoped>
+  .api-accordion-item + .api-accordion-item { border-top: 1px solid var(--rule); }
+  .api-accordion-item summary { padding: 8px 12px; cursor: pointer; font-weight: 600; }
+  .api-accordion-item div { padding: 0 12px 8px; }
+</style>

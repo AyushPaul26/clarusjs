@@ -1,10 +1,14 @@
 {{-- The view transitions demo's card: the same view-transition-name on both demo pages, small on one, wide on the
      other, so the browser moves and resizes it between them as the page changes. No JavaScript of its own. --}}
-@input size: string = 'small'
+<script lang="ts">
+  const props = props<{
+    size?: string
+  }>(() => ({ size: 'small' }))
+</script>
 
-<figure class="vt-card" [data-size]="size">
+<figure class="vt-card" [data-size]="props.size">
   <span class="vt-card-mark" aria-hidden="true">◆</span>
-  <figcaption>{{ size === 'small' ? 'A small card' : 'The same card, wide' }}</figcaption>
+  <figcaption>{{ props.size === 'small' ? 'A small card' : 'The same card, wide' }}</figcaption>
 </figure>
 
 <style scoped>

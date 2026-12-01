@@ -1,9 +1,13 @@
 {{-- The newest clarusjs release, from the changelog. Its data comes from its own loader (latest-release.load.ts): the
 page that shows it doesn't pass anything. --}}
-@input version: string = ''
-@input changes: number = 0
+<script lang="ts">
+  const props = props<{
+    version?: string
+    changes?: number
+  }>(() => ({ version: '', changes: 0 }))
+</script>
 
 <p class="latest-release">
-  Latest: <a [href]="'/releases/' + version">clarusjs {{ version }}</a
-  >, with {{ changes }} changes.
+  Latest: <a [href]="'/releases/' + props.version">clarusjs {{ props.version }}</a
+  >, with {{ props.changes }} changes.
 </p>

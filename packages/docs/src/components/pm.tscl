@@ -1,11 +1,13 @@
 {{-- Commands as tabs for pnpm, npm, yarn and bun. Every group on the page follows the same choice, and it is remembered. --}}
 @import copyButton from '@clarusjs/theme-docs/copy.tscl'
-@input commands: string[]
 
-<script>
+<script lang="ts">
   import { pm } from '~/stores/pm.ts'
   import { managers, command } from '~/pm.ts'
   import { browser } from 'clarusjs/runtime'
+  const props = props<{
+    commands: string[]
+  }>()
   let manager = shared(pm)
   function pick(m) {
     manager = m
@@ -24,6 +26,6 @@
 
 <div class="sample pm">
   <div class="pm-tabs" role="tablist" aria-label="Package manager">@for (m of managers; track m) {<button type="button" role="tab" [aria-selected]="manager === m ? 'true' : 'false'" (click)="pick(m)">{{ m }}</button>}</div>
-  <pre tabindex="0"><code>{{ commands.map((c) => command(manager, c)).join('\n') }}</code></pre>
+  <pre tabindex="0"><code>{{ props.commands.map((c) => command(manager, c)).join('\n') }}</code></pre>
   <copyButton attach="interaction" />
 </div>

@@ -1,0 +1,64 @@
+// clarusjs migrate: directives into the script form. Each case must compile and render as the original did.
+import { expect, test } from 'vitest'
+import { compile } from '../../src/compiler/index.ts'
+import { migrate } from '../../src/cli/migrate.ts'
+import { importCode } from '../helpers.ts'
+
+let n = 0
+const render = async (src: string, props: object) => (await importCode(compile(src, { file: 'c.tscl', target: 'server', clientUrl: '/c.js' }).code, `migrate-${n++}`)).render(props)
+const same = async (src: string, props: object) => {
+  const { code } = migrate(src, 'c.tscl')
+  expect(code).not.toMatch(/^@(input|model|event|type|interface) /m)
+  expect(await render(code, props)).toBe(await render(src, props))
+  return code
+}
+
+test('a static component: inputs with docs and defaults become props(), reads become props.name', async () => {
+  const src = "{{-- A badge. --}}\n/** What it says. */\n@input label: string\n@input tone: 'a' | 'b' = 'a'\n\n<span [data-tone]=\"tone\">{{ label }}</span>\n"
+  const code = await same(src, { label: 'Hi' })
+  expect(code).toBe("{{-- A badge. --}}\n<script lang=\"ts\">\n  const props = props<{\n    /** What it says. */\n    label: string\n    tone?: 'a' | 'b'\n  }>(() => ({ tone: 'a' }))\n</script>\n\n<span [data-tone]=\"props.tone\">{{ props.label }}</span>\n")
+  expect(compile(code, { file: 'c.tscl', target: 'client' }).code.trim()).toBe('export {}') // still static
+})
+
+test('shadowing: a loop item, a slot parameter and a function parameter named like an input stay as they are', async () => {
+  const src = "@input item: string\n@input list: string[]\n<script>\n  const f = (item) => item + '!'\n  const g = () => f(item)\n  let n = state(0)\n</script>\n<p>{{ g() }}</p>\n@for (item of list; track item) { <i>{{ item }}</i> }\n"
+  const code = await same(src, { item: 'x', list: ['a', 'b'] })
+  expect(code).toContain("const f = (item) => item + '!'")
+  expect(code).toContain('const g = () => f(props.item)')
+  expect(code).toContain('@for (item of props.list; track item) { <i>{{ item }}</i> }')
+})
+
+test('a shorthand property, a member name and an object key named like an input', async () => {
+  const src = "@input name: string\n<script>\n  const o = () => ({ name, other: { name: 1 }.name })\n  let n = state(0)\n</script>\n<p>{{ o().name }}</p>\n"
+  const code = await same(src, { name: 'Ada' })
+  expect(code).toContain('({ name: props.name, other: { name: 1 }.name })')
+})
+
+test('a model, events, @type and @import type move to the script; the script becomes TypeScript after its imports', () => {
+  const src = "@import type { Item } from './types.ts'\n@type Size = 'sm' | 'lg'\n/** Open or not. */\n@model open: boolean = false\n@event pick: Item\n@input size: Size = 'sm'\n<script>\n  import { thing } from './thing.ts'\n  function go() { open = !open; emit('pick', thing) }\n</script>\n<button (click)=\"go()\">{{ size }}</button>\n"
+  const { code, notes } = migrate(src, 'c.tscl')
+  expect(code).toBe("<script lang=\"ts\">\n  import { thing } from './thing.ts'\n  import type { Item } from './types.ts'\n  type Size = 'sm' | 'lg'\n  const props = props<{\n    size?: Size\n  }>(() => ({ size: 'sm' }))\n  /** Open or not. */\n  let open = model<boolean>(() => false)\n  const emit = events<{ pick: Item }>()\n  function go() { open = !open; emit('pick', thing) }\n</script>\n<button (click)=\"go()\">{{ props.size }}</button>\n")
+  expect(notes.join('\n')).toMatch(/now TypeScript/)
+  expect(() => compile(code, { file: 'c.tscl', target: 'client' })).not.toThrow()
+})
+
+test('nothing to move: unchanged; an @context is kept, and said so', () => {
+  expect(migrate('<p>hi</p>\n', 'c.tscl')).toEqual({ code: '<p>hi</p>\n', notes: [] })
+  const { code, notes } = migrate('@context tabs: string\n@input a: string\n<p>{{ tabs }}{{ a }}</p>\n', 'c.tscl')
+  expect(code).toContain('@context tabs: string')
+  expect(notes.join('\n')).toMatch(/@context tabs kept/)
+})
+
+test('a static component\'s @import { … } moves into the script; a template comment before an input becomes its doc', () => {
+  const src = "{{-- A footer. --}}\n@import type { Config } from '../nav.ts'\n@input config: Config\n@import { editHref, pager } from '../nav.ts'\n{{-- The page's own route. --}}\n@input source: string = ''\n\n<footer>{{ editHref(config, source) }}{{ pager(source) }}</footer>\n"
+  const { code } = migrate(src, 'c.tscl')
+  expect(code).toBe("{{-- A footer. --}}\n<script lang=\"ts\">\n  import { editHref, pager } from '../nav.ts'\n  import type { Config } from '../nav.ts'\n  const props = props<{\n    config: Config\n    /** The page's own route. */\n    source?: string\n  }>(() => ({ source: '' }))\n</script>\n\n<footer>{{ editHref(props.config, props.source) }}{{ pager(props.source) }}</footer>\n")
+})
+
+test('in an island, @import { … } data stays a directive (a script import would ship to the browser), and says so', () => {
+  const src = "@import { rows } from './data.ts'\n@input title: string\n<script>\n  let n = state(0)\n</script>\n<p>{{ title }} {{ rows.length }} {{ n }}</p>\n"
+  const { code, notes } = migrate(src, 'c.tscl')
+  expect(code).toContain("@import { rows } from './data.ts'")
+  expect(code).not.toMatch(/^\s*import \{ rows \}/m)
+  expect(notes.join('\n')).toMatch(/@import \{ rows \}.*kept/)
+})

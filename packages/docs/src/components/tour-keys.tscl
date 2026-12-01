@@ -1,10 +1,12 @@
 {{-- The tour's arrow keys: ← and → move between steps with navigate() from clarusjs/navigation, so the client router renders them. --}}
-@input prev: string
-@input next: string
 
-<script>
+<script lang="ts">
   import { browser, onDispose } from 'clarusjs/runtime'
   import { navigate } from 'clarusjs/navigation'
+  const props = props<{
+    prev: string
+    next: string
+  }>()
   if (browser) {
     const keys = (event) => {
       if (
@@ -14,7 +16,7 @@
         event.target.closest?.('input, textarea, select, [contenteditable]')
       )
         return
-      const to = event.key === 'ArrowLeft' ? prev : event.key === 'ArrowRight' ? next : ''
+      const to = event.key === 'ArrowLeft' ? props.prev : event.key === 'ArrowRight' ? props.next : ''
       if (to) navigate(to)
     }
     document.addEventListener('keydown', keys)

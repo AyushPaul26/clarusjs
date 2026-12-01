@@ -38,6 +38,13 @@ test('errors at their place: an island page filling its layouts\' slots, one ren
   expect(at('@layout nope\n<p></p>\n')).toMatch(/users\.tscl:1:1 .*@layout only takes none/)
 })
 
+test('a page whose script only declares (imports, types, props()) is static: its layouts wrap it, even in a client route', async () => {
+  const src = `<script lang="ts">\n  import type { Step } from './tour.ts'\n  const props = props<{ step: string; current?: Step }>()\n</script>\n<p>Step {{ props.step }}</p>\n`
+  expect(() => compile(src, { ...opts, renderImports: true })).not.toThrow()
+  expect(compile(src, { ...opts, target: 'client' }).code.trim()).toBe('export {}')
+  expect(unscoped(await (await load(src)).render({ step: '2' }))).toContain('<main><p>Step 2</p></main>') // inside the layouts
+})
+
 // #472: an island page (a <script> of its own) gets its layouts around the island, not inside it: the layouts stay
 // server HTML, and the island is the page's own markup, with its props from load().
 test('an island page is wrapped in its layouts, outside the island; its props reach it', async () => {

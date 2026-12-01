@@ -1,0 +1,5 @@
+[
+  { "version": "0.18.0", "note": "Sites under a path: Vite's base in every link" },
+  { "version": "0.17.0", "note": "Adapters for Netlify, Vercel and Cloudflare" },
+  { "version": "0.16.0", "note": "Fragment navigation" }
+]

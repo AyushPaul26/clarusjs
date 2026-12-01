@@ -1,31 +1,34 @@
-{{-- A form field: its label is read-only, its value is a @model the form binds two ways ([(value)]). Its error shows
+{{-- A form field: its label is read-only, its value is a model() the form binds two ways ([(value)]). Its error shows
      under it once you've left it (or once the form says so with [show], after a submit), then follows what you type.
      It tells the form when you leave it: (blur). --}}
-@input label: string
-@input type: string = 'text'
-@input placeholder: string = ''
-@input error: string = ''
-@input show: boolean = false
-@model value: string = ''
-@event blur
 
-<script>
+<script lang="ts">
+  const props = props<{
+    label: string
+    type?: string
+    placeholder?: string
+    error?: string
+    show?: boolean
+  }>(() => ({ type: 'text', placeholder: '', error: '', show: false }))
+  let value = model<string>(() => '')
+  const emit = events<{ blur: void }>()
+
   let left = state(false)
 </script>
 
 <div class="text-field">
   <label
-    ><span>{{ label }}</span>
+    ><span>{{ props.label }}</span>
     <input
-      [type]="type"
+      [type]="props.type"
       [(value)]="value"
-      [placeholder]="placeholder || false"
-      [aria-invalid]="error && (left || show) ? 'true' : false"
+      [placeholder]="props.placeholder || false"
+      [aria-invalid]="props.error && (left || props.show) ? 'true' : false"
       (blur)="left = true; emit('blur', undefined, { event: $event })"
       autocomplete="off"
   /></label>
-  @if (error && (left || show)) {
-    <small class="field-error" role="alert">{{ error }}</small>
+  @if (props.error && (left || props.show)) {
+    <small class="field-error" role="alert">{{ props.error }}</small>
   }
 </div>
 
