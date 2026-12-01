@@ -1,6 +1,8 @@
 // This site's navigation and theme settings: what @clarusjs/theme-docs shows in the header, sidebar and footer.
 import { pagesNav, type ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
 import pages from 'virtual:theme-docs/pages'
+// Versioned docs: the version menu, from versions.json (themeDocs({ versions }) in vite.config.ts)
+import versions from 'virtual:theme-docs/versions'
 import { sidebar } from './sidebar.ts'
 
 export const sections = pagesNav(sidebar, pages)
@@ -9,6 +11,7 @@ export const theme: ThemeConfig = {
   brand: { text: 'clarus', accent: '.js', logo: '/logo.svg' },
   siteUrl: 'https://clarusjs.com',
   sections,
+  versions,
   menuLinks: [
     { label: 'Components', href: '/components/dialog' },
     { label: 'Reference', href: '/reference/template-syntax' },

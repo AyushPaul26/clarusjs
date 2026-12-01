@@ -3,7 +3,7 @@
 # site's package directory, packages/docs).
 [build]
   # Then the archived docs versions (packages/docs/versions.json), from their GitHub releases, under /v<version>/
-  command = "pnpm install --frozen-lockfile && pnpm --filter @clarusjs/docs build && node packages/docs/scripts/versions/fetch.ts"
+  command = "pnpm install --frozen-lockfile && pnpm --filter @clarusjs/docs build && pnpm --filter @clarusjs/docs exec clarusjs-docs-versions fetch"
   publish = "packages/docs/dist/client"
 
 [build.environment]

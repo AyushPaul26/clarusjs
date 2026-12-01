@@ -61,7 +61,7 @@ jobs:
       - name: Archive the previous docs version
         if: steps.changesets.outputs.published == 'true'
         run: |
-          node packages/docs/scripts/versions/snapshot.ts --missing --upload
+          pnpm --filter @clarusjs/docs exec clarusjs-docs-versions snapshot --missing --upload
           git diff --quiet -- packages/docs/versions.json && exit 0
           branch="docs/archive-$(git rev-parse --short HEAD)"
           git config user.name 'github-actions[bot]'

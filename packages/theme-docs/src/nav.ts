@@ -82,6 +82,22 @@ export type ThemeConfig = {
   viewTransitions?: boolean
   /** The site footer's text. */
   footer?: string
+  /**
+   * Versioned docs: a version menu at the top of the sidebar, and links into archived versions load their pages. Pass
+   * `import versions from 'virtual:theme-docs/versions'` (themeDocs({ versions }) serves it; null without the option).
+   * @see https://clarusjs.com/guide/versioned-docs
+   */
+  versions?: Versions | null
+}
+
+/** The version menu's data, as themeDocs({ versions }) serves it. */
+export type Versions = {
+  /** The live docs' version, as shown ('v0.20.0'). */
+  current: string
+  /** The archived versions served, newest first ('0.19', at /v0.19/). */
+  archived: readonly string[]
+  /** More rows at the end of the menu. */
+  links: readonly { label: string; href: string }[]
 }
 
 const none: Item = { title: '', href: '' }

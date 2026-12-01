@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+// clarusjs-docs-versions: versioned docs (versions.js). Run from the docs site's folder (where versions.json is).
+//
+//   clarusjs-docs-versions snapshot <tag>            build that release's docs under <base>v<version>/, marked and
+//                                                    checked, packed into .versions/docs-v<version>.tar.gz
+//   clarusjs-docs-versions snapshot --missing        every release not archived yet (the release workflow's step)
+//     --upload                                       attach each to its GitHub release (gh) and list it in versions.json
+//     --base /docs/                                  the site's base path, if it has one
+//   clarusjs-docs-versions fetch [--from <dir>]      after the site's build: unpack the listed archives into it, and
+//                                                    write the _redirects lines (each version's 404, retired ones)
+// @see https://clarusjs.com/guide/versioned-docs
+import { execFileSync } from 'node:child_process'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, relative, resolve } from 'node:path'
+import { assetName, downloadUrl, lineOf, markSnapshot, pagePath, settingsOf, toArchive } from './versions.js'
+
+const site = process.cwd()
+const listFile = join(site, 'versions.json')
+const args = process.argv.slice(2)
+/** @param {string} name */
+const flag = (name) => args.includes(name)
+/** @param {string} name */
+const value = (name) => (flag(name) ? args[args.indexOf(name) + 1] : undefined)
+
+/** @param {string} cmd @param {string[]} a @param {string} [cwd] */
+const run = (cmd, a, cwd = site) => execFileSync(cmd, a, { cwd, stdio: 'inherit' })
+/** @param {string} cmd @param {string[]} a */
+const read = (cmd, a) => execFileSync(cmd, a, { cwd: site, encoding: 'utf8' }).trim()
+
+if (!existsSync(listFile)) fail(`no versions.json in ${site}: run this from the docs site's folder`)
+/** @type {import('./versions.js').VersionsFile} */
+const file = JSON.parse(readFileSync(listFile, 'utf8'))
+const settings = settingsOf(file, repositoryOf(site))
+const listed = file.versions ?? []
+
+if (args[0] === 'snapshot') snapshotCommand()
+else if (args[0] === 'fetch') await fetchCommand()
+else fail('usage: clarusjs-docs-versions snapshot <tag> | snapshot --missing [--upload] [--base /x/] | fetch [--from <dir>]')
+
+function snapshotCommand() {
+  const tag = args.slice(1).find((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--base')
+  const [before, after] = settings.tag.split('{version}')
+  const todo = flag('--missing')
+    ? toArchive(read('git', ['tag', '-l']).split('\n'), settings, listed)
+    : tag
+      ? [{ version: lineOf(tag.slice(before?.length, tag.length - (after?.length ?? 0))), tag }]
+      : fail('snapshot: name a tag, or --missing')
+  if (!todo.length) console.log('Nothing to archive.')
+  for (const v of todo) {
+    const archive = snapshot(v, value('--base') ?? '/')
+    console.log(`${v.tag}: ${relative(site, archive)}`)
+    if (!flag('--upload')) continue
+    run('gh', ['release', 'upload', v.tag, archive, '--clobber'])
+    const versions = [v, ...listed.filter((a) => a.version !== v.version)]
+    versions.sort((a, b) => b.version.localeCompare(a.version, 'en', { numeric: true }))
+    listed.splice(0, listed.length, ...versions)
+    writeFileSync(listFile, JSON.stringify({ ...file, versions: listed }, null, 2) + '\n')
+  }
+}
+
+/**
+ * Builds one release's docs in a worktree, marks every page, checks no link leaves it, packs it.
+ * @param {import('./versions.js').Archived} v
+ * @param {string} siteBase
+ */
+function snapshot({ version, tag }, siteBase) {
+  const base = `${siteBase}v${version}/`
+  const repo = read('git', ['rev-parse', '--show-toplevel'])
+  const tree = mkdtempSync(join(tmpdir(), 'docs-version-'))
+  try {
+    run('git', ['worktree', 'add', '--detach', tree, tag], repo)
+    const dir = join(tree, relative(repo, site))
+    const pm = packageManager(tree)
+    run('sh', ['-c', file.install ?? pm.install], tree)
+    run('sh', ['-c', (file.build ?? pm.build).replace('{base}', base)], dir)
+    const out = join(dir, settings.out)
+    /** @type {Set<string>} */
+    const escaping = new Set()
+    for (const f of readdirSync(out, { recursive: true, encoding: 'utf8' })) {
+      if (!f.endsWith('.html')) continue
+      const rel = f.replaceAll('\\', '/')
+      const html = markSnapshot(readFileSync(join(out, f), 'utf8'), { version, path: pagePath(rel), base: siteBase, name: file.name })
+      // Every root-relative link stays in the snapshot, except the banner's (to the latest docs) and a canonical link
+      // (for search engines, not followed)
+      const followed = html.replace(/<div class="old-version-banner"[\s\S]*?<\/div>/, '').replace(/<link rel="canonical"[^>]*>/g, '')
+      for (const [, url] of followed.matchAll(/(?:href|src)="(\/[^"]*)"/g)) {
+        if (!url?.startsWith(base) && !url?.startsWith('//')) escaping.add(`${rel}: ${url}`)
+      }
+      writeFileSync(join(out, f), html)
+    }
+    if (escaping.size) {
+      fail(`${tag}: ${escaping.size} links leave ${base}, so its docs don't build under a base; archive later releases ("from" in versions.json). E.g.\n  ${[...escaping].slice(0, 5).join('\n  ')}`)
+    }
+    mkdirSync(join(site, '.versions'), { recursive: true })
+    const archive = join(site, '.versions', assetName(version))
+    run('tar', ['-czf', archive, '-C', out, '.'])
+    return archive
+  } finally {
+    rmSync(tree, { recursive: true, force: true })
+    run('git', ['worktree', 'prune'], repo)
+  }
+}
+
+async function fetchCommand() {
+  const from = value('--from')
+  const siteBase = value('--base') ?? '/'
+  // Vercel (clarusjs's adapter: 'vercel') reads .vercel/output, made from the build: _redirects lines and clean URLs
+  // are routes and overrides in its config.json, so they go there. Any other host: the built folder and _redirects.
+  const vercel = join(site, '.vercel/output/config.json')
+  const onVercel = existsSync(vercel)
+  const out = onVercel ? join(site, '.vercel/output/static', `.${siteBase}`) : join(site, settings.out)
+  if (!existsSync(out)) fail(`${out} doesn't exist: build the site first`)
+  /** @type {{ routes: object[], overrides: Record<string, { path: string }> }} */
+  const config = onVercel ? JSON.parse(readFileSync(vercel, 'utf8')) : { routes: [], overrides: {} }
+  /** @type {object[]} */ const redirects = []
+  /** @type {object[]} */ const notFound = []
+  /** @param {string} v */
+  const re = (v) => `^${siteBase}v${v.replaceAll('.', '\\.')}`
+  for (const entry of listed) {
+    const { version } = entry
+    if (entry.retired) {
+      // Old links and bookmarks go on to the same page in the latest docs
+      if (onVercel) redirects.push({ src: `${re(version)}(?:/(.*))?$`, status: 301, headers: { Location: `${siteBase}$1` } })
+      else appendFileSync(join(out, '_redirects'), `${siteBase}v${version}/* ${siteBase}:splat 301\n`)
+      console.log(`v${version}: retired, redirected to the latest docs`)
+      continue
+    }
+    const archive = from ? resolve(from, assetName(version)) : join(site, '.versions', assetName(version))
+    if (!from) {
+      const url = downloadUrl(settings, entry)
+      const res = await fetch(url)
+      if (!res.ok) fail(`${url}: ${res.status}`)
+      mkdirSync(dirname(archive), { recursive: true })
+      writeFileSync(archive, Buffer.from(await res.arrayBuffer()))
+    }
+    const dir = join(out, `v${version}`)
+    rmSync(dir, { recursive: true, force: true })
+    mkdirSync(dir, { recursive: true })
+    run('tar', ['-xzf', archive, '-C', dir])
+    // A page that didn't exist yet in that version: its own 404 (hosts serve files first, so only missing ones)
+    if (onVercel) {
+      notFound.push({ src: `${re(version)}/.*`, status: 404, dest: `${siteBase}v${version}/404.html` })
+      for (const f of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+        const rel = `${siteBase.slice(1)}v${version}/${f.replaceAll('\\', '/')}`
+        if (rel.endsWith('/index.html')) config.overrides[rel] = { path: rel.replace(/\/index\.html$/, '') }
+      }
+    } else appendFileSync(join(out, '_redirects'), `${siteBase}v${version}/* ${siteBase}v${version}/404.html 404\n`)
+    console.log(`v${version} (${entry.tag})`)
+  }
+  if (!onVercel) return
+  // Retired versions first (before the filesystem); each version's 404 before the site's own
+  const error = config.routes.findIndex((r) => 'handle' in r && r.handle === 'error')
+  config.routes.splice(error < 0 ? config.routes.length : error + 1, 0, ...notFound)
+  config.routes.unshift(...redirects)
+  writeFileSync(vercel, JSON.stringify(config, null, 2))
+}
+
+/** The install and build commands, from the lockfile at the repository's root. @param {string} root */
+function packageManager(root) {
+  if (existsSync(join(root, 'pnpm-lock.yaml'))) return { install: 'pnpm install --frozen-lockfile', build: 'pnpm run build --base {base}' }
+  if (existsSync(join(root, 'yarn.lock'))) return { install: 'yarn install --immutable', build: 'yarn run build --base {base}' }
+  if (existsSync(join(root, 'bun.lock')) || existsSync(join(root, 'bun.lockb'))) return { install: 'bun install --frozen-lockfile', build: 'bun run build --base {base}' }
+  return { install: 'npm ci', build: 'npm run build -- --base {base}' }
+}
+
+/** package.json's repository, from the site's folder up. @param {string} dir @returns {string | undefined} */
+function repositoryOf(dir) {
+  for (let d = dir; ; d = dirname(d)) {
+    const pkg = join(d, 'package.json')
+    if (existsSync(pkg)) {
+      const r = JSON.parse(readFileSync(pkg, 'utf8')).repository
+      if (r) return typeof r === 'string' ? r : r.url
+    }
+    if (dirname(d) === d) return undefined
+  }
+}
+
+/** @param {string} message @returns {never} */
+function fail(message) {
+  console.error(`clarusjs-docs-versions: ${message}`)
+  process.exit(1)
+}

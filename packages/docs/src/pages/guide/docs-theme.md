@@ -138,6 +138,10 @@ Set `search: true` in the config, and keep `themeDocs()` in `vite.config.ts`: af
 
 `themeDocs({ search: false })` skips the index.
 
+## Versions {since=0.21.0}
+
+The docs of every released version, each at its own path (`/v1/`, `/v0.19/`) with a version menu at the top of the sidebar: `themeDocs({ versions })`, the theme config's `versions`, and the `clarusjs-docs-versions` command that archives releases. See [Versioned docs](/guide/versioned-docs) for setting it up, releasing and hosting.
+
 ## llms.txt
 
 `themeDocs({ llms })` writes two files for AI tools after the build, as [llmstxt.org](https://llmstxt.org) describes:

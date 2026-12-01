@@ -129,7 +129,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     }
     const errors: string[] = []
     const base = builder.config.base
-    const ignored = (href: string) => options.links?.ignore?.some((p) => (href.startsWith(base) ? href.slice(base.length - 1) : href).startsWith(p))
+    // Paths another build serves: the option's, and other plugins' (api.clarusLinksIgnore(): a docs theme's versions)
+    const ignore = [...(options.links?.ignore ?? []), ...builder.config.plugins.flatMap((p) => (p.api as { clarusLinksIgnore?: () => string[] } | undefined)?.clarusLinksIgnore?.() ?? [])]
+    const ignored = (href: string) => ignore.some((p) => (href.startsWith(base) ? href.slice(base.length - 1) : href).startsWith(p))
     for (const issue of issues) {
       const level = levels[issue.kind]
       if (level === 'off' || ignored(issue.href)) continue

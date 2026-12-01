@@ -1,0 +1,30 @@
+{{--
+  The version menu (versioned docs), at the top of the sidebar when the theme config has `versions`: the live docs'
+  version, the same page in each archived one, and the site's own links. A <details>: it opens without JavaScript.
+  Archived versions are other builds: a link to one loads the page (the guard in page-head.tscl).
+--}}
+<script lang="ts">
+  import type { Versions } from '../nav.ts'
+  const { versions, path = '/' } = props<{
+    /** The menu's data: themeDocs({ versions }) serves it as virtual:theme-docs/versions. */
+    versions: Versions
+    /** The page being read: each version's link goes to it. */
+    path?: string
+  }>()
+</script>
+
+<details class="version-menu group relative mb-3 text-[13px]">
+  <summary
+    class="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-rule px-2.5 py-1 font-semibold text-muted hover:border-accent hover:text-fg group-open:border-accent group-open:text-fg after:text-[10px] after:content-['▾'] [&::-webkit-details-marker]:hidden"
+    >{{ versions.current }}</summary
+  >
+  <ul class="m-0 mt-1.5 list-none rounded-lg border border-rule bg-bg p-1">
+    <li><a [href]="path" aria-current="true" class="block rounded-md px-2 py-1.5 font-semibold text-accent no-underline hover:bg-surface">{{ versions.current }} (latest)</a></li>
+    @for (v of versions.archived; track v) {
+      <li><a [href]="`/v${v}${path === '/' ? '/' : path}`" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">v{{ v }}</a></li>
+    }
+    @for (l of versions.links; track l.href) {
+      <li><a [href]="l.href" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">{{ l.label }}</a></li>
+    }
+  </ul>
+</details>

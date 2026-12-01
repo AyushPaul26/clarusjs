@@ -17,6 +17,15 @@
     if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t)
   } catch (e) {}
 </script>
+{{--
+  Versioned docs: archived versions are other builds, so a link into one loads the page instead of the site's
+  navigator swapping it in (LATEST_GUARD in versions.js; a test keeps the two the same). Before the module scripts.
+--}}
+@if (props.config.versions) {
+  <script inline>
+    window.navigation&&navigation.addEventListener('navigate',function(e){var p=new URL(e.destination.url).pathname;if(/\/v\d+(\.\d+)?\//.test(p))e.stopImmediatePropagation()})
+  </script>
+}
 <fragment>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />

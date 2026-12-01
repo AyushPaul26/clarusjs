@@ -5,7 +5,7 @@ import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { guidePage } from './src/schemas.ts'
 import { replRuntime } from './src/repl/bundle.ts'
 import { noInlineStyle } from './src/lint/no-inline-style.ts'
-import archived from './versions.json' with { type: 'json' }
+import pkg from '../clarusjs/package.json' with { type: 'json' }
 
 export default defineConfig({
   plugins: [
@@ -13,6 +13,8 @@ export default defineConfig({
     themeDocs({
       // This site's footer, in place of the theme's (a part replaced: see the Docs theme guide).
       components: { footer: '/src/theme/footer.tscl' },
+      // Versioned docs (see the Versioned docs guide): archived versions in versions.json, under /v<version>/
+      versions: { current: `v${pkg.version}`, links: [{ label: 'Release notes', href: '/releases' }] },
       llms: {
         title: 'clarusjs',
         summary: 'A compiler for .tscl components: HTML rendered on the server, and small islands that attach to it in the browser, with Vite.',
@@ -35,8 +37,6 @@ export default defineConfig({
       components: { libraries: ['@clarusjs/ui-primitives'] },
       // Paths people type out of habit (see the Routing guide): a 301 on Netlify, a forwarding page anywhere else.
       redirects: { '/docs': '/guide/getting-started' },
-      // Archived docs versions (versions.json) are other builds, added after this one (scripts/versions/fetch.ts)
-      links: { ignore: archived.map((a) => `/v${a.version}/`) },
       // The public address: canonical URLs and social cards on every page (public/og.png unless a page sets its own).
       site: { url: 'https://clarusjs.com', name: 'clarusjs', image: '/og.png' },
       // Every page's <head>: the title template and tags all pages share (src/head.ts adds the rest).

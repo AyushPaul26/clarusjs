@@ -12,6 +12,9 @@
   "exports": {
     "./*": "./src/*"
   },
+  "bin": {
+    "clarusjs-docs-versions": "./src/versions-cli.js"
+  },
   "publishConfig": {
     "access": "public"
   },
