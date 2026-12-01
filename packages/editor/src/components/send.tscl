@@ -6,21 +6,23 @@
 
   Headless: data-part="send".
 --}}
-/** The id of the <editor-field> it sends. */
-@input field: string
-/** The button's text. */
-@input label: string = 'Send'
 
-<script>
+<script lang="ts">
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
+  const props = props<{
+    /** The id of the <editor-field> it sends. */
+    field: string
+    /** The button's text. */
+    label?: string
+  }>(() => ({ label: 'Send' }))
   let over = state(false)
   let current
   // sends the field [field] names, again whenever a parent changes it
   function wire() {
     let off
     const stop = effect(() => {
-      const id = field
+      const id = props.field
       off?.()
       off = untrack(() =>
         onEditor(id, (editor) => {
@@ -48,4 +50,4 @@
   }
 </script>
 
-<button type="submit" data-part="send" [disabled]="over" [use]="wire" (click)="click($event)">{{ label }}</button>
+<button type="submit" data-part="send" [disabled]="over" [use]="wire" (click)="click($event)">{{ props.label }}</button>

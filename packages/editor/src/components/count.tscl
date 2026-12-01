@@ -6,12 +6,14 @@
 
   Headless: data-part="count", data-over.
 --}}
-/** The id of the <editor-field> it counts. */
-@input field: string
 
-<script>
+<script lang="ts">
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
+  const props = props<{
+    /** The id of the <editor-field> it counts. */
+    field: string
+  }>()
   let count = state(0)
   let max = state(0)
   let over = state(false)
@@ -19,7 +21,7 @@
   function wire() {
     let off
     const stop = effect(() => {
-      const id = field
+      const id = props.field
       off?.()
       off = untrack(() =>
         onEditor(id, (editor) => {
