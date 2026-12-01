@@ -1,0 +1,37 @@
+{{--
+  Fieldset (#675): a native <fieldset> and <legend> around related fields. [disabled] is the browser's: every control
+  inside is disabled and left out of the form. A [description] under the legend describes the group (aria-describedby,
+  so give the fieldset an [id]). No JavaScript: the fields' validity rolls up in CSS, [data-part='fieldset']:has([data-invalid]),
+  where each <field> marks itself invalid.
+
+  <fieldset legend="Shipping address" id="ship">
+    <field id="street" label="Street" [(value)]="address.street" />
+    <field id="city" label="City" [(value)]="address.city" />
+  </fieldset>
+--}}
+<script lang="ts">
+  const { legend, description = '', disabled = false, id = '' } = props<{
+    /** What the fields are, as the group's name. */
+    legend: string
+    /** More about the group, under the legend. */
+    description?: string
+    /** Disables every control inside. */
+    disabled?: boolean
+    /** For the description's id (aria-describedby). */
+    id?: string
+  }>()
+</script>
+
+<fieldset
+  data-part="fieldset"
+  [id]="id || undefined"
+  [disabled]="disabled"
+  [data-disabled]="disabled ? '' : false"
+  [aria-describedby]="description && id ? id + '-description' : undefined"
+>
+  <legend data-part="legend">{{ legend }}</legend>
+  @if (description) {
+    <p [id]="id ? id + '-description' : undefined" data-part="description">{{ description }}</p>
+  }
+  <slot />
+</fieldset>

@@ -298,3 +298,12 @@ test('#674 checkbox group: native checkboxes in a fieldset, one name, checked fr
   expect(statefulOf('checkbox-group')).toBe(true)
   expect(statefulOf('checkbox-item')).toBe(false)
 })
+
+test('#675 fieldset: a native fieldset and legend (disabled disables every control inside it); a description; no JavaScript', async () => {
+  expect(await render('fieldset', { legend: 'Shipping address' }, { default: '<input name="street">' })).toBe(
+    '<fieldset data-part="fieldset"><legend data-part="legend">Shipping address</legend><input name="street"></fieldset>')
+  const off = await render('fieldset', { legend: 'Billing', description: 'As on your card.', disabled: true, id: 'bill' }, { default: '<input>' })
+  expect(off).toBe('<fieldset data-part="fieldset" id="bill" disabled data-disabled="" aria-describedby="bill-description"><legend data-part="legend">Billing</legend>'
+    + '<p id="bill-description" data-part="description">As on your card.</p><input></fieldset>')
+  expect(statefulOf('fieldset')).toBe(false) // validity rolls up in CSS (:has([data-invalid])), disabling is the browser's
+})
