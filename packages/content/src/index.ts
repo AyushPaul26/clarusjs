@@ -108,6 +108,18 @@ function globToRegex(glob: string): RegExp {
   return new RegExp(`^${pattern}$`)
 }
 
+/**
+ * The frontmatter as JSON for the layout's `frontmatter` prop. ponytail: JSON's limits apply (a Date arrives as its ISO
+ * string, NaN/Infinity as null); a BigInt becomes its string; what JSON can't hold at all (a cycle) fails, naming the page.
+ */
+function frontmatterJson(data: Record<string, unknown>, rel: string): string {
+  try {
+    return JSON.stringify(data, (_, v) => (typeof v === 'bigint' ? String(v) : v))
+  } catch (error) {
+    throw new Error(`${rel}: frontmatter can't be passed to the layout as JSON: ${(error as Error).message}`)
+  }
+}
+
 /** The page's frontmatter after its schema (if any): its output, or an error listing each issue. */
 function validateFrontmatter(data: Record<string, unknown>, schema: MarkdownOptions['schema'], file: string, root: string): Record<string, unknown> {
   if (!schema) return data
@@ -625,7 +637,7 @@ export default function markdown(options: MarkdownOptions = {}): Source {
         headings.length ? `[headings]="[${headings.map((h) => `{ id: ${quote(h.id)}, text: ${quote(h.text)}, level: ${h.level} }`).join(', ')}]"` : '',
         // All of it, for layouts that read their own keys (theme-docs' lessonLayout, #658). As a spread: a layout that
         // doesn't declare frontmatter drops it, and `clarusjs check` doesn't report a spread's extra keys.
-        Object.keys(data).length ? `[...]="{ frontmatter: JSON.parse(${quote(JSON.stringify(data))}) }"` : '',
+        Object.keys(data).length ? `[...]="{ frontmatter: JSON.parse(${quote(frontmatterJson(data, relative(context.root, file).split(sep).join('/')))}) }"` : '',
       ].filter(Boolean).join(' ')
       return [`@import cl-layout from '${layout}'`, ...imports, `<cl-layout ${props}>${html}</cl-layout>`, ''].join('\n')
     },
