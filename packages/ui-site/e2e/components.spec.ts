@@ -342,3 +342,25 @@ test('checkbox group (#674): one array from many boxes; the "all" box goes mixed
   // One name, each checked value: what a form sends
   expect(await group.evaluate((el) => [...el.querySelectorAll('input[name="topping"]:checked')].map((i) => (i as HTMLInputElement).value))).toEqual(['cheese'])
 })
+
+test('fieldset (#675): disabling it disables every field inside; an invalid field inside marks it; described by its description', async ({ page }) => {
+  await page.goto('/components/fieldset')
+  const group = page.getByRole('group', { name: 'Billing address' })
+  await expect(group).toHaveAccessibleDescription('As it appears on your card.')
+  const street = group.getByRole('textbox', { name: 'Street' })
+  const postcode = group.getByRole('textbox', { name: 'Postcode' })
+  await expect(street).toBeDisabled() // the same as shipping: the whole group is off
+  await expect(postcode).toBeDisabled()
+  const same = page.getByRole('checkbox', { name: 'Billing address is the shipping address' })
+  await page.locator('cl-island[data-cl-ready]', { has: same }).first().waitFor({ state: 'attached' })
+  await same.uncheck()
+  await expect(street).toBeEnabled()
+  const border = () => group.evaluate((el) => getComputedStyle(el).borderTopColor)
+  const valid = await border()
+  await postcode.fill('12')
+  await postcode.blur() // a field shows its error once it's been left
+  await expect(page.locator('#demo-billing:has([data-invalid])')).toHaveCount(1)
+  expect(await border()).not.toBe(valid) // the group takes the error colour
+  await postcode.fill('12345')
+  await expect(page.locator('#demo-billing:has([data-invalid])')).toHaveCount(0)
+})

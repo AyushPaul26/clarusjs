@@ -539,6 +539,31 @@
     border-bottom: 1px solid var(--ui-border);
   }
   /* end part */
+  /* part: fieldset */
+  /* Fieldset: related fields in a bordered group, the legend on its border and a description under it. The border
+     takes the error colour when a field inside is invalid (each <field> marks itself), and the group dims when
+     disabled. */
+  :where([data-part='fieldset']) {
+    display: grid;
+    gap: var(--ui-space-3);
+    margin: 0;
+    padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-4);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    font: var(--ui-font-size) var(--ui-font);
+    color: var(--ui-fg);
+  }
+  :where([data-part='fieldset']) > :where([data-part='legend']) {
+    padding: 0 var(--ui-space-1);
+    font-weight: 600;
+  }
+  :where([data-part='fieldset']:has([data-invalid])) {
+    border-color: var(--ui-danger);
+  }
+  :where([data-part='fieldset'][data-disabled]) {
+    opacity: 0.6;
+  }
+  /* end part */
   /* part: field-select */
   /* Field and select: label, control, description, error. */
   :where([data-part='field'], [data-part='select']) {
