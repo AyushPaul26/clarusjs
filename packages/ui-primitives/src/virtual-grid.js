@@ -36,7 +36,7 @@ function span(off, n, from, length, overscan, first) {
 
 /**
  * `viewport` scrolls; cells inside it carry data-row and data-col (their place in the whole grid). ←→↑↓ move focus by
- * cell, Home and End to the row's ends (with Ctrl, the grid's corners), PageUp and PageDown by a screen of rows.
+ * cell (← → swapped right to left, by the nearest dir), Home and End to the row's ends (with Ctrl, the grid's corners), PageUp and PageDown by a screen of rows.
  * Cells need tabindex="-1" and the viewport tabindex="0": focus on it goes to the current cell, one Tab stop.
  * @param {HTMLElement} viewport
  * @param {VirtualGridOptions} options
@@ -45,6 +45,9 @@ function span(off, n, from, length, overscan, first) {
 export function virtualGrid(viewport, options) {
   const { rows, cols, onRange, rowSize = 36, colSize = 120, overscan = 2, stickyTop = 0 } = options
   let n = 0, key = '', row = 0, col = 0
+  // Right to left (the nearest dir), columns run leftward: scrollLeft counts down from 0, and ← is the next column
+  const sign = () => (/** @type {HTMLElement | null} */ (viewport.closest('[dir]'))?.dir === 'rtl' ? -1 : 1)
+  const left = () => Math.abs(viewport.scrollLeft)
   const height = () => viewport.clientHeight - stickyTop
   const y = (/** @type {number} */ i) => i * rowSize
   // ponytail: per-column widths are summed from the first (O(columns²) per update); fine for hundreds of columns
@@ -52,7 +55,7 @@ export function virtualGrid(viewport, options) {
   const update = () => {
     const range = {
       rows: span(y, n, viewport.scrollTop, height(), overscan, Math.floor(viewport.scrollTop / rowSize)),
-      cols: span(x, cols, viewport.scrollLeft, viewport.clientWidth, overscan, 0),
+      cols: span(x, cols, left(), viewport.clientWidth, overscan, 0),
     }
     const now = JSON.stringify(range)
     if (now !== key) { key = now; onRange(range) }
@@ -62,14 +65,14 @@ export function virtualGrid(viewport, options) {
   const into = (a, b, from, length) => (a < from ? a : b > from + length ? b - length : from)
   const show = () => {
     viewport.scrollTop = into(y(row), y(row + 1), viewport.scrollTop, height())
-    viewport.scrollLeft = into(x(col), x(col + 1), viewport.scrollLeft, viewport.clientWidth)
+    viewport.scrollLeft = sign() * into(x(col), x(col + 1), left(), viewport.clientWidth)
     update()
     requestAnimationFrame(() => cell()?.focus())
   }
   const stop = effect(() => { n = rows(); update() })
   /** @type {Record<string, (ctrl: boolean, page: number) => void>} */
   const KEYS = {
-    ArrowDown: () => row++, ArrowUp: () => row--, ArrowRight: () => col++, ArrowLeft: () => col--,
+    ArrowDown: () => row++, ArrowUp: () => row--, ArrowRight: () => { col += sign() }, ArrowLeft: () => { col -= sign() },
     PageDown: (_, p) => { row += p }, PageUp: (_, p) => { row -= p },
     Home: (ctrl) => { col = 0; if (ctrl) row = 0 }, End: (ctrl) => { col = cols - 1; if (ctrl) row = n - 1 },
   }

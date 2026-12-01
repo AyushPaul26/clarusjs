@@ -57,7 +57,7 @@
   }
 
   :where([data-part='prose']) :where(ul, ol) {
-    padding-left: 1.5em;
+    padding-inline-start: 1.5em;
   }
   :where([data-part='prose']) :where(ul) {
     list-style: disc;
@@ -76,8 +76,8 @@
   }
 
   :where([data-part='prose']) :where(blockquote) {
-    padding-left: 1em;
-    border-left: 3px solid var(--ui-border);
+    padding-inline-start: 1em;
+    border-inline-start: 3px solid var(--ui-border);
     color: var(--ui-muted);
     font-style: italic;
   }
@@ -116,7 +116,7 @@
   :where([data-part='prose']) :where(th, td) {
     padding: 0.5em 0.75em;
     border-bottom: 1px solid var(--ui-border);
-    text-align: left;
+    text-align: start;
   }
   :where([data-part='prose']) :where(th) {
     font-weight: 600;

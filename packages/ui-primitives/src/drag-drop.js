@@ -85,7 +85,8 @@ export function dragDrop(root, options) {
       const list = open(), at = list.indexOf(drag.to)
       if (k === 'ArrowUp' || k === 'ArrowDown') drag.index = Math.max(0, Math.min(others(drag.to).length, drag.index + (k === 'ArrowDown' ? 1 : -1)))
       else if (k === 'ArrowLeft' || k === 'ArrowRight') {
-        const to = list[at + (k === 'ArrowRight' ? 1 : -1)]
+        // Right to left (the nearest dir), the next zone is to the left
+        const to = list[at + ((k === 'ArrowRight') === (root.closest('[dir]')?.getAttribute('dir') !== 'rtl') ? 1 : -1)]
         if (!to) return
         drag.to = to
         drag.index = Math.min(drag.index, others(to).length)

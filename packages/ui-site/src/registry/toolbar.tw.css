@@ -51,10 +51,10 @@
     @apply inline-flex;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):not(:first-child) {
-    @apply ml-[calc(var(--ui-space)_*_-0.25)] rounded-tl-none rounded-bl-none;
+    @apply ms-[calc(var(--ui-space)_*_-0.25)] rounded-ss-none rounded-es-none;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):not(:last-child) {
-    @apply rounded-tr-none rounded-br-none;
+    @apply rounded-se-none rounded-ee-none;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):focus-visible {
     @apply relative z-[1];

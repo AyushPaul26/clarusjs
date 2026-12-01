@@ -16,10 +16,12 @@
     outline: none;
   }
 
-  /* Toast: messages stacked at the bottom-right corner, above the page; each a card with its action and a close. */
+  /* Toast: messages stacked in the bottom corner on the end side (right; left, right to left), above the page; each a
+     card with its action and a close. */
   :where([data-part='toast-region']) {
     position: fixed;
-    inset: auto 16px 16px auto;
+    inset-block: auto 16px;
+    inset-inline: auto 16px;
     z-index: 50;
     width: min(22rem, calc(100vw - 32px));
   }
@@ -66,25 +68,25 @@
     border-color: transparent;
   }
   :where([data-part='toast'])[data-type='success'] {
-    border-left: 4px solid var(--ui-success);
+    border-inline-start: 4px solid var(--ui-success);
   }
   :where([data-part='toast'])[data-type='success'] :where([data-part='toast-icon']) {
     color: var(--ui-success);
   }
   :where([data-part='toast'])[data-type='error'] {
-    border-left: 4px solid var(--ui-danger);
+    border-inline-start: 4px solid var(--ui-danger);
   }
   :where([data-part='toast'])[data-type='error'] :where([data-part='toast-icon']) {
     color: var(--ui-danger);
   }
   :where([data-part='toast'])[data-type='warning'] {
-    border-left: 4px solid var(--ui-warning);
+    border-inline-start: 4px solid var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='warning'] :where([data-part='toast-icon']) {
     color: var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='info'] {
-    border-left: 4px solid var(--ui-accent);
+    border-inline-start: 4px solid var(--ui-accent);
   }
   :where([data-part='toast'])[data-type='info'] :where([data-part='toast-icon']) {
     color: var(--ui-accent);

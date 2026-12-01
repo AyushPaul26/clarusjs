@@ -58,3 +58,15 @@ test('without announce, a polite status region inside the root says it; stopping
   stop()
   expect(root.querySelector('[role="status"]')).toBeNull()
 })
+
+test('#689 right to left: ← moves to the next zone (it sits to the left), → to the previous', () => {
+  const said: string[] = []
+  const root = board()
+  root.setAttribute('dir', 'rtl')
+  dragDrop(root, { onDrop: () => {}, announce: (m) => said.push(m) })
+  key(item('a'), ' ')
+  key(item('a'), 'ArrowLeft')
+  expect(said.at(-1)).toMatch(/^Doing,/)
+  key(item('a'), 'ArrowRight')
+  expect(said.at(-1)).toMatch(/^To do,/)
+})

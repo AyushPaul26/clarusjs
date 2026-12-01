@@ -52,3 +52,29 @@ test('keys move focus by cell; Ctrl+End to the last cell, scrolled into view; fo
   expect(at()).toBe('999,0')
   expect(el.scrollLeft).toBe(0)
 })
+
+test('#689 right to left: ← is the next column, → the previous; the scroll runs leftward (negative)', async () => {
+  const el = viewport(300, 100)
+  el.setAttribute('dir', 'rtl')
+  let r!: GridRange
+  const render = () => {
+    el.innerHTML = ''
+    for (let i = r.rows.start; i < r.rows.end; i++)
+      for (let j = r.cols.start; j < r.cols.end; j++) el.insertAdjacentHTML('beforeend', `<div data-row="${i}" data-col="${j}" tabindex="-1"></div>`)
+  }
+  virtualGrid(el, { rows: () => 10, cols: 50, rowSize: 20, colSize: 100, onRange: (x) => { r = x; render() } })
+  el.focus()
+  await settle()
+  const press = (key: string) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+  const col = () => (document.activeElement as HTMLElement).dataset.col
+  press('ArrowLeft'); await settle()
+  expect(col()).toBe('1')
+  press('ArrowRight'); await settle()
+  expect(col()).toBe('0')
+  press('End'); await settle()
+  expect(col()).toBe('49')
+  expect(el.scrollLeft).toBe(-(50 * 100 - 300))
+  el.scrollLeft = -1000 // columns 10–12 in view
+  el.dispatchEvent(new Event('scroll'))
+  expect(r.cols.start).toBe(8)
+})

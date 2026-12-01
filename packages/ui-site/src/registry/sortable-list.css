@@ -22,6 +22,10 @@
     cursor: grab;
     touch-action: none;
   }
+  :where([data-drag]):focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
+  }
   :where([data-drag][data-grabbed]) {
     position: relative;
     z-index: 1;

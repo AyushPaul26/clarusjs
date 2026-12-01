@@ -40,7 +40,9 @@
       if (!current || !listOf(current)?.contains(target)) return
       event.preventDefault()
       const at = all.indexOf(current)
-      const next = all[(at + (event.key === 'ArrowRight' ? 1 : -1) + all.length) % all.length]!
+      // Right to left (the nearest dir), the next menu is to the left
+      const forward = (event.key === 'ArrowRight') !== (el.closest<HTMLElement>('[dir]')?.dir === 'rtl')
+      const next = all[(at + (forward ? 1 : -1) + all.length) % all.length]!
       listOf(current)?.hidePopover()
       next.focus()
       show(next)

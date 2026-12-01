@@ -197,6 +197,18 @@ export const registry: Entry[] = [
     island: false,
   },
   {
+    name: 'direction',
+    group: 'Misc',
+    title: 'Direction',
+    description: 'Right to left with one attribute: dir="rtl" swaps the arrow keys, lines popovers up from the right and mirrors the styles.',
+    files: ['direction.ts'],
+    parts: [],
+    since: '0.4.0',
+    uses: [],
+    example: ['switch', 'toggle', 'date-field'],
+    island: false,
+  },
+  {
     name: 'swipe',
     group: 'Misc',
     title: 'Swipe',

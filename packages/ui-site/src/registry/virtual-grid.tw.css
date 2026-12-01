@@ -29,7 +29,7 @@
     @apply flex w-max;
   }
   :where([data-part='virtual-grid']) :where([role='gridcell'], [role='columnheader']) {
-    @apply box-border flex flex-none items-center h-9 py-0 px-(--ui-space-2) [border-right:1px_solid_var(--ui-border)] [border-bottom:1px_solid_var(--ui-border)] overflow-hidden whitespace-nowrap;
+    @apply box-border flex flex-none items-center h-9 py-0 px-(--ui-space-2) [border-inline-end:1px_solid_var(--ui-border)] [border-bottom:1px_solid_var(--ui-border)] overflow-hidden whitespace-nowrap;
   }
   :where([data-part='grid-header']) {
     @apply sticky top-0 z-1 bg-(color:--ui-muted-bg) font-semibold;

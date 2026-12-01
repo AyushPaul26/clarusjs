@@ -34,7 +34,7 @@ test('dialog: a native <dialog>, labelled by its title; its trigger and close ar
 
 test('popover: the popover attribute, anchored to its trigger with CSS anchor positioning; side and align as data-', async () => {
   const pop = await render('popover', { id: 'p', side: 'top', align: 'start' }, { default: 'Hi' })
-  expect(pop).toBe('<div id="p" popover="auto" data-part="popover" data-side="top" data-align="start" style="position-anchor: --p; position-area: top span-right; position-try-fallbacks: flip-block, flip-inline">Hi</div>')
+  expect(pop).toBe('<div id="p" popover="auto" data-part="popover" data-side="top" data-align="start" style="position-anchor: --p; position-area: top span-x-end; position-try-fallbacks: flip-block, flip-inline">Hi</div>')
   expect(await render('popover-trigger', { target: 'p' }, { default: 'Open' })).toBe('<button type="button" popovertarget="p" style="anchor-name: --p" data-part="trigger">Open</button>')
   expect(await render('popover', { id: 'p' }, { default: 'x' })).toContain('position-area: bottom;')
   expect(statefulOf('popover')).toBe(false)
@@ -178,7 +178,7 @@ test('menu: a popover list of menu items opened by its trigger, named from conte
 `
   expect(await renderPage(page, ['menu', 'menu-trigger', 'menu-list', 'menu-item'])).toBe('<div data-part="menu">'
     + '<button type="button" id="file-trigger" popovertarget="file-list" aria-haspopup="menu" aria-controls="file-list" aria-expanded="false" style="anchor-name: --file" data-part="trigger">File</button>'
-    + '<div id="file-list" popover="auto" role="menu" aria-labelledby="file-trigger" style="position-anchor: --file; position-area: bottom span-right; position-try-fallbacks: flip-block, flip-inline" data-part="menu-list">'
+    + '<div id="file-list" popover="auto" role="menu" aria-labelledby="file-trigger" style="position-anchor: --file; position-area: bottom span-x-end; position-try-fallbacks: flip-block, flip-inline" data-part="menu-list">'
     + '<button type="button" role="menuitem" tabindex="-1" data-value="new" data-menu="file" data-part="menu-item">New</button>'
     + '<button type="button" role="menuitem" tabindex="-1" data-value="open" data-menu="file" aria-disabled="true" data-part="menu-item">Open…</button>'
     + '</div></div>')

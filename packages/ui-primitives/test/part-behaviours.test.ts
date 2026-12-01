@@ -489,3 +489,17 @@ test('#686 toast: swiped sideways, it is dismissed', async () => {
   p('pointerup', 60, 40)
   expect(shown()).toEqual([])
 })
+
+test('#689 date field and time field, right to left: ← moves to the next segment, → back', async () => {
+  for (const name of ['date-field', 'time-field']) {
+    await mounted(name, { id: 'f', label: 'When' })
+    document.body.setAttribute('dir', 'rtl')
+    const segs = [...document.querySelectorAll<HTMLElement>('[role="spinbutton"]')]
+    segs[0]!.focus()
+    segs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+    expect(document.activeElement, name).toBe(segs[1])
+    segs[1]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+    expect(document.activeElement, name).toBe(segs[0])
+    document.body.removeAttribute('dir')
+  }
+})

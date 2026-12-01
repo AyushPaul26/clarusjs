@@ -660,3 +660,25 @@ test('virtual grid (#688): only cells in view rendered; Tab to the grid lands on
   await expect(grid.locator('[data-row="9999"][data-col="0"]')).toHaveText('Store 10000')
   expect(await grid.getByRole('gridcell').count()).toBeLessThan(400)
 })
+
+test('direction (#689): under dir="rtl" arrows swap, joins and the switch thumb mirror; left to right is unchanged', async ({ page }) => {
+  await page.goto('/components/direction')
+  const rtl = page.getByRole('region', { name: 'Right to left' })
+  await rtl.locator('cl-island[c="toggle-group"][data-cl-ready]').waitFor({ state: 'attached' })
+  await rtl.locator('cl-island[c="date-field"][data-cl-ready]').waitFor({ state: 'attached' })
+  // Toggle group: → from Small goes to Medium, which sits to its left
+  const small = rtl.getByRole('radio', { name: 'Small' }).or(rtl.getByRole('button', { name: 'Small' })).first()
+  await small.focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(rtl.getByText('Medium')).toBeFocused()
+  const [s, m] = await Promise.all([small.boundingBox(), rtl.getByText('Medium').boundingBox()])
+  expect(m!.x).toBeLessThan(s!.x)
+  // Switch: checked, the thumb sits at the left end right to left, at the right left to right
+  const thumb = (scope: import('@playwright/test').Locator) => scope.locator('[data-part="switch"] input').evaluate((el) => parseFloat(getComputedStyle(el, '::after').left))
+  expect(await thumb(rtl)).toBeLessThan(await thumb(page.getByRole('region', { name: 'Left to right' })))
+  // Date field: ← goes to the next segment
+  const segs = rtl.getByRole('spinbutton')
+  await segs.first().focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(segs.nth(1)).toBeFocused()
+})

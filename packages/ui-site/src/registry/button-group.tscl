@@ -12,7 +12,7 @@
     /* The buttons square their inner corners: they read these (a component's own rules always beat a parent's). */
     :where(:scope > *:not(:first-child)) {
       --ui-group-radius-start: 0;
-      margin-left: calc(var(--ui-space) * -0.25);
+      margin-inline-start: calc(var(--ui-space) * -0.25);
     }
     :where(:scope > *:not(:last-child)) {
       --ui-group-radius-end: 0;

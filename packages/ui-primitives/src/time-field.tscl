@@ -71,6 +71,7 @@
     const segments = [...(self.parentElement?.querySelectorAll<HTMLElement>('[role="spinbutton"]') ?? [])]
     const at = segments.indexOf(self)
     const move = (by: number) => segments[at + by]?.focus()
+    const rtl = self.closest<HTMLElement>('[dir]')?.dir === 'rtl'
     if (k === 'dayPeriod' && /^[ap]$/i.test(event.key)) {
       event.preventDefault()
       set(k, event.key.toLowerCase() === 'a' ? 0 : 1)
@@ -91,8 +92,9 @@
       PageDown: () => set(k, step(parts[k], -10, low(k), high(k))),
       Home: () => set(k, low(k)),
       End: () => set(k, high(k)),
-      ArrowRight: () => move(1),
-      ArrowLeft: () => move(-1),
+      // Right to left (the nearest dir), the next segment is to the left
+      ArrowRight: () => move(rtl ? -1 : 1),
+      ArrowLeft: () => move(rtl ? 1 : -1),
       Backspace: () => { typed = typed.slice(0, -1); set(k, typed ? Number(typed) : null) },
       Delete: () => { typed = ''; set(k, null) },
     }

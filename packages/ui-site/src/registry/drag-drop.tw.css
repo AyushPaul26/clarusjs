@@ -25,6 +25,9 @@
   :where([data-drag]) {
     @apply cursor-grab touch-none;
   }
+  :where([data-drag]):focus-visible {
+    @apply outline-2 outline-solid outline-(color:--ui-ring) outline-offset-2;
+  }
   :where([data-drag][data-grabbed]) {
     @apply relative z-1 cursor-grabbing shadow-(--ui-shadow);
   }

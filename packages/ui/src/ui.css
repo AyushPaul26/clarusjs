@@ -527,13 +527,13 @@
     display: inline-flex;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):not(:first-child) {
-    margin-left: calc(var(--ui-space) * -0.25);
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
+    margin-inline-start: calc(var(--ui-space) * -0.25);
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):not(:last-child) {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
   }
   :where([data-part='toggle-group']) > :where([data-part='toggle-item']):focus-visible {
     position: relative;
@@ -614,18 +614,18 @@
     content: '';
     position: absolute;
     top: 2px;
-    left: 2px;
+    inset-inline-start: 2px;
     width: 16px;
     height: 16px;
     border-radius: 999px;
     background: var(--ui-bg);
-    transition: transform 150ms;
+    transition: inset-inline-start 150ms;
   }
   :where([data-part='switch']) input:checked {
     background: var(--ui-accent);
   }
   :where([data-part='switch']) input:checked::after {
-    transform: translateX(16px);
+    inset-inline-start: calc(100% - 18px);
   }
   :where([data-part='switch'], [data-part='checkbox'])[data-disabled] {
     opacity: 0.55;
@@ -848,7 +848,8 @@
     display: inline-flex;
     align-items: center;
     gap: calc(var(--ui-space) * 0.5);
-    padding: 0 calc(var(--ui-space) * 0.5) 0 var(--ui-space-2);
+    padding-block: 0;
+    padding-inline: var(--ui-space-2) calc(var(--ui-space) * 0.5);
     border-radius: 999px;
     background: var(--ui-accent-soft);
     font-size: calc(var(--ui-font-size) - 1px);
@@ -1043,6 +1044,10 @@
     cursor: grab;
     touch-action: none;
   }
+  :where([data-drag]):focus-visible {
+    outline: 2px solid var(--ui-ring);
+    outline-offset: 2px;
+  }
   :where([data-drag][data-grabbed]) {
     position: relative;
     z-index: 1;
@@ -1143,7 +1148,7 @@
     align-items: center;
     height: 36px;
     padding: 0 var(--ui-space-2);
-    border-right: 1px solid var(--ui-border);
+    border-inline-end: 1px solid var(--ui-border);
     border-bottom: 1px solid var(--ui-border);
     overflow: hidden;
     white-space: nowrap;
@@ -1202,7 +1207,7 @@
       inset: auto;
       width: 240px;
       height: auto;
-      border-right: 1px solid var(--ui-sidebar-border);
+      border-inline-end: 1px solid var(--ui-sidebar-border);
     }
     :where([data-part='sidebar'][data-state='collapsed']),
     :where(:root[data-sidebar='collapsed'] [data-part='sidebar']) {
@@ -1215,20 +1220,23 @@
   @media (max-width: 767px) {
     :where([data-part='sidebar']):popover-open {
       display: flex;
-      inset: 0 auto 0 0;
+      inset-block: 0;
+      inset-inline: 0 auto;
       width: min(18rem, 85vw);
       height: 100dvh;
-      border-right: 1px solid var(--ui-sidebar-border);
+      border-inline-end: 1px solid var(--ui-sidebar-border);
       box-shadow: var(--ui-shadow);
     }
   }
   /* end part */
 
   /* part: toast */
-  /* Toast: messages stacked at the bottom-right corner, above the page; each a card with its action and a close. */
+  /* Toast: messages stacked in the bottom corner on the end side (right; left, right to left), above the page; each a
+     card with its action and a close. */
   :where([data-part='toast-region']) {
     position: fixed;
-    inset: auto 16px 16px auto;
+    inset-block: auto 16px;
+    inset-inline: auto 16px;
     z-index: 50;
     width: min(22rem, calc(100vw - 32px));
   }
@@ -1275,25 +1283,25 @@
     border-color: transparent;
   }
   :where([data-part='toast'])[data-type='success'] {
-    border-left: 4px solid var(--ui-success);
+    border-inline-start: 4px solid var(--ui-success);
   }
   :where([data-part='toast'])[data-type='success'] :where([data-part='toast-icon']) {
     color: var(--ui-success);
   }
   :where([data-part='toast'])[data-type='error'] {
-    border-left: 4px solid var(--ui-danger);
+    border-inline-start: 4px solid var(--ui-danger);
   }
   :where([data-part='toast'])[data-type='error'] :where([data-part='toast-icon']) {
     color: var(--ui-danger);
   }
   :where([data-part='toast'])[data-type='warning'] {
-    border-left: 4px solid var(--ui-warning);
+    border-inline-start: 4px solid var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='warning'] :where([data-part='toast-icon']) {
     color: var(--ui-warning);
   }
   :where([data-part='toast'])[data-type='info'] {
-    border-left: 4px solid var(--ui-accent);
+    border-inline-start: 4px solid var(--ui-accent);
   }
   :where([data-part='toast'])[data-type='info'] :where([data-part='toast-icon']) {
     color: var(--ui-accent);

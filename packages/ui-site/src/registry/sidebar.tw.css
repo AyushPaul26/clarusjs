@@ -37,7 +37,7 @@
   }
   @media (min-width: 768px) {
     :where([data-part='sidebar']) {
-      @apply flex static inset-auto w-[240px] h-auto border-r [border-right-style:solid] border-r-(color:--ui-sidebar-border);
+      @apply flex static inset-auto w-[240px] h-auto border-e [border-inline-end-style:solid] border-e-(color:--ui-sidebar-border);
     }
     :where([data-part='sidebar'][data-state='collapsed']),
     :where(:root[data-sidebar='collapsed'] [data-part='sidebar']) {
@@ -49,7 +49,7 @@
   }
   @media (max-width: 767px) {
     :where([data-part='sidebar']):popover-open {
-      @apply flex top-0 right-auto bottom-0 left-0 w-[min(18rem,_85vw)] h-[100dvh] border-r [border-right-style:solid] border-r-(color:--ui-sidebar-border) shadow-(--ui-shadow);
+      @apply flex inset-y-0 start-0 end-auto w-[min(18rem,_85vw)] h-[100dvh] border-e [border-inline-end-style:solid] border-e-(color:--ui-sidebar-border) shadow-(--ui-shadow);
     }
   }
 

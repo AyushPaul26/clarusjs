@@ -57,7 +57,7 @@
       inset: auto;
       width: 240px;
       height: auto;
-      border-right: 1px solid var(--ui-sidebar-border);
+      border-inline-end: 1px solid var(--ui-sidebar-border);
     }
     :where([data-part='sidebar'][data-state='collapsed']),
     :where(:root[data-sidebar='collapsed'] [data-part='sidebar']) {
@@ -70,10 +70,11 @@
   @media (max-width: 767px) {
     :where([data-part='sidebar']):popover-open {
       display: flex;
-      inset: 0 auto 0 0;
+      inset-block: 0;
+      inset-inline: 0 auto;
       width: min(18rem, 85vw);
       height: 100dvh;
-      border-right: 1px solid var(--ui-sidebar-border);
+      border-inline-end: 1px solid var(--ui-sidebar-border);
       box-shadow: var(--ui-shadow);
     }
   }
