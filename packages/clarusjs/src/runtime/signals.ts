@@ -160,30 +160,38 @@ export function state<T>(initial: T): Signal<T> {
 
 /**
  * Run `fn` now and again whenever a signal it read changes. Returns a function that stops it; in an island it stops
- * when the island leaves the page.
+ * when the island leaves the page. A function `fn` returns is its cleanup: it runs before the next run and when the
+ * effect stops (a timer cleared, a listener removed), without subscribing to what it reads.
  * @example
  * ```ts
  * effect(() => {
  *   document.title = `${count.get()} new messages`
  * })
+ * effect(() => {
+ *   const timer = setInterval(tick, delay.get())
+ *   return () => clearInterval(timer)
+ * })
  * ```
  * @see https://clarusjs.com/reference/runtime#effect
  */
-export function effect(fn: () => void): () => void {
+export function effect(fn: () => void | (() => void)): () => void {
+  let cleanup: unknown
+  const clean = () => { if (typeof cleanup == 'function') untrack(cleanup as () => void); cleanup = undefined }
   const e: Effect = {
     deps: new Set(),
     active: true,
     run() {
       if (!e.active) return
+      clean()
       for (const subs of e.deps) subs.delete(e)
       e.deps.clear()
       const prev = current
       current = e
-      try { fn() } finally { current = prev }
+      try { cleanup = fn() } finally { current = prev }
     },
   }
   e.run()
-  const stop = () => { e.active = false; for (const subs of e.deps) subs.delete(e); e.deps.clear() }
+  const stop = () => { e.active = false; for (const subs of e.deps) subs.delete(e); e.deps.clear(); clean() }
   onDispose(stop)
   return stop
 }

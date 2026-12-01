@@ -105,10 +105,10 @@ In an island's script, gives a local name to a store (a module-level `state()`).
 ## effect()
 
 ```ts
-effect(fn: () => void): () => void
+effect(fn: () => void | (() => void)): () => void
 ```
 
-Runs `fn` now, and again whenever a signal it read changes.
+Runs `fn` now, and again whenever a signal it read changes. A function `fn` returns is its cleanup: it runs before the next run and when the effect stops, so a timer, a listener or a subscription the run started ends with it. Signals the cleanup reads aren't followed.
 
 ### Returns
 
@@ -124,6 +124,15 @@ A function that stops it. In an island it stops by itself when the island leaves
 ```ts
 effect(() => {
   document.title = `${unread.get()} new messages`
+})
+```
+
+A cleanup: the interval restarts at the new delay, and stops when the island leaves the page.
+
+```ts
+effect(() => {
+  const timer = setInterval(tick, delay.get())
+  return () => clearInterval(timer)
 })
 ```
 
