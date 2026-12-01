@@ -717,7 +717,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           const rel = relative(builder.config.root, file).split(sep).join('/')
           // the source has the link without the base the build gave it
           const written = href.startsWith(builder.config.base) ? href.slice(builder.config.base.length - 1) : href
-          const line = readFileSync(file, 'utf8').split('\n').findIndex((l) => l.includes(href) || l.includes(written))
+          // The link as a whole value: quoted ("/x", '/x') or a Markdown link's target ((/x)). A plain substring only for
+          // a longer path: the base root's written form, '/', is in almost every line.
+          const mentions = (l: string, x: string) => ['"', "'"].some((q) => l.includes(q + x + q)) || l.includes(`](${x})`) || l.includes(`](${x} `) || (x.length > 1 && l.includes(x))
+          const line = readFileSync(file, 'utf8').split('\n').findIndex((l) => mentions(l, href) || mentions(l, written))
           return line === -1 ? `${rel} (${page})` : `${rel}:${line + 1}`
         }
         const errors: string[] = []
