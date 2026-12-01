@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { archivedGuard, downloadUrl, LATEST_GUARD, lineOf, markSnapshot, pagePath, settingsOf, toArchive } from '../src/versions.js'
+import { archivedGuard, downloadUrl, LATEST_GUARD, lineOf, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
 
 const page = (head: string, body = '<main>Lists</main>') =>
   `<!doctype html><html lang="en"><head><title>Lists</title>${head}</head><body class="x">${body}</body></html>`
@@ -105,11 +105,17 @@ test('themeDocs({ versions }): the menu\'s data as a virtual module, and the arc
   const { themeDocs } = await import('../src/vite.js')
   const root = mkdtempSync(join(tmpdir(), 'theme-versions-'))
   writeFileSync(join(root, 'versions.json'), JSON.stringify({ versions: [{ version: '0.19', tag: 'v0.19.1' }, { version: '0.18', tag: 'v0.18.0', retired: true }] }))
-  const plugin = themeDocs({ versions: { current: 'v0.20.0', links: [{ label: 'Release notes', href: '/releases' }] } }) as any
+  const plugin = themeDocs({ versions: { current: 'v0.20.0', links: [{ label: 'Release notes', href: '/releases' }], menu: 5, all: '/versions' } }) as any
   plugin.configResolved({ root, base: '/docs/' })
   const id = plugin.resolveId('virtual:theme-docs/versions')
   const data = JSON.parse(/export default (.*)\n/.exec(plugin.load(id))![1]!)
-  expect(data).toEqual({ current: 'v0.20.0', archived: ['0.19'], links: [{ label: 'Release notes', href: '/releases' }] })
+  expect(data).toEqual({
+    current: 'v0.20.0',
+    archived: [{ version: '0.19', tag: 'v0.19.1' }],
+    links: [{ label: 'Release notes', href: '/releases' }],
+    menu: 5,
+    all: '/versions',
+  })
   // Retired ones too: links to them redirect, so they aren't missing pages either
   expect(plugin.api.clarusLinksIgnore()).toEqual(['/v0.19/', '/v0.18/'])
   // Without the option: nothing, and no versions.json needed
@@ -146,7 +152,7 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
   mkdirSync(join(site, 'dist/client'), { recursive: true })
   execFileSync(process.execPath, [cli, 'fetch', '--from', 'archives'], { cwd: site, stdio: 'ignore' })
   expect(readFileSync(join(site, 'dist/client/v0.19/guide/lists/index.html'), 'utf8')).toBe('lists 0.19')
-  expect(readFileSync(join(site, 'dist/client/_redirects'), 'utf8')).toBe('/v0.19/* /v0.19/404.html 404\n/v0.18/* /:splat 301\n')
+  expect(readFileSync(join(site, 'dist/client/_redirects'), 'utf8')).toBe('/v0.18/* /:splat 301\n/v0.19/* /v0.19/404.html 404\n')
   // Vercel (adapter: 'vercel'): into .vercel/output/static, with routes and overrides in its config.json
   const vsite = make()
   mkdirSync(join(vsite, '.vercel/output/static'), { recursive: true })
@@ -161,4 +167,48 @@ test('fetch: unpacks each archive, with _redirects for each version\'s 404 and r
   const error = config.routes.findIndex((r: any) => r.handle === 'error')
   expect(config.routes[error + 1]).toEqual({ src: '^/v0\\.19/.*', status: 404, dest: '/v0.19/404.html' })
   expect(config.routes.at(-1)).toEqual({ src: '.*', status: 404, dest: '/404.html' })
+})
+
+test('lines: "major" with `minors` keeps the newest major\'s latest minors too; "minor" every minor; auto by minor before 1.0', () => {
+  const tags = ['v1.0.0', 'v1.4.2', 'v2.0.0', 'v2.1.0', 'v2.2.3', 'v2.3.0']
+  expect(toArchive(tags, settingsOf({ minors: 2 }), [])).toEqual([
+    { version: '2.2', tag: 'v2.2.3' },
+    { version: '2.1', tag: 'v2.1.0' },
+    { version: '1', tag: 'v1.4.2' },
+  ])
+  expect(toArchive(tags, settingsOf({ lines: 'minor' }), []).map((a) => a.version)).toEqual(['2.2', '2.1', '2.0', '1.4', '1.0'])
+  expect(toArchive(tags, settingsOf({ lines: 'major' }), [])).toEqual([{ version: '1', tag: 'v1.4.2' }])
+  expect(lineOf('2.3.1', settingsOf({ minors: 1 }), 2)).toBe('2.3')
+  expect(lineOf('1.3.1', settingsOf({ minors: 1 }), 2)).toBe('1')
+  expect(lineOf('0.4.1', settingsOf({ lines: 'major' }), 2)).toBe('0')
+})
+
+test('plan: what is served and what redirects, from versions.json alone (latest, keep, minors, retired)', () => {
+  const list = [
+    { version: '2.3', tag: 'v2.3.0' },
+    { version: '2.2', tag: 'v2.2.3' },
+    { version: '2.1', tag: 'v2.1.0' },
+    { version: '1', tag: 'v1.4.2' },
+    { version: '0.9', tag: 'v0.9.0', retired: true },
+  ]
+  // 2.4 is live, minors: 2 → 2.3 and 2.2 served, 2.1 past the limit
+  expect(plan({ latest: '2.4.0', minors: 2, versions: list })).toEqual({
+    served: ['2.3', '2.2', '1'],
+    retired: [{ version: '2.1', to: '' }, { version: '0.9', to: '' }],
+  })
+  // keep: 2 → only the newest two served
+  expect(plan({ latest: '2.4.0', minors: 2, keep: 2, versions: list }).served).toEqual(['2.3', '2.2'])
+  // 3.0 is live and 2 archived: 2.x minors redirect to /v2/, not to the latest docs
+  const after = [{ version: '2', tag: 'v2.4.1' }, ...list]
+  expect(plan({ latest: '3.0.0', minors: 2, versions: after })).toEqual({
+    served: ['2', '1'],
+    retired: [
+      { version: '2.3', to: '2' },
+      { version: '2.2', to: '2' },
+      { version: '2.1', to: '2' },
+      { version: '0.9', to: '' },
+    ],
+  })
+  // Without latest (not archived yet): everything listed and not retired is served
+  expect(plan({ versions: list }).served).toEqual(['2.3', '2.2', '2.1', '1'])
 })

@@ -1,0 +1,25 @@
+{{--
+  Every version of the docs, for a page of its own (versioned docs; themeDocs({ versions: { all: '/versions' } }) links
+  it from the menu): the live docs, then each archived version served, with the release it was built from.
+
+  <version-list [versions]="versions" />   (import versions from 'virtual:theme-docs/versions')
+--}}
+<script lang="ts">
+  import type { Versions } from './nav.ts'
+  const { versions } = props<{
+    /** The versions, as themeDocs({ versions }) serves them (virtual:theme-docs/versions). */
+    versions: Versions
+  }>()
+</script>
+
+<table class="version-list">
+  <thead>
+    <tr><th scope="col">Version</th><th scope="col">Release</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><a href="/">{{ versions.current }}</a> (latest)</td><td>{{ versions.current }}</td></tr>
+    @for (v of versions.archived; track v.version) {
+      <tr><td><a [href]="`/v${v.version}/`">v{{ v.version }}</a></td><td>{{ v.tag }}</td></tr>
+    }
+  </tbody>
+</table>

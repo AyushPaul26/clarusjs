@@ -13,6 +13,12 @@
  * @typedef {object} VersionsFile versions.json, next to the site's Vite config
  * @property {string} [tag] how releases are tagged, with {version}: 'v{version}' (the default), 'mylib@{version}'
  * @property {string} [from] the first release to archive ('0.19.0'): docs older than it may not build under a base
+ * @property {'auto' | 'major' | 'minor'} [lines] how releases group into versions: 'auto' (the default) by minor before
+ *   1.0 and by major from it; 'major' or 'minor' always
+ * @property {number} [minors] by major: the newest major's latest minors are versions of their own too (2.4, 2.3 while
+ *   2.5 is live); they give way to the major's archive once the next major is out
+ * @property {number} [keep] serve at most this many archived versions, newest first; older ones are retired
+ * @property {string} [latest] the newest release, written by snapshot: deploys apply the rules above without git tags
  * @property {string} [download] where archives are, with {tag} and {asset}; default: the repository's GitHub releases
  * @property {string} [name] the project's name, for the banner ("the docs for <name> 0.19")
  * @property {string} [out] the built site, from the site's folder (default dist/client)
@@ -50,11 +56,21 @@ export function downloadUrl(s, entry) {
   return pattern.replace('{tag}', encodeURIComponent(entry.tag)).replace('{asset}', assetName(entry.version))
 }
 
-/** The line a version belongs to: '0.19' before 1.0, '1' from it. @param {string} v */
-export function lineOf(v) {
-  const [major, minor] = v.split('.')
-  return major === '0' ? `0.${minor}` : /** @type {string} */ (major)
+/**
+ * The line (archived version) a release belongs to: by `lines`, and the newest major's minors with `minors`.
+ * @param {string} v '2.3.1'
+ * @param {Partial<Settings>} [s]
+ * @param {number} [newestMajor]
+ */
+export function lineOf(v, s = {}, newestMajor) {
+  const [major, minor] = /** @type {[string, string]} */ (v.split('.'))
+  const lines = s.lines ?? 'auto'
+  if (lines === 'minor' || (lines === 'auto' && major === '0')) return `${major}.${minor}`
+  return s.minors && Number(major) === newestMajor ? `${major}.${minor}` : major
 }
+
+/** A 1.0+ minor line under major grouping (`minors`), as opposed to a major or a 0.x minor. @param {string} line @param {Partial<Settings>} s */
+const isMinorOfMajor = (line, s) => (s.lines ?? 'auto') !== 'minor' && line.includes('.') && !line.startsWith('0.')
 
 /** @param {number[]} a @param {number[]} b */
 const cmp = (a, b) => (a[0] ?? 0) - (b[0] ?? 0) || (a[1] ?? 0) - (b[1] ?? 0) || (a[2] ?? 0) - (b[2] ?? 0)
@@ -68,28 +84,75 @@ const cmp = (a, b) => (a[0] ?? 0) - (b[0] ?? 0) || (a[1] ?? 0) - (b[1] ?? 0) || 
  * @returns {Archived[]}
  */
 export function toArchive(tags, s, listed) {
-  const [before, after] = s.tag.split('{version}')
+  const releases = releasesOf(tags, s)
+  const newest = newestOf(tags, s)
+  const from = (s.from ?? '0.0.0').split('.').map(Number)
   /** @type {Map<string, { tag: string, v: number[] }>} */
   const latest = new Map()
-  /** @type {number[]} */
-  let newest = []
-  const from = (s.from ?? '0.0.0').split('.').map(Number)
-  for (const tag of tags) {
-    if (!tag.startsWith(/** @type {string} */ (before)) || !tag.endsWith(/** @type {string} */ (after))) continue
-    const version = tag.slice(before?.length, tag.length - (after?.length ?? 0))
-    if (!/^\d+\.\d+\.\d+$/.test(version)) continue
-    const v = version.split('.').map(Number)
-    if (cmp(v, newest) > 0) newest = v
+  for (const { tag, v } of releases) {
     if (cmp(v, from) < 0) continue
-    const line = lineOf(version)
+    const line = lineOf(v.join('.'), s, newest[0])
     const seen = latest.get(line)
     if (!seen || cmp(v, seen.v) > 0) latest.set(line, { tag, v })
   }
-  const skip = new Set([lineOf(newest.join('.')), ...listed.map((a) => a.version)])
+  latest.delete(lineOf(newest.join('.'), s, newest[0]))
+  // The newest major's minors: only its latest `minors` (older ones would be retired at once)
+  const minors = [...latest].filter(([line]) => isMinorOfMajor(line, s)).sort(([, a], [, b]) => cmp(b.v, a.v))
+  for (const [line] of minors.slice(s.minors ?? 0)) latest.delete(line)
+  const skip = new Set(listed.map((a) => a.version))
   return [...latest]
     .filter(([line]) => !skip.has(line))
     .sort(([, a], [, b]) => cmp(b.v, a.v))
     .map(([version, { tag }]) => ({ version, tag }))
+}
+
+/** The releases among `tags` (by the `tag` pattern; no prereleases). @param {string[]} tags @param {Settings} s */
+function releasesOf(tags, s) {
+  const [before = '', after = ''] = s.tag.split('{version}')
+  return tags.flatMap((tag) => {
+    if (!tag.startsWith(before) || !tag.endsWith(after)) return []
+    const version = tag.slice(before.length, tag.length - after.length)
+    return /^\d+\.\d+\.\d+$/.test(version) ? [{ tag, v: version.split('.').map(Number) }] : []
+  })
+}
+
+/** The newest release's version numbers ([] without any). @param {string[]} tags @param {Settings} s */
+export function newestOf(tags, s) {
+  /** @type {number[]} */
+  let newest = []
+  for (const { v } of releasesOf(tags, s)) if (cmp(v, newest) > 0) newest = v
+  return newest
+}
+
+/**
+ * What a deploy serves, from versions.json alone: the archived versions listed, less those retired by hand, minors
+ * past `minors` (or of an older major than `latest`'s), and those past `keep`. A retired minor whose major is served
+ * redirects there (/v2.3/x → /v2/x); others to the latest docs (`to` '').
+ * @param {VersionsFile} file
+ * @returns {{ served: string[], retired: { version: string, to: string }[] }}
+ */
+export function plan(file) {
+  const s = settingsOf(file)
+  const newestMajor = file.latest ? Number(file.latest.split('.')[0]) : undefined
+  /** @type {string[]} */ const served = []
+  /** @type {Archived[]} */ const retired = []
+  let minors = 0
+  for (const a of file.versions ?? []) {
+    let ok = !a.retired
+    if (ok && newestMajor !== undefined && isMinorOfMajor(a.version, s)) {
+      ok = Number(a.version.split('.')[0]) === newestMajor && ++minors <= (s.minors ?? 0)
+    }
+    if (ok && s.keep !== undefined && served.length >= s.keep) ok = false
+    if (ok) served.push(a.version)
+    else retired.push(a)
+  }
+  return {
+    served,
+    retired: retired.map((a) => {
+      const major = /** @type {string} */ (a.version.split('.')[0])
+      return { version: a.version, to: a.version.includes('.') && served.includes(major) ? major : '' }
+    }),
+  }
 }
 
 // Each version is its own build with its own runtime: a navigation between two must load the page, not swap it in.

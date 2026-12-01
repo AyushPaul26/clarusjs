@@ -63,14 +63,18 @@ Next to the docs site's `vite.config.ts`, add `versions.json`. It holds the sett
 |---|---|---|
 | `tag` | How releases are tagged; `{version}` is the version number | `v{version}` |
 | `from` | The first release to archive. Earlier ones are left out | every release |
+| `lines` | How releases group into versions: `"auto"`, `"major"` or `"minor"` (see [Choosing versions](#choosing-versions)) | `"auto"` |
+| `minors` | With major lines: the newest major's latest minors as versions of their own | `0` |
+| `keep` | Serve at most this many archived versions, newest first; older ones are retired | all |
 | `name` | Your project's name, for the banner ("the docs for my-lib 1.4") | "version" |
 | `download` | Where archives download from, with `{tag}` and `{asset}` | your repository's GitHub releases, from `package.json`'s `repository` |
 | `out` | The built site, from the docs folder | `dist/client` |
 | `install` | The install command, run at the repository's root | from your lockfile: `pnpm install --frozen-lockfile`, `npm ci`, `yarn install --immutable`, `bun install --frozen-lockfile` |
 | `build` | The build command, run in the docs folder; `{base}` is the version's path | `pnpm run build --base {base}` (or `npm run build -- --base {base}`, …) |
 | `versions` | The archived versions, newest first: `{ "version": "1", "tag": "v1.4.2" }`, and `"retired": true` for one taken down | `[]` |
+| `latest` | The newest release. `snapshot --missing --upload` writes it, so deploys can apply `minors` and `keep` without git tags | written for you |
 
-Which versions get archived: one per **line**, its latest patch. Before 1.0 a line is a minor (`0.19`), from 1.0 a major (`1`). The newest release's line is the live docs, so it isn't archived until the next line comes out.
+Which versions get archived: one per **line**, its latest patch. By default, before 1.0 a line is a minor (`0.19`), from 1.0 a major (`1`). The newest release's line is the live docs, so it isn't archived until the next line comes out. [Choosing versions](#choosing-versions) changes that.
 
 Add `.versions/` (the command's working folder) to `.gitignore`.
 
@@ -148,6 +152,70 @@ vite build && clarusjs-docs-versions fetch
 
 `--from <folder>` uses archives already on disk instead of downloading them (`--from .versions` after a `snapshot`, to look at the result with `vite preview`).
 
+## Choosing versions
+
+Three settings decide which versions exist and how many stay online. The command applies them when it archives, and each deploy applies them again from `versions.json`, so changing one takes effect on the next deploy.
+
+**`lines`: what a version is.**
+
+| `lines` | Versions | For |
+|---|---|---|
+| `"auto"` (default) | `0.18`, `0.19` before 1.0; `1`, `2` from 1.0 | most projects: before 1.0 minors break things, after it majors do |
+| `"major"` | `1`, `2`, `3` (and `0` for every 0.x release) | projects where minors never break anything |
+| `"minor"` | `1.4`, `1.5`, `2.0` | projects where people stay on a minor (long-term support lines) |
+
+**`minors`: a major, and its recent minors.** Majors for the past, plus the last few minors of the current major, for people who haven't upgraded yet:
+
+```json [versions.json]
+{ "lines": "major", "minors": 2 }
+```
+
+While 2.5 is live, that keeps `v2.4`, `v2.3`, `v1` (and earlier majors). When 2.6 ships, `v2.5` is archived and `v2.3` is retired. When 3.0 ships, `v2` is archived (2.6's docs), and `v2.5` and `v2.4` are retired: their pages redirect to the same page in `/v2/`, not to the latest docs.
+
+**`keep`: how many.** At most `keep` archived versions are served, newest first. Older ones are retired (they leave the menu and redirect to the latest docs) but stay listed, so raising `keep` brings them back on the next deploy:
+
+```json [versions.json]
+{ "keep": 5 }
+```
+
+To see what a deploy will serve, run `list` in the docs folder:
+
+```text
+$ npx clarusjs-docs-versions list
+live: 2.5.1
+v2.4      v2.4.2                   served
+v2.3      v2.3.0                   served
+v2.2      v2.2.3                   retired (by lines, minors or keep), redirects to the latest docs
+v1        v1.9.0                   served
+```
+
+### Listing versions
+
+The menu lists the live version, then each served archive, newest first. With many versions, cap the menu and link a page that lists them all:
+
+```ts [vite.config.ts]
+themeDocs({
+  versions: { current: `v${pkg.version}`, menu: 5, all: '/versions' },
+})
+```
+
+`menu: 5` shows the five newest archives; `all` adds an "All versions" row linking that page. Make the page with the theme's `version-list.tscl`, a table of every version and the release it was built from:
+
+```tscl [src/pages/versions.tscl]
+@import docsLayout from '~/layouts/docs.tscl'
+@import versionList from '@clarusjs/theme-docs/version-list.tscl'
+<script lang="ts">
+  import versions from 'virtual:theme-docs/versions'
+</script>
+
+<docsLayout [title]="'All versions'" [path]="'/versions'">
+  <h1>All versions</h1>
+  @if (versions) {<versionList [versions]="versions" />}
+</docsLayout>
+```
+
+This site has one: [All versions](/versions).
+
 ## Releasing
 
 Each time a new line comes out (1.5 after 1.4, or 2.0), archive the previous one: `snapshot --missing --upload` does it, and does nothing for a patch. Run it after publishing, then commit `versions.json`.
@@ -182,7 +250,7 @@ Merging that pull request deploys the docs with the new archive. Any other CI wo
 
 ## Retiring a version
 
-To take a version down, mark it retired in `versions.json`:
+Retiring happens on its own with `minors` and `keep` ([Choosing versions](#choosing-versions)). To take a particular version down, mark it retired in `versions.json`:
 
 ```json [versions.json]
 { "version": "0.19", "tag": "v0.19.1", "retired": true }

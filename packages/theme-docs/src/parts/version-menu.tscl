@@ -20,8 +20,11 @@
   >
   <ul class="m-0 mt-1.5 list-none rounded-lg border border-rule bg-bg p-1">
     <li><a [href]="path" aria-current="true" class="block rounded-md px-2 py-1.5 font-semibold text-accent no-underline hover:bg-surface">{{ versions.current }} (latest)</a></li>
-    @for (v of versions.archived; track v) {
-      <li><a [href]="`/v${v}${path === '/' ? '/' : path}`" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">v{{ v }}</a></li>
+    @for (v of versions.archived.slice(0, versions.menu ?? Infinity); track v.version) {
+      <li><a [href]="`/v${v.version}${path === '/' ? '/' : path}`" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">v{{ v.version }}</a></li>
+    }
+    @if (versions.all) {
+      <li><a [href]="versions.all" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">All versions</a></li>
     }
     @for (l of versions.links; track l.href) {
       <li><a [href]="l.href" class="block rounded-md px-2 py-1.5 text-fg no-underline hover:bg-surface">{{ l.label }}</a></li>

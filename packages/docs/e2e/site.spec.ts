@@ -2925,6 +2925,20 @@ test('#373: the version menu (a slot of the theme): the current version, release
   await context.close()
 })
 
+test('#129: All versions: the menu links a page listing the latest docs and each archived version, with its release', async ({ page }) => {
+  const { versions } = JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8'))
+  await page.goto('/guide/lists')
+  await page.locator('.sidebar .version-menu summary').click()
+  await page.locator('.sidebar .version-menu').getByRole('link', { name: 'All versions' }).click()
+  await expect(page).toHaveURL(/\/versions$/)
+  const table = page.locator('table.version-list')
+  await expect(table.getByRole('link', { name: /\(latest\)/ }).or(table.locator('a[href="/"]'))).toHaveCount(1)
+  for (const v of versions.filter((x: { retired?: boolean }) => !x.retired)) {
+    await expect(table.getByRole('link', { name: `v${v.version}`, exact: true })).toHaveAttribute('href', `/v${v.version}/`)
+    await expect(table).toContainText(v.tag)
+  }
+})
+
 test('#373: the phone drawer ends with the site\'s own links, those its links row doesn\'t have; not on a wide screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/guide/lists')

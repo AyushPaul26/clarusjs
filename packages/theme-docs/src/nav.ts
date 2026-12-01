@@ -94,10 +94,14 @@ export type ThemeConfig = {
 export type Versions = {
   /** The live docs' version, as shown ('v0.20.0'). */
   current: string
-  /** The archived versions served, newest first ('0.19', at /v0.19/). */
-  archived: readonly string[]
+  /** The archived versions served, newest first (version '0.19' is at /v0.19/), with the tag each was built from. */
+  archived: readonly { version: string; tag: string }[]
   /** More rows at the end of the menu. */
   links: readonly { label: string; href: string }[]
+  /** At most this many archived versions in the menu; the rest through `all`. */
+  menu?: number
+  /** A page listing every version: an "All versions" row in the menu. */
+  all?: string
 }
 
 const none: Item = { title: '', href: '' }

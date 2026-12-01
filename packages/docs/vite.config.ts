@@ -14,7 +14,7 @@ export default defineConfig({
       // This site's footer, in place of the theme's (a part replaced: see the Docs theme guide).
       components: { footer: '/src/theme/footer.tscl' },
       // Versioned docs (see the Versioned docs guide): archived versions in versions.json, under /v<version>/
-      versions: { current: `v${pkg.version}`, links: [{ label: 'Release notes', href: '/releases' }] },
+      versions: { current: `v${pkg.version}`, links: [{ label: 'Release notes', href: '/releases' }], menu: 5, all: '/versions' },
       llms: {
         title: 'clarusjs',
         summary: 'A compiler for .tscl components: HTML rendered on the server, and small islands that attach to it in the browser, with Vite.',

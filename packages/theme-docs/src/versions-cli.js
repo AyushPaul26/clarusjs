@@ -6,14 +6,15 @@
 //   clarusjs-docs-versions snapshot --missing        every release not archived yet (the release workflow's step)
 //     --upload                                       attach each to its GitHub release (gh) and list it in versions.json
 //     --base /docs/                                  the site's base path, if it has one
-//   clarusjs-docs-versions fetch [--from <dir>]      after the site's build: unpack the listed archives into it, and
+//   clarusjs-docs-versions fetch [--from <dir>]      after the site's build: unpack the served archives into it, and
 //                                                    write the _redirects lines (each version's 404, retired ones)
+//   clarusjs-docs-versions list                      each archived version, its tag, and whether it's served
 // @see https://clarusjs.com/guide/versioned-docs
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
-import { assetName, downloadUrl, lineOf, markSnapshot, pagePath, settingsOf, toArchive } from './versions.js'
+import { assetName, downloadUrl, lineOf, markSnapshot, newestOf, pagePath, plan, settingsOf, toArchive } from './versions.js'
 
 const site = process.cwd()
 const listFile = join(site, 'versions.json')
@@ -36,16 +37,34 @@ const listed = file.versions ?? []
 
 if (args[0] === 'snapshot') snapshotCommand()
 else if (args[0] === 'fetch') await fetchCommand()
-else fail('usage: clarusjs-docs-versions snapshot <tag> | snapshot --missing [--upload] [--base /x/] | fetch [--from <dir>]')
+else if (args[0] === 'list') listCommand()
+else fail('usage: clarusjs-docs-versions snapshot <tag> | snapshot --missing [--upload] [--base /x/] | fetch [--from <dir>] | list')
+
+function listCommand() {
+  const { served, retired } = plan(file)
+  console.log(`live: ${file.latest ?? '(unknown until snapshot --missing --upload)'}`)
+  for (const a of listed) {
+    const r = retired.find((x) => x.version === a.version)
+    const status = served.includes(a.version) ? 'served' : `retired${a.retired ? '' : ' (by lines, minors or keep)'}, redirects to ${r?.to ? `/v${r.to}/` : 'the latest docs'}`
+    console.log(`v${a.version.padEnd(8)} ${a.tag.padEnd(24)} ${status}`)
+  }
+}
 
 function snapshotCommand() {
   const tag = args.slice(1).find((a, i, all) => !a.startsWith('--') && all[i - 1] !== '--base')
   const [before, after] = settings.tag.split('{version}')
+  const tags = read('git', ['tag', '-l']).split('\n')
+  const newest = newestOf(tags, settings)
   const todo = flag('--missing')
-    ? toArchive(read('git', ['tag', '-l']).split('\n'), settings, listed)
+    ? toArchive(tags, settings, listed)
     : tag
-      ? [{ version: lineOf(tag.slice(before?.length, tag.length - (after?.length ?? 0))), tag }]
+      ? [{ version: lineOf(tag.slice(before?.length, tag.length - (after?.length ?? 0)), settings, newest[0]), tag }]
       : fail('snapshot: name a tag, or --missing')
+  // The newest release, so deploys apply lines, minors and keep without git tags
+  if (flag('--upload') && newest.length && file.latest !== newest.join('.')) {
+    file.latest = newest.join('.')
+    writeFileSync(listFile, JSON.stringify({ ...file, versions: listed }, null, 2) + '\n')
+  }
   if (!todo.length) console.log('Nothing to archive.')
   for (const v of todo) {
     const archive = snapshot(v, value('--base') ?? '/')
@@ -117,15 +136,17 @@ async function fetchCommand() {
   /** @type {object[]} */ const notFound = []
   /** @param {string} v */
   const re = (v) => `^${siteBase}v${v.replaceAll('.', '\\.')}`
-  for (const entry of listed) {
+  const { served, retired } = plan(file)
+  for (const { version, to } of retired) {
+    // Old links and bookmarks go on to the same page: in its major's archive if served (/v2.3/x → /v2/x), else the
+    // latest docs
+    const target = to ? `${siteBase}v${to}/` : siteBase
+    if (onVercel) redirects.push({ src: `${re(version)}(?:/(.*))?$`, status: 301, headers: { Location: `${target}$1` } })
+    else appendFileSync(join(out, '_redirects'), `${siteBase}v${version}/* ${target}:splat 301\n`)
+    console.log(`v${version}: retired, redirected to ${to ? `/v${to}/` : 'the latest docs'}`)
+  }
+  for (const entry of listed.filter((a) => served.includes(a.version))) {
     const { version } = entry
-    if (entry.retired) {
-      // Old links and bookmarks go on to the same page in the latest docs
-      if (onVercel) redirects.push({ src: `${re(version)}(?:/(.*))?$`, status: 301, headers: { Location: `${siteBase}$1` } })
-      else appendFileSync(join(out, '_redirects'), `${siteBase}v${version}/* ${siteBase}:splat 301\n`)
-      console.log(`v${version}: retired, redirected to the latest docs`)
-      continue
-    }
     const archive = from ? resolve(from, assetName(version)) : join(site, '.versions', assetName(version))
     if (!from) {
       const url = downloadUrl(settings, entry)
