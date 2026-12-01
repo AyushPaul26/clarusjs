@@ -147,3 +147,11 @@ test('review (#660): only a written name syncs a code group, not a default title
   expect(nbsp).toContain('data-sync="sdk"')
   expect(nbsp.split('\n')[0]).toBe("@import codeTabs from '/x.tscl'")
 })
+
+test('C and C++ by their file extensions (.h, .hpp, .cc…), as <<< snippets name them, are highlighted', () => {
+  for (const lang of ['h', 'hpp', 'hh', 'hxx', 'cc', 'cxx']) {
+    const out = md('```' + lang + '\nint main(void) { return 0; }\n```\n')
+    expect(out, lang).toContain('--shiki-light:')
+    expect(out, lang).toMatch(/>int</)
+  }
+})
