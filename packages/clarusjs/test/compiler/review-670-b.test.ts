@@ -50,3 +50,21 @@ test('export { type A } and import { type A, b }: type specifiers go with their 
   expect(js("type A = 1\nconst a = 1\nexport { type A, a }\n").replace(/\s+/g, ' ').trim()).toBe('const a = 1 export { a }')
   for (const ts of ["import { type A, b } from './b'\n", "type A = 1\ntype B = 2\nconst a = 1\nexport { type A, a, type B }\n"]) expect(js(ts)).toHaveLength(ts.length)
 })
+
+test('review (#670): context(keys[which]) with a computed key is a located error; a literal member is fine', () => {
+  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const which = 'themeKey'\n  const theme = context(keys[which], () => 'light')\n</script>\n<p></p>")).toMatch(/a\.tscl:4:\d+ context\(keys\[which\]\).*imported/)
+  expect(error("<script lang=\"ts\">\n  import * as keys from './keys.ts'\n  const theme = context(keys['themeKey'], () => 'light')\n</script>\n<p></p>")).toBe('compiled')
+})
+
+test('review (#670): a comment between a type specifier and its comma doesn\'t leave the comma behind', () => {
+  const js = (ts: string) => stripTypes(ts).code
+  for (const [ts, want] of [
+    ["import { type A /* note */, b } from './b'\n", "import { b } from './b'"],
+    ["import { b, /* x */ type A } from './b'\n", "import { b } from './b'"],
+    ["import { b, // x\n  type A } from './b'\n", "import { b } from './b'"],
+  ] as const) {
+    const out = js(ts)
+    expect(out).toHaveLength(ts.length)
+    expect(out.replace(/\/\*.*?\*\/|\/\/[^\n]*/g, '').replace(/\s+/g, ' ').trim()).toBe(want)
+  }
+})

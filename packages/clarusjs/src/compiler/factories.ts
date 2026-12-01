@@ -102,8 +102,9 @@ export function factories(code: string): Factories {
       const keyed = first && (first.type === 'Identifier' || first.type === 'MemberExpression')
       // A script makes an island, whose context is written into the page: only through a key made public for that.
       // An imported key (or a.b on an imported namespace): the lookup runs before the script, where a local isn't set yet.
-      const root = (n: N): N => (n.type === 'MemberExpression' ? root(n.object) : n)
-      if (keyed && !imported.has(root(first).name)) fail(`context(${code.slice(first.start, first.end)}): the key is imported from a .ts module (it's read before this script runs), e.g. import { themeKey } from './context.ts'`, first.start)
+      // keys.themeKey or keys['themeKey']; keys[which] would read a script variable before the script runs
+      const root = (n: N): N | undefined => (n.type !== 'MemberExpression' ? n : n.computed && !(n.property.type === 'Literal' && typeof n.property.value === 'string') ? undefined : root(n.object))
+      if (keyed && !imported.has(root(first)?.name)) fail(`context(${code.slice(first.start, first.end)}): the key is imported from a .ts module (it's read before this script runs), e.g. import { themeKey } from './context.ts'`, first.start)
       if (!keyed) fail("context() reads through a typed key: context(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
       const value = returned(keyed ? second : first, 'context()')
       const doc = docBefore(stmt.start)

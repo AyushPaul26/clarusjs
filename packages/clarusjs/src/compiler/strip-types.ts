@@ -46,13 +46,25 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
   const out = code.split('')
   const blank = (from: number, to: number) => { for (let i = from; i < to; i++) if (out[i] !== '\n') out[i] = ' ' }
   const typeImports: { text: string; start: number }[] = []
+  // The comma after `from`, past whitespace and comments (/* … */, // …); -1 when something else comes first.
+  const commaAfter = (from: number) => {
+    for (let i = from; i < code.length;) {
+      if (/\s/.test(code[i]!)) i++
+      else if (code.startsWith('/*', i)) { const e = code.indexOf('*/', i + 2); i = e === -1 ? code.length : e + 2 }
+      else if (code.startsWith('//', i)) { const n = code.indexOf('\n', i); i = n === -1 ? code.length : n }
+      else return code[i] === ',' ? i : -1
+    }
+    return -1
+  }
   // Specifiers removed with a comma each: the one after them, or for the last one, the one before (still JavaScript).
-  const blankSpecifiers = (specs: N[]) => {
+  const blankSpecifiers = (specs: N[], all: N[]) => {
     for (const s of specs) {
-      const after = /^\s*,/.exec(code.slice(s.end))
-      if (after) { blank(s.start, s.end + after[0].length); continue }
-      const before = /,\s*$/.exec(code.slice(0, s.start))
-      blank(before && out[before.index] === ',' ? before.index : s.start, s.end)
+      const after = commaAfter(s.end)
+      if (after !== -1) { blank(s.start, after + 1); continue }
+      const prev = all[all.indexOf(s) - 1]
+      const before = prev ? commaAfter(prev.end) : -1
+      blank(s.start, s.end)
+      if (before !== -1 && out[before] === ',') blank(before, before + 1)
     }
   }
   const visit = (node: N, parent?: N): void => {
@@ -71,11 +83,11 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
       }
       const types = (node.specifiers as N[]).filter((s) => s.importKind === 'type')
       if (types.length) typeImports.push({ text: `import type { ${types.map((s) => code.slice(s.start, s.end).replace(/^type\s+/, '')).join(', ')} } from ${code.slice(node.source.start, node.source.end)}`, start: node.start })
-      blankSpecifiers(types)
+      blankSpecifiers(types, node.specifiers)
       return
     }
     // export { type A, a }: the type specifiers go, with their commas
-    if (node.type === 'ExportNamedDeclaration' && node.specifiers?.length) blankSpecifiers((node.specifiers as N[]).filter((s) => s.exportKind === 'type'))
+    if (node.type === 'ExportNamedDeclaration' && node.specifiers?.length) blankSpecifiers((node.specifiers as N[]).filter((s) => s.exportKind === 'type'), node.specifiers)
     if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') blank(node.expression.end, node.end)
     else if (node.type === 'TSNonNullExpression') blank(node.end - 1, node.end)
     else if (node.type === 'TSTypeAssertion') blank(node.start, node.expression.start)
