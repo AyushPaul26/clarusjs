@@ -16,6 +16,7 @@ async function client(name: string) {
   const code = compile(source, { file: `${name}.tscl`, target: 'client' }).code
     .replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
     .replaceAll("'@clarusjs/ui-primitives'", `'${href(resolve(import.meta.dirname, '../src/index.js'))}'`)
+    .replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.js`))}'`) // a part's own modules
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
   const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-`))
   writeFileSync(resolve(dir, 'part.mjs'), code)
@@ -321,4 +322,57 @@ test('toast templates: one root element, which becomes the toast; a template wit
   expect(item().querySelector('[data-part="toast-message"]')!.textContent).toBe('Hi')
   expect(warn).toHaveBeenCalled()
   warn.mockRestore()
+})
+
+/** A part as the page has it: its server HTML (inside its <cl-island>), attached by its client module. */
+async function mounted(name: string, props: Record<string, unknown>, slots?: Record<string, string>) {
+  const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
+  const server = compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js` }).code
+    .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
+    .replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.js`))}'`)
+  mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
+  const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-server-`))
+  writeFileSync(resolve(dir, 'server.mjs'), server)
+  const { render } = (await import(href(resolve(dir, 'server.mjs')))) as { render(p: object, s?: object): Promise<string> }
+  document.body.innerHTML = await render(props, slots)
+  const { attach } = await client(name)
+  const update = attach(document.querySelector('cl-island')!, props) as unknown as (p: object) => void
+  return { update }
+}
+
+test('#715 review: number field steps on the native step grid: from the starting value without min, never past an admissible max', async () => {
+  const input = () => document.querySelector('input')!
+  const plus = () => document.querySelector<HTMLButtonElement>('[data-part="increment"]')!
+  // No min: the grid counts from the starting value (1, 3, 5…), as the browser's does
+  await mounted('number-field', { id: 'a', label: 'A', step: 2, value: 1 })
+  plus().click()
+  expect(input().value).toBe('3')
+  expect(input().getAttribute('value')).toBe('1') // the step base the browser counts from (happy-dom's stepMismatch doesn't use it)
+  // The highest step within max: 4 with max 5 (6 is past it), so + is off and nothing moves
+  await mounted('number-field', { id: 'b', label: 'B', min: 0, max: 5, step: 2, value: 4 })
+  expect(plus().disabled).toBe(true)
+  plus().click()
+  expect(input().value).toBe('4')
+  await mounted('number-field', { id: 'c', label: 'C', min: 0, max: 0.6, step: 1, value: 0 })
+  expect(plus().disabled).toBe(true)
+  // …and to max itself when it's on the grid
+  await mounted('number-field', { id: 'd', label: 'D', min: 0, max: 6, step: 2, value: 4 })
+  plus().click()
+  expect(input().value).toBe('6')
+  // A step written with an exponent keeps its decimals
+  await mounted('number-field', { id: 'e', label: 'E', min: 0, step: 1e-7, value: 0 })
+  plus().click()
+  expect(Number(input().value)).toBe(1e-7)
+})
+
+test('#715 review: checkbox group\'s "all" box is mixed from the moment it appears, not only on the next change', async () => {
+  const items = '<label data-part="checkbox" data-checked=""><input type="checkbox" name="t" value="cheese" checked><span data-part="label">Cheese</span></label>'
+    + '<label data-part="checkbox"><input type="checkbox" name="t" value="ham"><span data-part="label">Ham</span></label>'
+  const props = { name: 't', label: 'Toppings', all: '', allValues: ['cheese', 'ham'], value: ['cheese'] }
+  const { update } = await mounted('checkbox-group', props, { default: items })
+  expect(document.querySelector('[data-all]')).toBeNull()
+  update({ ...props, all: 'All toppings' })
+  const box = document.querySelector<HTMLInputElement>('[data-all] > input')!
+  expect(box.indeterminate).toBe(true)
+  expect(box.checked).toBe(false)
 })

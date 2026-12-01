@@ -34,6 +34,11 @@
   const every = derived(() => allValues.length > 0 && allValues.every((v) => value.includes(v)))
   const some = derived(() => allValues.some((v) => value.includes(v)))
 
+  // The "all" box's native mixed state, from the moment it's there (it appears when [all] is set) and after each change
+  function mixed(box: HTMLInputElement): () => void {
+    return effect(() => { box.indeterminate = some && !every })
+  }
+
   // The items are the page's server HTML: kept in step with value here, and their changes go through (change).
   function wire(el: HTMLFieldSetElement): () => void {
     const own = (node: Element) => node.closest('[data-part="checkbox-group"]') === el
@@ -83,7 +88,7 @@
   <legend data-part="legend">{{ label }}</legend>
   @if (all) {
     <label data-part="checkbox" data-all="" [data-checked]="every ? '' : false" [data-indeterminate]="some && !every ? '' : false">
-      <input type="checkbox" [checked]="every" />
+      <input type="checkbox" [checked]="every" [use]="mixed" />
       <span data-part="label">{{ all }}</span>
     </label>
   }

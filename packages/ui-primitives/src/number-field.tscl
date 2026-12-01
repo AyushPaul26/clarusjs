@@ -42,21 +42,29 @@
   const initial = value
 
   const formatted = derived(() => (format && value !== null ? new Intl.NumberFormat(locale, format).format(value) : ''))
-  const atMin = derived(() => min !== undefined && value !== null && value <= min)
-  const atMax = derived(() => max !== undefined && value !== null && value >= max)
 
-  const places = (n: number): number => (String(n).split('.')[1] ?? '').length
-  /** n on the step grid, within min and max, without floating-point noise (0.1 + 0.2). */
-  function snap(n: number): number {
-    const base = min ?? 0
-    let v = base + Math.round((n - base) / step) * step
-    if (min !== undefined) v = Math.max(min, v)
-    if (max !== undefined) v = Math.min(max, v)
-    return Number(v.toFixed(Math.max(places(step), places(base))))
+  // The native input's step grid (HTML's step base): counted from min, else the starting value, else 0. Values are
+  // base + k × step for whole k, and min/max bound k, so a step never lands off the grid or past a bound.
+  const base = min ?? initial ?? 0
+  /** Decimal places of n, exponent notation too (1e-7: 7). */
+  const places = (n: number): number => {
+    const [mantissa, exponent = '0'] = String(n).toLowerCase().split('e')
+    return Math.max(0, (mantissa!.split('.')[1] ?? '').length - Number(exponent))
   }
+  const digits = Math.max(places(step), places(base))
+  const ε = 1e-9 // (0.6 − 0) / 0.2 is 2.9999999999999996
+  const lowest = min === undefined ? -Infinity : Math.ceil((min - base) / step - ε)
+  const highest = max === undefined ? Infinity : Math.floor((max - base) / step + ε)
+  const at = (k: number): number => Number((base + k * step).toFixed(digits))
+  /** n on the grid, within the admissible steps, without floating-point noise (0.1 + 0.2). */
+  function snap(n: number): number {
+    return at(Math.min(highest, Math.max(lowest, Math.round((n - base) / step))))
+  }
+  const atMin = derived(() => value !== null && lowest !== -Infinity && value <= at(lowest))
+  const atMax = derived(() => value !== null && highest !== Infinity && value >= at(highest))
   function stepBy(steps: number): void {
     if (disabled) return
-    value = value === null ? snap(min ?? 0) : snap(value + steps * step)
+    value = value === null ? snap(base) : snap(value + steps * step)
   }
   const read = (input: HTMLInputElement): number | null => (input.value === '' || Number.isNaN(input.valueAsNumber) ? null : input.valueAsNumber)
 
