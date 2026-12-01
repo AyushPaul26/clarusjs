@@ -189,7 +189,13 @@ function renderer(options: MarkdownOptions): Md {
     const open = state.push(m[2] === 'code-group' ? 'cl_group_open' : 'cl_container_open', 'div', 1)
     open.info = m[2]!
     // name: as written (a code group's sync name); title falls back to the type's default
-    open.meta = { title: m[3]?.trim() || titles[m[2]!]!, name: m[3]?.trim() || undefined }
+    // A code group's :scroll / :wrap (how its tabs lay out) aren't part of its name.
+    // Only those words come out, with the space before them; the rest keeps its spacing as written.
+    const text = (m[3] ?? '').trim()
+    const flag = m[2] === 'code-group' ? /(?:^|\s+):(scroll|wrap)(?=\s|$)/ : undefined
+    const tabs = flag ? flag.exec(text)?.[1] : undefined
+    const rest = flag ? text.replace(new RegExp(flag.source, 'g'), '').trim() : text
+    open.meta = { title: rest || titles[m[2]!]!, name: rest || undefined, ...(tabs ? { tabs } : {}) }
     const oldMax = state.lineMax
     state.lineMax = close
     state.md.block.tokenize(state, startLine + 1, close)
@@ -296,9 +302,18 @@ function renderer(options: MarkdownOptions): Md {
   // ::: code-group NAME: data-sync="NAME", and the codeGroups component, which switches groups of a name together.
   md.renderer.rules.cl_group_open = (tokens, i, _o, env) => {
     const e = env as { groups: number; group?: { id: number; n: number; sync?: string } }
-    const sync = (tokens[i]!.meta as { name?: string }).name // written, never a default title
+    const { name: sync, tabs } = tokens[i]!.meta as { name?: string; tabs?: string } // name: written, never a default title
     e.group = { id: e.groups++, n: 0, ...(sync ? { sync } : {}) }
-    return `<div class="code-group"${sync ? ` data-sync="${inert(sync)}"` : ''}>`
+    // Its tab count (--tabs), for the theme's one-row layout: the group's own code blocks, up to its close.
+    let count = 0
+    for (let j = i + 1, depth = 0; j < tokens.length; j++) {
+      const t = tokens[j]!
+      if (t.type === 'cl_group_open' || t.type === 'cl_container_open') depth++
+      else if (t.type === 'cl_container_close') depth--
+      else if (t.type === 'cl_group_close') { if (depth === 0) break; depth-- }
+      else if (t.type === 'fence' && depth === 0) count++
+    }
+    return `<div class="code-group${tabs ? ` ${tabs}` : ''}" style="--tabs: ${count}"${sync ? ` data-sync="${inert(sync)}"` : ''}>`
   }
   md.renderer.rules.cl_group_close = (_t, _i, _o, env) => {
     const e = env as { tags: string[]; group?: { sync?: string } }

@@ -52,8 +52,11 @@ export const config: ThemeConfig = {
   ],
   editLink: 'https://github.com/acme/acme/edit/main/src/pages/:file', // see below
   footer: 'MIT licensed.',
+  codeGroups: 'scroll', // ::: code-group tabs on one row that scrolls; 'wrap' (the default) wraps them
 }
 ```
+
+`codeGroups: 'scroll'` suits a site whose groups hold many files: the tabs stay on one row and the code doesn't move down. A group's own `:wrap` or `:scroll` wins ([Many tabs, one row](/guide/markdown#many-tabs-one-row)).
 
 A page belongs to the section whose sidebar lists it: the section is marked in the header, its groups fill the sidebar, and previous/next follow its order. Pages in no section, like a home page, get the header and footer only.
 

@@ -1,7 +1,7 @@
 // The clarusjs Vite plugin: a thin adapter around the compiler.
 // Server environment gets render(), client environment gets attach(). Dev requests go through the fetch handler.
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, watch as watchFs, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, watch as watchFs, writeFileSync } from 'node:fs'
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -183,7 +183,10 @@ function writeStyles(root: string, files: Files): boolean {
   const outDir = resolve(root, '.clarusjs')
   for (const file of files.components(root)) {
     try {
-      let out = compile(files.read(file, root), { file, target: 'client', scope: scopeFor(root, file), icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
+      const text = files.read(file, root)
+      // Only a top-level <style> gives a component CSS: most files (every Markdown page) have none, so skip compiling.
+      if (!/<style[\s>]/i.test(text)) continue
+      let out = compile(text, { file, target: 'client', scope: scopeFor(root, file), icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).css
       out = out.replace(/^(?:[ \t]*@(?:reference|import)\b[^;{]*;[ \t]*\n?)+/, (statements) => {
         for (const statement of statements.split(';').map((x) => x.trim()).filter(Boolean)) {
           head.add(statement.replace(/(["'])(\.{1,2}\/[^"']*)\1/, (_, q: string, spec: string) => {
@@ -416,6 +419,25 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // Components other plugins name (api.clarusComponents(root)): a docs theme's replacement for one of its parts, which
   // no page imports by path. Found like those under src/, so their styles and islands are built. Set in config.
   let extra: (appRoot: string) => string[] = () => []
+  // A source's output per file (markdown → .tscl is the slow part of a big site): the page graph, layouts, reachable
+  // components, styles and the transform all read a page, so it's converted once, and again when its text or a file it
+  // included (addDependency) changes.
+  const converted = new Map<string, { code: string; route: string; out: string; deps: Map<string, number> }>()
+  const mtime = (file: string) => { try { return statSync(file).mtimeMs } catch { return -1 } }
+  const convert = (src: Source, code: string, file: string, context: SourceContext): string => {
+    // One key per file, however it's named: files found on disk keep the project's path as given (a symlink, a Windows
+    // short name like RUNNER~1, backslashes) while Vite's ids are real forward-slash paths
+    const key = normalizePath(real(file))
+    const hit = converted.get(key)
+    if (hit && hit.code === code && hit.route === context.route && [...hit.deps].every(([dep, time]) => mtime(dep) === time)) {
+      for (const dep of hit.deps.keys()) context.addDependency(dep)
+      return hit.out
+    }
+    const deps = new Map<string, number>()
+    const out = src.toTscl(code, file, { ...context, addDependency: (dep) => { deps.set(dep, mtime(dep)); context.addDependency(dep) } })
+    converted.set(key, { code, route: context.route, out, deps })
+    return out
+  }
   const files: Files = {
     find: (dir) => findClarusFiles(dir, extensions).filter((f) => f.endsWith('.tscl') || f.includes(`${sep}src${sep}pages${sep}`)),
     pages: (root) => files.find(resolve(root, 'src/pages')).filter((f) => isPageFile(f.split(sep).join('/'))),
@@ -428,8 +450,9 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       const code = readFileSync(file, 'utf8')
       const src = sources.find((x) => file.endsWith(x.extension))
       if (!src) return code
-      const rel = relative(appRoot, file).split(sep).join('/')
-      return src.toTscl(code, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root: appRoot, addDependency: () => {} })
+      // Real paths on both sides: the app root may be a symlink or a Windows short name while the file is resolved
+      const rel = relative(real(appRoot), real(file)).split(sep).join('/')
+      return convert(src, code, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root: appRoot, addDependency: () => {} })
     },
   }
   const fileRe = new RegExp(`\\.(${extensions.map((e) => e.slice(1)).join('|')})(\\?|$)`)
@@ -864,7 +887,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         if (src && (/[?&](raw|url|inline)\b/.test(id) || !normalizePath(file).startsWith(normalizePath(resolve(root, 'src/pages')) + '/'))) return null
         const rel = relative(root, file).split(sep).join('/')
         const code = src
-          ? src.toTscl(raw, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root, addDependency: (dep) => this.addWatchFile(dep) })
+          ? convert(src, raw, file, { route: rel.startsWith('src/pages/') ? routeFromFile(`/${rel}`) : '', root, addDependency: (dep) => this.addWatchFile(dep) })
           : raw
         // ?render: a component's server render function, used in the browser to render children of islands.
         const renderQuery = /[?&]render\b/.test(id)

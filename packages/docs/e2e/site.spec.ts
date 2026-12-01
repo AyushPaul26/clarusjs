@@ -3430,3 +3430,27 @@ test('#658: a lesson picks its layout in frontmatter (split-reverse, stacked-rev
   text = await box('.step-text'); side = await box('.step-side')
   expect(side.x).toBeGreaterThan(text.x + text.width - 1)
 })
+
+test('code groups: :scroll keeps many tabs on one row that scrolls, the code stays in place, and arrow keys bring a tab into view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('/guide/markdown#many-tabs-one-row')
+  const group = page.locator('.code-group.scroll').first()
+  const labels = group.locator('> label')
+  await expect(labels).toHaveCount(8)
+  const tops = await labels.evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().top)))
+  expect(new Set(tops).size).toBe(1) // one row
+  expect(await group.evaluate((g) => g.scrollWidth > g.clientWidth)).toBe(true)
+  const at = async () => (await group.locator('> .code-block:visible').boundingBox())!.x
+  const start = await at()
+  // Keyboard: focus the first tab, then arrow to the last: it scrolls into view, and the code doesn't move
+  await group.locator('> input').first().focus()
+  for (let i = 0; i < 7; i++) await page.keyboard.press('ArrowRight')
+  await expect(group.locator('> input').last()).toBeChecked()
+  const box = (await group.boundingBox())!
+  const last = (await labels.last().boundingBox())!
+  expect(last.x).toBeGreaterThanOrEqual(box.x - 1)
+  expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width + 1)
+  expect(await group.evaluate((g) => g.scrollLeft)).toBeGreaterThan(0)
+  expect(Math.abs((await at()) - start)).toBeLessThan(2)
+  await expect(group.locator('> .code-block:visible')).toContainText('server.zig')
+})
