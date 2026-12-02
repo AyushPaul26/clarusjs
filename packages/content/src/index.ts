@@ -54,7 +54,7 @@ export type MarkdownOptions = {
    * Number the lines of every code block except shell commands (sh, bash, shell, zsh, console, powershell, ps1): a
    * command is copied, not referred to by line. A shell script is numbered: a block with a file title
    * (```bash [deploy.sh]) or a `#!` first line. `:no-line-numbers` turns one block off, `:line-numbers` one on.
-   * @see https://clarusjs.com/guide/markdown#code
+   * @see https://clarusjs.com/docs-sites/code-blocks#code
    */
   lineNumbers?: boolean
   /**
@@ -62,7 +62,7 @@ export type MarkdownOptions = {
    * ```` ```rust ````, ```` ```py ````), from this package's own Shiki (nothing to install). Add grammars of your own
    * here, or names of Shiki's (`markdown({ langs: ['rust'] })`) to load them up front, where a typo is a build error.
    * A language Shiki doesn't have is plain text.
-   * @see https://clarusjs.com/guide/markdown#code
+   * @see https://clarusjs.com/docs-sites/code-blocks#code
    */
   langs?: (string | LanguageRegistration | LanguageRegistration[])[]
   /** `::: quiz` is for lessons (frontmatter `steps: true`); 'everywhere' allows it on any page. */
@@ -72,7 +72,7 @@ export type MarkdownOptions = {
    * one per folder under src/pages (`{ 'guide/**': Guide, 'blog/*.md': Post }`, the first matching glob wins). A
    * page that doesn't match fails the build; the schema's output (defaults, coercions) is what the page gets.
    * Synchronous schemas only.
-   * @see https://clarusjs.com/guide/markdown#frontmatter-schemas
+   * @see https://clarusjs.com/docs-sites/frontmatter
    */
   /**
    * Folders of components a page can use by tag without importing them: `'/src/components'` (root-relative), or
@@ -339,7 +339,8 @@ function renderer(options: MarkdownOptions): Md {
     const lang = /^[^\s{[:]+/.exec(info)?.[0] ?? 'text'
     if (options.mermaid && lang === 'mermaid' && !e.group) {
       e.tags.push(`<${options.mermaid.tag} attach="visible" />`)
-      return `<div class="mermaid-diagram"><pre class="mermaid" tabindex="0">${inert(tokens[i]!.content.replace(/\n$/, ''))}</pre><!--cl-tag-${e.tags.length - 1}--></div>\n`
+      // The island first: attach="visible" fires as the diagram's top comes into view, not once its source has scrolled by
+      return `<div class="mermaid-diagram"><!--cl-tag-${e.tags.length - 1}--><pre class="mermaid" tabindex="0">${inert(tokens[i]!.content.replace(/\n$/, ''))}</pre></div>\n`
     }
     const title = /\[([^\]]+)\]/.exec(info)?.[1]
     const code = tokens[i]!.content

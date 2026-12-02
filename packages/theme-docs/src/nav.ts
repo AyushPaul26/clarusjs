@@ -25,7 +25,7 @@ export type Heading = { id: string; text: string; level: number }
  * What a site's layout passes to a theme's `layout.tscl`: the contract a theme implements (#362). `config` and
  * `title` always; the rest optional, with the defaults the docs theme uses. A theme's layout also has the slots
  * `sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom` and `footer`, beside its default one.
- * @see https://clarusjs.com/guide/writing-a-theme
+ * @see https://clarusjs.com/docs-sites/writing-a-theme
  */
 export type LayoutInputs = {
   config: ThemeConfig
@@ -85,7 +85,7 @@ export type ThemeConfig = {
   /**
    * Versioned docs: a version menu at the top of the sidebar, and links into archived versions load their pages. Pass
    * `import versions from 'virtual:theme-docs/versions'` (themeDocs({ versions }) serves it; null without the option).
-   * @see https://clarusjs.com/guide/versioned-docs
+   * @see https://clarusjs.com/docs-sites/versioned-docs
    */
   versions?: Versions | null
 }

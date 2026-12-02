@@ -75,4 +75,4 @@ A page adds its own tags with `<cl-head>`, which moves them into the `<head>`:
 
 You can write pages in Markdown and control the head. Last lesson: ship the site.
 
-In the docs: [Markdown pages](/guide/markdown), [Vite plugin](/reference/vite-plugin).
+In the docs: [Markdown pages](/docs-sites/markdown-pages), [Vite plugin](/reference/vite-plugin).

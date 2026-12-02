@@ -49,7 +49,7 @@ It speaks the [Model Context Protocol](https://modelcontextprotocol.io) over std
 | `compile` | One component, without a project: whether it's an island, its server and client output, warnings and lint findings |
 | `docs_search` | The sections of these docs that match a query, with their URLs |
 
-The server tells the agent to run `check` after editing `.tscl` files. `docs_search` reads this site's `llms-full.txt` ([what it is](/guide/docs-theme#llmstxt)), fetched once a day and cached in `~/.cache/clarusjs`.
+The server tells the agent to run `check` after editing `.tscl` files. `docs_search` reads this site's `llms-full.txt` ([what it is](/docs-sites/llms-txt)), fetched once a day and cached in `~/.cache/clarusjs`.
 
 ### Claude Code
 
@@ -105,4 +105,4 @@ That writes `.claude/skills/clarusjs/SKILL.md`. `--out` puts it elsewhere: a fol
 
 ## llms.txt
 
-These docs are also plain text for tools: [llms.txt](/guide/docs-theme#llmstxt) lists every page, and `llms-full.txt` has all of them in one file. Point an agent without the MCP server at `https://clarusjs.com/llms-full.txt`, or add it to a tool's docs sources (Cursor's `@Docs`, for example).
+These docs are also plain text for tools: [llms.txt](/docs-sites/llms-txt) lists every page, and `llms-full.txt` has all of them in one file. Point an agent without the MCP server at `https://clarusjs.com/llms-full.txt`, or add it to a tool's docs sources (Cursor's `@Docs`, for example).

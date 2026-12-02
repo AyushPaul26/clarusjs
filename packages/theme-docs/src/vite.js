@@ -20,7 +20,7 @@ const VERSIONS_ID = 'virtual:theme-docs/versions'
  * @property {LlmsOptions} [llms] write llms.txt and llms-full.txt to the client output after the build (llmstxt.org)
  * @property {VersionsOptions} [versions] versioned docs: the version menu, from versions.json next to the Vite config
  *   (`import versions from 'virtual:theme-docs/versions'`, passed as the theme config's `versions`); archived versions are
- *   built and added by the clarusjs-docs-versions command (https://clarusjs.com/guide/versioned-docs)
+ *   built and added by the clarusjs-docs-versions command (https://clarusjs.com/docs-sites/versioned-docs)
  * @property {Partial<Record<PartName, string>>} [components] parts of the layout replaced by files of the site's own, from
  *   the Vite root: `{ header: '/src/theme/header.tscl' }`. Each gets the inputs and slots the theme's part gets.
  */
@@ -122,6 +122,17 @@ export function themeDocs(options = {}) {
       clarusComponents: (root) => [...overridesOf(options.components ?? {}, root).values()],
       // Archived versions are other builds, unpacked into this one after it (retired ones redirect): not missing pages.
       clarusLinksIgnore: () => (versionsFile.versions ?? []).map((a) => `/v${a.version}/`),
+    },
+    // mermaid (an optional peer, for diagrams) pre-bundled when the site has it: otherwise dev finds it at the first
+    // diagram, re-optimizes and reloads the page, and a diagram whose import was in flight shows its source
+    /** @param {{ root?: string }} userConfig */
+    config(userConfig) {
+      // node_modules/mermaid from the root up, as Vite resolves it (not require.resolve: pnpm run's NODE_PATH would find
+      // it in the workspace's store for a site that doesn't depend on it)
+      for (let d = resolve(userConfig.root ?? process.cwd()); ; d = dirname(d)) {
+        if (existsSync(join(d, 'node_modules/mermaid/package.json'))) return { optimizeDeps: { include: ['mermaid'] } }
+        if (dirname(d) === d) return undefined
+      }
     },
     /** @param {{ root: string }} config */
     configResolved(config) {

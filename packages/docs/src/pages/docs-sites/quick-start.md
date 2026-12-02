@@ -1,0 +1,118 @@
+---
+title: "Quick start"
+group: "Getting started"
+order: 2
+description: "From an empty folder to a running docs site: install, configure Vite, a layout, the sidebar, and a first page."
+---
+
+# Quick start
+
+<p class="lead">Five files make a docs site: the Vite config, a layout, the theme's settings, a type reference, and a page.</p>
+
+## 1. Install
+
+<pm [commands]="['init', 'add -D vite clarusjs @clarusjs/content @clarusjs/theme-docs']" />
+
+In `package.json`, make it an ES module project and add the scripts:
+
+```json [package.json]
+{
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  }
+}
+```
+
+## 2. The Vite config
+
+`themeDocs()` reads your pages for the sidebar and search; `clarusjs()` builds the site, with Markdown pages from `@clarusjs/content`, each in your layout:
+
+```ts [vite.config.ts]
+import { defineConfig } from 'vite'
+import clarusjs from 'clarusjs/vite'
+import markdown from '@clarusjs/content'
+import { themeDocs } from '@clarusjs/theme-docs/vite.js'
+
+export default defineConfig({
+  plugins: [
+    themeDocs(),
+    clarusjs({ sources: [markdown({ layout: '/src/layouts/docs.tscl' })] }),
+  ],
+})
+```
+
+## 3. The layout
+
+Your layout wraps the theme's, passing it your settings and each page's title, description and headings:
+
+```tscl [src/layouts/docs.tscl]
+@import theme from '@clarusjs/theme-docs/layout.tscl'
+<script lang="ts">
+  import type { Heading } from '@clarusjs/theme-docs/nav.ts'
+  import { config } from '../theme.config.ts'
+  const props = props<{
+    title: string
+    path?: string
+    description?: string
+    headings?: Heading[]
+  }>(() => ({ path: '/', description: '', headings: [] }))
+</script>
+
+<theme [config]="config" [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings"><slot /></theme>
+```
+
+## 4. The settings
+
+The brand in the header, and the sections in the sidebar. `pagesNav` fills each section from its folder, `src/pages/<key>/`, using each page's frontmatter `group` and `order`:
+
+```ts [src/theme.config.ts]
+import { pagesNav, type ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
+import pages from 'virtual:theme-docs/pages'
+
+export const config: ThemeConfig = {
+  brand: { text: 'acme' },
+  sections: pagesNav([
+    { key: 'guide', title: 'Guide', href: '/guide/introduction', groups: [{ title: 'Basics', items: [] }] },
+  ], pages),
+  search: true,
+}
+```
+
+`virtual:theme-docs/pages` comes from `themeDocs()`. Tell TypeScript about it:
+
+```ts [src/env.d.ts]
+/// <reference types="vite/client" />
+/// <reference types="@clarusjs/theme-docs/pages.d.ts" />
+```
+
+## 5. A page
+
+```md [src/pages/guide/introduction.md]
+---
+title: Introduction
+group: Basics
+order: 1
+---
+
+# Introduction
+
+Welcome to the **acme** docs.
+```
+
+## Run it
+
+<pm [commands]="['run dev']" />
+
+Open the address Vite prints, at `/guide/introduction`: the page, in the sidebar's Basics group, with search in the header. Add pages to `src/pages/guide/` and they join the sidebar.
+
+`build` writes the site to `dist/client`, and `preview` serves that folder as a host would.
+
+## Next
+
+- [Project structure](./project-structure.md): where everything goes as the site grows.
+- [Markdown pages](./markdown-pages.md) and [Code blocks](./code-blocks.md): what you can write.
+- [Docs theme](/docs-sites/docs-theme): every setting: social links, edit links, a footer.
+- [Deploying](./deploying.md).

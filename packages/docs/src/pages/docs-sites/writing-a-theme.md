@@ -1,13 +1,13 @@
 ---
 title: "Writing a theme"
-group: "Tooling"
-order: 7
+group: "Theme"
+order: 6
 description: "A theme for a docs site is a package with a layout.tscl that takes LayoutInputs and its slots. What the docs theme makes public, and a minimal theme to start from."
 ---
 
 # Writing a theme
 
-A site's own layout wraps a theme's: `src/layouts/docs.tscl` imports `@clarusjs/theme-docs/layout.tscl` and passes it the page. A theme of your own is any package whose `layout.tscl` takes the same inputs and slots, so a site switches themes by changing one import. To change only a part of the docs theme, [replace that part](/guide/docs-theme#replacing-a-part) instead.
+A site's own layout wraps a theme's: `src/layouts/docs.tscl` imports `@clarusjs/theme-docs/layout.tscl` and passes it the page. A theme of your own is any package whose `layout.tscl` takes the same inputs and slots, so a site switches themes by changing one import. To change only a part of the docs theme, [replace that part](/docs-sites/customizing#replacing-a-part) instead.
 
 ## The contract
 
@@ -30,9 +30,9 @@ And the slots: the default one (the page), `header-end`, `sidebar-top`, `sidebar
 These are covered by semver: a change to them is a major version of `@clarusjs/theme-docs`.
 
 - `layout.tscl` and `lesson.tscl`: their inputs and slots.
-- The [parts](/guide/docs-theme#parts) in `parts/`: their names, inputs and slots.
+- The [parts](/docs-sites/customizing#parts) in `parts/`: their names, inputs and slots.
 - `nav.ts`: its types (`ThemeConfig`, `LayoutInputs`, `Heading`, `Section`…) and functions.
-- The [tokens](/guide/docs-theme#tokens) in `theme.css`.
+- The [tokens](/docs-sites/customizing#tokens) in `theme.css`.
 - `themeDocs()` and its options, `callout.tscl`, `copy.tscl` and the quiz components.
 
 Everything else is internal and may change in any release: the markup inside the parts, their class names, and the other files in the package.
@@ -110,4 +110,4 @@ A site uses it the way it uses the docs theme:
 
 A test builds and type-checks this theme as a site's, so it keeps working as the docs theme changes.
 
-A theme with a Vite plugin of its own can hand clarusjs components that no page imports by path, such as files a site configures, so their styles and islands are built: give the plugin `api: { clarusComponents: (root) => [/* absolute paths */] }`. The docs theme does this for [replaced parts](/guide/docs-theme#replacing-a-part). Its `source` and `url` inputs are taken and unused here; the docs theme uses them for edit links and canonical addresses. Add the theme's CSS with an `@import './theme.css'` at the top of `layout.tscl`, and its own islands (a theme toggle, search) as components like any other.
+A theme with a Vite plugin of its own can hand clarusjs components that no page imports by path, such as files a site configures, so their styles and islands are built: give the plugin `api: { clarusComponents: (root) => [/* absolute paths */] }`. The docs theme does this for [replaced parts](/docs-sites/customizing#replacing-a-part). Its `source` and `url` inputs are taken and unused here; the docs theme uses them for edit links and canonical addresses. Add the theme's CSS with an `@import './theme.css'` at the top of `layout.tscl`, and its own islands (a theme toggle, search) as components like any other.
