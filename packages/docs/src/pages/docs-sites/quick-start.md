@@ -7,7 +7,7 @@ description: "From an empty folder to a running docs site: install, configure Vi
 
 # Quick start
 
-<p class="lead">Five files make a docs site: the Vite config, a layout, the theme's settings, a type reference, and a page.</p>
+<p class="lead">A handful of files make a docs site: the Vite config, a layout, the theme's settings, a type reference, and your pages.</p>
 
 ## 1. Install
 
@@ -88,7 +88,17 @@ export const config: ThemeConfig = {
 /// <reference types="@clarusjs/theme-docs/pages.d.ts" />
 ```
 
-## 5. A page
+## 5. Pages
+
+A home page (the header's brand links to it):
+
+```md [src/pages/index.md]
+# acme
+
+The docs for acme. Start with the [introduction](/guide/introduction).
+```
+
+And the first page of the Guide:
 
 ```md [src/pages/guide/introduction.md]
 ---
@@ -106,7 +116,7 @@ Welcome to the **acme** docs.
 
 <pm [commands]="['run dev']" />
 
-Open the address Vite prints, at `/guide/introduction`: the page, in the sidebar's Basics group, with search in the header. Add pages to `src/pages/guide/` and they join the sidebar.
+Open the address Vite prints: the home page, and its link to `/guide/introduction`, in the sidebar's Basics group, with search in the header. Add pages to `src/pages/guide/` and they join the sidebar.
 
 `build` writes the site to `dist/client`, and `preview` serves that folder as a host would.
 

@@ -3494,3 +3494,19 @@ test('code groups: :scroll keeps many tabs on one row that scrolls, the code sta
   expect(Math.abs((await at()) - start)).toBeLessThan(2)
   await expect(group.locator('> .code-block:visible')).toContainText('server.zig')
 })
+
+test('Docs sites: the old Markdown and docs theme guides send readers to their new pages', async ({ page }) => {
+  for (const [from, to] of [
+    ['/guide/markdown', '/docs-sites/markdown-pages'],
+    ['/guide/docs-theme', '/docs-sites/docs-theme'],
+    ['/guide/writing-a-theme', '/docs-sites/writing-a-theme'],
+  ]) {
+    await page.goto(from)
+    await expect(page, from).toHaveURL(new RegExp(`${to}$`))
+    await expect(page.locator('h1')).toBeVisible()
+  }
+  // The section is in the header's menu, with its five groups in the sidebar
+  await page.goto('/docs-sites/overview')
+  const groups = await page.getByRole('navigation', { name: 'Pages' }).locator('details[data-group]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-group')))
+  expect(groups).toEqual(['Getting started', 'Writing', 'Theme', 'Versions', 'Deploying'])
+})
