@@ -3,7 +3,7 @@
 // the app's @for renders that slice. Row heights are a fixed estimate until a rendered row is measured.
 import { afterEach, expect, test } from 'vitest'
 import { state } from 'clarusjs/runtime'
-import { virtualList, type Range } from '../src/virtual-list.js'
+import { virtualList, type Range } from '../src/virtual-list.ts'
 
 afterEach(() => { document.body.innerHTML = '' })
 const viewport = (height: number) => {

@@ -12,7 +12,7 @@
   </nav-menu>
 --}}
 <script lang="ts">
-  import { navMenuKey } from './nav-menu-key.js'
+  import { navMenuKey } from './nav-menu-key.ts'
   const { id, label, openDelay = 150, closeDelay = 300 } = props<{
     /** Names the bar its panels are anchored to; unique on the page. */
     id: string

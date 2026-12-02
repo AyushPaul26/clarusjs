@@ -15,8 +15,8 @@ async function client(name: string) {
   const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
   const code = compile(source, { file: `${name}.tscl`, target: 'client' }).code
     .replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
-    .replaceAll("'@clarusjs/ui-primitives'", `'${href(resolve(import.meta.dirname, '../src/index.js'))}'`)
-    .replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.js`))}'`) // a part's own modules
+    .replaceAll("'@clarusjs/ui-primitives'", `'${href(resolve(import.meta.dirname, '../src/index.ts'))}'`)
+    .replace(/from '\.\/([\w-]+)\.ts'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.ts`))}'`) // a part's own modules
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
   const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-`))
   writeFileSync(resolve(dir, 'part.mjs'), code)
@@ -113,7 +113,7 @@ const regionHtml = '<cl-island c="toast-region"><section aria-label="Notificatio
 const shown = () => [...document.querySelectorAll('[data-part="toast"] [data-part="toast-message"]')].map((m) => m.textContent)
 
 test('toast: a message sent before the region attaches is shown once it does; focus never moves', async () => {
-  const { toast, clearToasts } = await import('../src/toast.js')
+  const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()
   const { attach } = await client('toast-region')
   document.body.innerHTML = '<button id="here">x</button>' + regionHtml
@@ -127,7 +127,7 @@ test('toast: a message sent before the region attaches is shown once it does; fo
 })
 
 test('toast: dismissed after its duration, paused while hovered or focused', async () => {
-  const { toast, clearToasts } = await import('../src/toast.js')
+  const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()
   vi.useFakeTimers()
   const { attach } = await client('toast-region')
@@ -145,7 +145,7 @@ test('toast: dismissed after its duration, paused while hovered or focused', asy
 })
 
 test('toast: Escape dismisses the focused toast; an action runs, then dismisses', async () => {
-  const { toast, clearToasts } = await import('../src/toast.js')
+  const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()
   const { attach } = await client('toast-region')
   document.body.innerHTML = regionHtml
@@ -198,7 +198,7 @@ test('sidebar: on a phone the trigger leaves the click to the browser (its popov
 })
 
 test('sidebar: the head script applies a remembered collapse before paint', async () => {
-  const { SIDEBAR_SCRIPT } = await import('../src/sidebar.js')
+  const { SIDEBAR_SCRIPT } = await import('../src/sidebar.ts')
   document.documentElement.removeAttribute('data-sidebar')
   localStorage.setItem('ui-sidebar', 'collapsed')
   new Function(SIDEBAR_SCRIPT)()
@@ -224,7 +224,7 @@ test('#review: on a wide screen the trigger cancels the popover toggle and keeps
 })
 
 test('#review: toasts with an action stay until dismissed; Infinity never times out; focus moves on dismiss', async () => {
-  const { toast, clearToasts } = await import('../src/toast.js')
+  const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()
   vi.useFakeTimers()
   const { attach } = await client('toast-region')
@@ -249,7 +249,7 @@ test('#review: toasts with an action stay until dismissed; Infinity never times 
 })
 
 test('#review: leaving with the pointer while the toast has focus keeps it', async () => {
-  const { toast, clearToasts } = await import('../src/toast.js')
+  const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()
   vi.useFakeTimers()
   const { attach } = await client('toast-region')
@@ -267,7 +267,7 @@ test('#review: leaving with the pointer while the toast has focus keeps it', asy
 
 const regionWith = (templates: string) => '<cl-island c="toast-region"><section aria-label="Notifications" data-part="toast-region" data-cl-u="0">' + templates + '<ol aria-live="polite" data-part="toast-list"></ol></section></cl-island>'
 async function region(templates = '') {
-  const { toast, clearToasts } = await import('../src/toast.js')
+  const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()
   const { attach } = await client('toast-region')
   document.body.innerHTML = regionWith(templates)
@@ -329,7 +329,7 @@ async function mounted(name: string, props: Record<string, unknown>, slots?: Rec
   const source = readFileSync(resolve(import.meta.dirname, '../src', `${name}.tscl`), 'utf8')
   const server = compile(source, { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js` }).code
     .replaceAll("'clarusjs/runtime/server'", `'${clarus('runtime/server.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
-    .replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.js`))}'`)
+    .replace(/from '\.\/([\w-]+)\.ts'/g, (_, f) => `from '${href(resolve(import.meta.dirname, '../src', `${f}.ts`))}'`)
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
   const dir = mkdtempSync(resolve(import.meta.dirname, `.tmp/${name}-server-`))
   writeFileSync(resolve(dir, 'server.mjs'), server)
@@ -471,7 +471,7 @@ test('#685 sortable list: the keyboard moves an item; [value] follows the new or
 })
 
 test('#686 toast: swiped sideways, it is dismissed', async () => {
-  const { toast, clearToasts } = await import('../src/toast.js')
+  const { toast, clearToasts } = await import('../src/toast.ts')
   clearToasts()
   const { attach } = await client('toast-region')
   document.body.innerHTML = regionHtml

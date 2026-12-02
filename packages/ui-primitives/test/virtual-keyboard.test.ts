@@ -3,7 +3,7 @@
 // --ui-keyboard-inset and data-keyboard on <html> (the styles lift sheets and toasts above it) and keeps the focused
 // field in view.
 import { afterEach, expect, test, vi } from 'vitest'
-import { keyboardInset } from '../src/virtual-keyboard.js'
+import { keyboardInset } from '../src/virtual-keyboard.ts'
 
 const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0, scale: 1 })
 Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })

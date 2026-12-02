@@ -9,9 +9,9 @@
  * and data-keyboard while it's open, for styles to lift sheets, toasts and dialogs above it; a focused field it would
  * cover is scrolled into view. Pinch zoom, which also shrinks the visual viewport, isn't taken for a keyboard. Call it
  * once (a layout's island, or [use] on any element).
- * @returns {() => void} Stops it.
+ * @returns Stops it.
  */
-export function keyboardInset() {
+export function keyboardInset(): () => void {
   const vv = window.visualViewport
   if (!vv) return () => {}
   const root = document.documentElement
@@ -19,7 +19,7 @@ export function keyboardInset() {
     const inset = vv.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
     root.style.setProperty('--ui-keyboard-inset', `${inset}px`)
     root.toggleAttribute('data-keyboard', inset > 0)
-    const field = /** @type {HTMLElement | null} */ (document.activeElement)
+    const field = document.activeElement as HTMLElement | null
     if (!inset || !field?.matches('input, textarea, select, [contenteditable]')) return
     const r = field.getBoundingClientRect()
     if (r.bottom > vv.offsetTop + vv.height || r.top < vv.offsetTop) field.scrollIntoView({ block: 'center' })

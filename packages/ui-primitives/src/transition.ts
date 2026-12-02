@@ -8,13 +8,12 @@ const frame = () => new Promise((done) => requestAnimationFrame(() => done(undef
 /**
  * Mark `el` open, with data-starting-style for its first frame so CSS transitions run from there. An element rendered
  * open on the server doesn't need it (nothing to animate in).
- * @param {HTMLElement} el
- * @returns {Promise<void>} When the starting style is gone.
+ * @returns When the starting style is gone.
  * @example
  * @if (open) { <div class="popup" [use]="enter">…</div> }
  * @see https://clarusjs.com/guide/ui-primitives#enter-and-exit
  */
-export async function enter(el) {
+export async function enter(el: HTMLElement): Promise<void> {
   el.removeAttribute('data-closed')
   el.removeAttribute('data-ending-style')
   el.setAttribute('data-open', '')
@@ -27,11 +26,9 @@ export async function enter(el) {
 /**
  * Mark `el` closing: data-closed and data-ending-style, until its animations and transitions finish. Remove or hide
  * it after: `await exit(el)`.
- * @param {HTMLElement} el
- * @returns {Promise<void>}
  * @see https://clarusjs.com/guide/ui-primitives#enter-and-exit
  */
-export async function exit(el) {
+export async function exit(el: HTMLElement): Promise<void> {
   el.removeAttribute('data-open')
   el.setAttribute('data-closed', '')
   el.setAttribute('data-ending-style', '')

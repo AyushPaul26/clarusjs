@@ -1,6 +1,6 @@
 {{-- Checkbox item (#674): one native checkbox and its label, inside <checkbox-group>, which names it and says whether it's checked. --}}
 <script lang="ts">
-  import { checkboxGroupKey } from './checkbox-group-key.js'
+  import { checkboxGroupKey } from './checkbox-group-key.ts'
   const { value, label, disabled = false } = props<{
     /** What it adds to the group's value when checked. */
     value: string

@@ -17,7 +17,7 @@ const clarus = (path: string) => pathToFileURL(resolve(import.meta.dirname, '../
 const runtime = clarus('runtime/server.ts')
 async function render(name: string, props: Record<string, unknown>, slots?: Record<string, string>): Promise<string> {
   const { code, stateful } = compile(part(name), { file: `${name}.tscl`, target: 'server', clientUrl: `/${name}.js`, collapseWhitespace: true })
-  const mod = await import(`data:text/javascript,${encodeURIComponent(code.replaceAll("'clarusjs/runtime/server'", `'${runtime}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.js')).href}'`).replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${pathToFileURL(resolve(import.meta.dirname, '../src', `${f}.js`)).href}'`))}`)
+  const mod = await import(`data:text/javascript,${encodeURIComponent(code.replaceAll("'clarusjs/runtime/server'", `'${runtime}'`).replaceAll("'clarusjs/fetch'", `'${clarus('fetch/index.ts')}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`).replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.ts')).href}'`).replace(/from '\.\/([\w-]+)\.ts'/g, (_, f) => `from '${pathToFileURL(resolve(import.meta.dirname, '../src', `${f}.ts`)).href}'`))}`)
   void stateful
   return unscoped(await mod.render(props, slots))
 }
@@ -84,8 +84,8 @@ test('every part type-checks and lints clean (clarusjs check --strict, as a proj
   symlinkSync(resolve(import.meta.dirname, '../node_modules/clarusjs'), resolve(root, 'node_modules/clarusjs'), 'junction') // the combobox imports clarusjs/fetch
   mkdirSync(resolve(root, 'node_modules/@clarusjs'))
   symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/@clarusjs/ui-primitives'), 'junction') // tabs import its behaviours
-  // The parts, and the modules they import beside them (context keys, date-segments.js) with their types
-  for (const f of readdirSync(resolve(import.meta.dirname, '../src')).filter((f: string) => /\.(tscl|js|d\.ts)$/.test(f))) {
+  // The parts, and the modules they import beside them (context keys, date-segments.ts)
+  for (const f of readdirSync(resolve(import.meta.dirname, '../src')).filter((f: string) => /\.(tscl|ts)$/.test(f))) {
     cpSync(resolve(import.meta.dirname, '../src', f), resolve(root, 'src/components', f))
   }
   const typescript = resolve(import.meta.dirname, '../node_modules/typescript')
@@ -117,9 +117,9 @@ async function renderPage(page: string, parts: string[]): Promise<string> {
   mkdirSync(resolve(import.meta.dirname, '.tmp'), { recursive: true })
   const dir = mkdtempSync(resolve(import.meta.dirname, '.tmp/page-'))
   const fix = (code: string) => code.replaceAll("'clarusjs/runtime/server'", `'${runtime}'`).replaceAll("'clarusjs/runtime'", `'${clarus('runtime/index.ts')}'`)
-    .replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.js')).href}'`)
+    .replaceAll("'@clarusjs/ui-primitives'", `'${pathToFileURL(resolve(import.meta.dirname, '../src/index.ts')).href}'`)
     .replace(/from '\.\/([\w-]+)\.tscl'/g, (_, f) => `from './${f}.mjs'`)
-    .replace(/from '\.\/([\w-]+)\.js'/g, (_, f) => `from '${pathToFileURL(resolve(import.meta.dirname, '../src', `${f}.js`)).href}'`) // a part's own modules (context keys)
+    .replace(/from '\.\/([\w-]+)\.ts'/g, (_, f) => `from '${pathToFileURL(resolve(import.meta.dirname, '../src', `${f}.ts`)).href}'`) // a part's own modules (context keys)
   const server = (source: string, file: string) => compile(source, { file, target: 'server', clientUrl: `/${file}.js`, collapseWhitespace: true }).code
   for (const name of parts) writeFileSync(resolve(dir, `${name}.mjs`), fix(server(part(name), `${name}.tscl`)))
   writeFileSync(resolve(dir, 'page.mjs'), fix(server(page, 'page.tscl')))

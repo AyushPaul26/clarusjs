@@ -4,7 +4,6 @@ import markdown from '@clarusjs/content'
 import { themeDocs } from '@clarusjs/theme-docs/vite.js'
 import { APPLY_SCRIPT, FLAVOR_SCRIPT, SCHEME_SCRIPT } from './src/theme/apply.ts'
 import tailwindcss from '@tailwindcss/vite'
-import { SIDEBAR_SCRIPT } from '@clarusjs/ui-primitives/sidebar.js'
 import type { Connect, Plugin } from 'vite'
 import cities from './src/api/cities.ts'
 
@@ -42,8 +41,8 @@ export default defineConfig({
           ['script', { id: 'ui-theme-apply' }, APPLY_SCRIPT],
           // The header's light/dark choice, followed by block frames too, as soon as it changes (src/theme/apply.ts).
           ['script', { id: 'ui-scheme' }, SCHEME_SCRIPT],
-          // A collapsed sidebar, remembered, applied before the first paint (@clarusjs/ui-primitives).
-          ['script', { id: 'ui-sidebar-apply' }, SIDEBAR_SCRIPT],
+          // A collapsed sidebar, remembered: src/head.ts (@clarusjs/ui-primitives is TypeScript source, which Vite
+          // compiles for the site but Node won't load for this config).
           // CSS or Tailwind code on the component pages, as last chosen (src/theme/apply.ts).
           ['script', { id: 'ui-flavor' }, FLAVOR_SCRIPT],
         ],
