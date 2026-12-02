@@ -1,5 +1,11 @@
 # clarusjs
 
+## 0.22.0
+
+### Minor Changes
+
+- [#753](https://github.com/forinda/clarusjs/pull/753) [`5b52735`](https://github.com/forinda/clarusjs/commit/5b52735347518da925be7b876bd5a06a4b55d930) Thanks [@forinda](https://github.com/forinda)! - A lint rule, `scoped-root`: in `<style scoped>`, a rule for a class only the component's top-level element has (`.card {}` with `card` on the root) matches nothing, because scoped styles are native `@scope` and `.card` there matches only elements inside the root. It says to write `:scope.card`, and `--fix` (and the editor's quick fix) does.
+
 ## 0.21.0
 
 ### Minor Changes
