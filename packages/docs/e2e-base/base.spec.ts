@@ -20,7 +20,9 @@ test('pages refer only to URLs under the base, and those load', async ({ page, r
     expect(found.filter((u) => !u.startsWith(BASE)), path).toEqual([])
     for (const u of found) seen.add(u.split('#')[0]!)
   }
-  for (const u of [...seen].filter((x) => !x.includes('/assets/')).slice(0, 60)) {
+  // Archived docs versions (/clarusjs/v0.19/…) are other builds, added after this one (clarusjs-docs-versions fetch):
+  // under the base (checked above), but not in this build to load
+  for (const u of [...seen].filter((x) => !x.includes('/assets/') && !/^\/clarusjs\/v\d+(\.\d+)?\//.test(x)).slice(0, 60)) {
     expect((await request.get(u)).status(), u).toBe(200)
   }
   expect(errors).toEqual([])
