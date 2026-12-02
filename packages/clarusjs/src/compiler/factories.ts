@@ -41,14 +41,25 @@ function typeAt(text: string, at: number): N {
   // ` * ` on a continuation line is the comment's, not the type's: a space, so offsets stay
   const clean = text.replace(/(\n[ \t]*)\*/g, '$1 ')
   const lead = 'let _: '
-  const ast = TS.parse(' '.repeat(at - lead.length) + lead + clean, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as N
-  return ast.body[0].declarations[0].id.typeAnnotation.typeAnnotation
+  try {
+    const ast = TS.parse(' '.repeat(at - lead.length) + lead + clean, { ecmaVersion: 'latest', sourceType: 'module' } as never) as unknown as N
+    return ast.body[0].declarations[0].id.typeAnnotation.typeAnnotation
+  } catch (e) {
+    const err = e as { message: string; pos?: number }
+    throw new StripError(`this JSDoc type doesn't parse: ${err.message.replace(/\s*\(\d+:\d+\)$/, '')}`, err.pos ?? at)
+  }
 }
 
 /** `{…}` from `open` (the brace's index) to its match, braces nested; undefined if it doesn't close. */
 function braced(text: string, open: number): string | undefined {
   let depth = 0
   for (let i = open; i < text.length; i++) {
+    // a quoted string ('{', "}", `…`) is skipped whole: its braces aren't the type's
+    if (text[i] === "'" || text[i] === '"' || text[i] === '`') {
+      const q = text[i]
+      for (i++; i < text.length && text[i] !== q; i++) if (text[i] === '\\') i++
+      continue
+    }
     if (text[i] === '{') depth++
     else if (text[i] === '}' && --depth === 0) return text.slice(open + 1, i)
   }
@@ -96,6 +107,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (text === undefined) continue
       const name = /^\}\s*([A-Za-z_$][\w$]*)/.exec(c.text.slice(open + text.length + 1))?.[1]
       if (!name) continue
+      if (typedefs.has(name)) throw new StripError(`@typedef ${name} is declared twice in this script: give one another name`, c.start + at)
       if (!/^\s*(object|Object)\s*$/.test(text)) { typedefs.set(name, typeAt(text, c.start + open + 1)); continue }
       const list: N[] = []
       for (const m of c.text.matchAll(/@property\s*\{/g)) {
@@ -144,10 +156,12 @@ export function factories(code: string, js: string = code, options: { js?: boole
     }
     return fail(`${what}<T>(): the compiler reads T's members, so T is written here (${what}<{ … }>()) or declared in this script as an interface or object type, not imported`, t.start)
   }
+  // A type's text as written; in JSDoc, without the comment's ` * ` line markers (spaces: the same length, so positions stay)
+  const typeText = (t: N) => (options.js ? code.slice(t.start, t.end).replace(/(\n[ \t]*)\*/g, '$1 ') : code.slice(t.start, t.end))
   const named = (m: N, what: string) => {
     if (m.type !== 'TSPropertySignature' || m.computed || !(m.key.type === 'Identifier' || (m.key.type === 'Literal' && typeof m.key.value === 'string'))) fail(`${what}: each member is a name and its type (name: Type)`, m.start)
     const type = m.typeAnnotation?.typeAnnotation as N | undefined
-    return { name: String(m.key.name ?? m.key.value), nameStart: m.key.start, type: type ? code.slice(type.start, type.end) : 'any', typeStart: type?.start ?? m.key.start }
+    return { name: String(m.key.name ?? m.key.value), nameStart: m.key.start, type: type ? typeText(type) : 'any', typeStart: type?.start ?? m.key.start }
   }
   // () => value, or () => ({ … }): the value's source text.
   const returned = (fn: N | undefined, what: string): N | undefined => {
@@ -196,7 +210,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       // JavaScript, destructured, no @type: the pattern names the props (any; optional with a default)
       const untyped = options.js && !t && pattern ? [...bound].map(([name, value]): N => {
         const p = (pattern.properties as N[]).find((x) => x.key?.name === name)!
-        return { type: 'TSPropertySignature', start: p.start, end: p.end, key: p.key, optional: !!value, computed: false, jsdoc: true }
+        return { type: 'TSPropertySignature', start: p.start, end: p.end, key: p.key, optional: !!value || given.has(name), computed: false, jsdoc: true }
       }) : undefined
       if (options.js && !t && !pattern) fail(`props(): its type is the JSDoc ${howTo('props')}; or destructure it, const { name } = props(), and the pattern names the props`, stmt.start)
       const list = [...(untyped ?? members(t, 'props', stmt.start))].sort((a, b) => rank(a) - rank(b)) // stable: the rest keep the type's order
@@ -216,7 +230,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('model(): let name = model<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
       const value = returned(call.arguments[0], 'model()')
       const doc = docBefore(stmt.start)
-      out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? code.slice(t.start, t.end) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+      out.inputs.push({ name: d.id.name, nameStart: d.id.start, type: t ? typeText(t) : 'any', typeStart: t?.start ?? d.id.start, start: stmt.start, model: true, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
     } else if (kind === 'context') {
       if (stmt.kind !== 'const' || d.id.type !== 'Identifier') fail('context(): const name = context<Type>(() => fallback), or context(key, () => fallback)', stmt.start)
       // context(tabsKey, …): a typed key (an imported name, or a.b); context<T>(…): the variable's name is the context's
@@ -230,7 +244,7 @@ export function factories(code: string, js: string = code, options: { js?: boole
       if (!keyed) fail("context() reads through a typed key: context(themeKey, () => fallback), with themeKey = contextKey<T>('theme', { public: true }) in a .ts module (an island's context is written into the page, so the key says it may be)", call.start)
       const value = returned(keyed ? second : first, 'context()')
       const doc = docBefore(stmt.start)
-      out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? code.slice(t.start, t.end) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
+      out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? typeText(t) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
     } else {
       if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('events(): const emit = events<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
       for (const m of members(t, 'events', stmt.start)) out.events.push({ ...named(m, 'events'), start: m.start })

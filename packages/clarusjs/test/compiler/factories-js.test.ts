@@ -98,3 +98,37 @@ test('a factory\'s JSDoc goes with its statement: it doesn\'t type the next one 
   expect(p.script!.code).toContain('let stars = state(0)')
   expect(compile(src, { file: 'r.tscl', target: 'client' }).code).not.toContain('@type')
 })
+
+test('review (#749): a type over several lines, a quote with a brace, a callback default, and a comment before (', () => {
+  const multi = parse(`<script>
+  /** @type {{ user: {
+   *   name: string
+   * } }} */
+  const { user } = props()
+</script>
+<p>{{ user.name }}</p>`, 'm.tscl')
+  expect(multi.inputs[0]!.type).not.toContain('*')
+  expect(multi.inputs[0]!.type.replace(/\s+/g, ' ')).toBe('{ name: string }')
+  const quoted = parse(`<script>
+  /** @type {{ mark: '{' | '}' }} */
+  const { mark } = props()
+</script>
+<p>{{ mark }}</p>`, 'q.tscl')
+  expect(quoted.inputs.map((i) => i.type)).toEqual(["'{' | '}'"])
+  const cb = parse(`<script>
+  const { title } = props(() => ({ title: 'Hello' }))
+</script>
+<h1>{{ title }}</h1>`, 'cb.tscl')
+  expect(cb.inputs.map((i) => [i.name, i.default])).toEqual([['title', "'Hello'"]])
+  const commented = parse(`<script>
+  const { title } = props /* the card's */ ()
+</script>
+<h1>{{ title }}</h1>`, 'cm.tscl')
+  expect(commented.inputs.map((i) => i.name)).toEqual(['title'])
+})
+
+test('review (#749): an invalid JSDoc type, and a @typedef named twice, are located errors', () => {
+  const at = (src: string) => { try { parse(src, 'x.tscl'); return '' } catch (e) { return (e as Error).message } }
+  expect(at('<script>\n  /** @type {{ title: }} */\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:2:\d+ /)
+  expect(at('<script>\n  /** @typedef {{ a: string }} Props */\n  /** @typedef {{ b: string }} Props */\n  /** @type {Props} */\n  const props = props()\n</script>\n<p></p>')).toMatch(/^x\.tscl:3:\d+ .*Props.*twice/)
+})

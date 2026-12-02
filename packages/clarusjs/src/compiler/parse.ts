@@ -185,7 +185,8 @@ export function parse(source: string, file: string): ParsedFile {
     const lang = attrs.find((a) => a.name === 'lang')
     if (!lang) {
       // JavaScript (#734): the factories typed with JSDoc; a script without them is as it was
-      if (!/\b(props|model|events|context)\s*\(/.test(code)) return { code, start }
+      // (only whether a name is there: the reader decides from the syntax, comments and all)
+      if (!/\b(props|model|events|context)\b/.test(code)) return { code, start }
       try {
         const made = factories(code, code, { js: true })
         if (!made.blank.length) return { code, start }

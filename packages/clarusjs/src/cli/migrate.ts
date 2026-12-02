@@ -181,7 +181,14 @@ export function migrate(source: string, file: string): { code: string; notes: st
   // A JavaScript <script> stays JavaScript (#734): the factories typed with JSDoc. Not when the directives declare types
   // (@type, @interface, @import type): those need TypeScript, so the script becomes it, as before.
   const scriptTag = parsed.script ? source.lastIndexOf('<script', parsed.script.start) : -1
-  const js = !!parsed.script && !/\blang=/.test(source.slice(scriptTag, parsed.script.start)) && !parsed.types.length && !parsed.typeImports.length
+  const jsScript = !!parsed.script && !/\blang=/.test(source.slice(scriptTag, parsed.script.start)) && !parsed.types.length && !parsed.typeImports.length
+  // A type with */ in it would end the JSDoc comment it's written in: TypeScript keeps it outside one
+  const closes = [...inputs, ...models, ...parsed.events].some((d) => d.type.includes('*/'))
+  if (jsScript && closes) notes.push(`${file}: a type contains */, which would end a JSDoc comment: its <script> becomes TypeScript instead`)
+  const js = jsScript && !closes
+  // The generated typedef's name: Props, unless the script already uses it
+  const scriptCode = parsed.script?.code ?? ''
+  const propsType = ['Props', 'ComponentProps', 'InputProps'].find((n) => !new RegExp(`\\b${n}\\b`).test(scriptCode)) ?? `Props${scriptCode.length}`
   // A doc comment's prose, for a JSDoc line: '/** Whether it shows. */' → 'Whether it shows.'
   const proseOf = (doc?: string) => doc?.replace(/^\/\*\*|\*\/$/g, '').split('\n').map((l) => l.replace(/^\s*\*?\s?/, '').trim()).filter(Boolean).join(' ')
 
@@ -195,7 +202,7 @@ export function migrate(source: string, file: string): { code: string; notes: st
   if (js) {
     if (inputs.length) {
       const lines = inputs.map((i) => { const d = proseOf(i.doc); return `   * @property {${i.type}} ${i.default !== undefined ? `[${i.name}]` : i.name}${d ? ` - ${d}` : ''}` })
-      decl.push(`/**\n   * @typedef {object} Props\n${lines.join('\n')}\n   */`, '/** @type {Props} */', `const props = props(${defaultsOf(inputs)})`)
+      decl.push(`/**\n   * @typedef {object} ${propsType}\n${lines.join('\n')}\n   */`, `/** @type {${propsType}} */`, `const props = props(${defaultsOf(inputs)})`)
     }
     for (const m of models) {
       const d = proseOf(m.doc)

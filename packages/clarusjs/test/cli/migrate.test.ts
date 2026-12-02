@@ -98,3 +98,12 @@ test('#734: a component with a JavaScript <script> stays JavaScript: its directi
   expect(after.inputs.map((i) => [i.name, i.type, i.default ?? null, i.model ?? false, i.doc ?? null])).toEqual(before.inputs.map((i) => [i.name, i.type, i.default ?? null, i.model ?? false, i.doc ?? null]))
   expect(after.events.map((e) => [e.name, e.type])).toEqual(before.events.map((e) => [e.name, e.type]))
 })
+
+test('review (#749): a type with */ stays TypeScript; an existing Props typedef gets a generated name beside it', () => {
+  const terminator = migrate(`@input end: '*/' = '*/'\n<script>\n  let n = state(0)\n</script>\n<p>{{ end }} {{ n }}</p>\n`, 'a.tscl')
+  expect(terminator.code).toContain('<script lang="ts">')
+  expect(terminator.notes.join('\n')).toMatch(/\*\/.*TypeScript/)
+  const clash = migrate(`@input user: string\n<script>\n  /** @typedef {{ x: number }} Props */\n  /** @type {Props} */\n  const point = { x: 1 }\n</script>\n<p>{{ user }} {{ point.x }}</p>\n`, 'b.tscl')
+  expect(parse(clash.code, 'b.tscl').inputs.map((i) => [i.name, i.type])).toEqual([['user', 'string']])
+  expect(clash.code).toMatch(/@typedef \{object\} (?!Props\b)\w+/)
+})
