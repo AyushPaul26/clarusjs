@@ -27,6 +27,20 @@ export const sidebar: Section[] = [
     ],
   },
   {
+    // Building a documentation site from Markdown: @clarusjs/content and the docs theme
+    key: 'docs-sites',
+    switch: false,
+    title: 'Docs sites',
+    href: '/docs-sites/overview',
+    groups: [
+      { title: 'Getting started', icon: 'rocket', items: [] },
+      { title: 'Writing', icon: 'file', items: [] },
+      { title: 'Theme', icon: 'layers', items: [] },
+      { title: 'Versions', icon: 'book', items: [] },
+      { title: 'Deploying', icon: 'download', items: [] },
+    ],
+  },
+  {
     key: 'repl',
     switch: false, // the phone drawer's switch is Learn / Guide (Reference is in its links row: nav.ts menuLinks)
     title: 'Playground',

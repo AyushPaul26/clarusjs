@@ -213,8 +213,8 @@ layout: /src/layouts/plain.tscl
 ---
 ```
 
-The page's `title`, `description` and route (`path`) are passed to the layout as inputs. Folder and config layouts wrap Markdown pages too, as they do `.tscl` pages: a Markdown page's own layout goes inside them, and a page with none gets only them. Frontmatter `layout: false` renders the page with no layout at all, like `@layout none`. See [Markdown pages](/guide/markdown).
+The page's `title`, `description` and route (`path`) are passed to the layout as inputs. Folder and config layouts wrap Markdown pages too, as they do `.tscl` pages: a Markdown page's own layout goes inside them, and a page with none gets only them. Frontmatter `layout: false` renders the page with no layout at all, like `@layout none`. See [Markdown pages](/docs-sites/markdown-pages).
 
 ## A theme
 
-A layout can come from a package: this site's is [`@clarusjs/theme-docs`](/guide/docs-theme), configured by inputs and extended through slots. [Writing a theme](/guide/writing-a-theme) shows how to make one.
+A layout can come from a package: this site's is [`@clarusjs/theme-docs`](/docs-sites/docs-theme), configured by inputs and extended through slots. [Writing a theme](/docs-sites/writing-a-theme) shows how to make one.

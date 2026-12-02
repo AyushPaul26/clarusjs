@@ -212,3 +212,18 @@ test('plan: what is served and what redirects, from versions.json alone (latest,
   // Without latest (not archived yet): everything listed and not retired is served
   expect(plan({ versions: list }).served).toEqual(['2.3', '2.2', '2.1', '1'])
 })
+
+test('themeDocs() pre-bundles mermaid in dev when the site has it, so a first diagram never waits on a reload', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { themeDocs } = await import('../src/vite.js')
+  const withIt = mkdtempSync(join(tmpdir(), 'theme-mermaid-'))
+  writeFileSync(join(withIt, 'package.json'), '{}')
+  mkdirSync(join(withIt, 'node_modules/mermaid'), { recursive: true })
+  writeFileSync(join(withIt, 'node_modules/mermaid/package.json'), JSON.stringify({ name: 'mermaid', main: 'index.js' }))
+  writeFileSync(join(withIt, 'node_modules/mermaid/index.js'), '')
+  expect((themeDocs() as any).config({ root: withIt })).toEqual({ optimizeDeps: { include: ['mermaid'] } })
+  // Without it: from the filesystem's root nothing is found (test temp folders sit inside this repository, which has it)
+  expect((themeDocs() as any).config({ root: '/' })).toBeUndefined()
+})

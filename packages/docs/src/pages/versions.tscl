@@ -12,7 +12,7 @@
   <h1>All versions</h1>
   <p class="lead">
     These docs are for the latest release. Earlier releases keep their docs as they were, each at its own path (see
-    <a href="/guide/versioned-docs">Versioned docs</a>).
+    <a href="/docs-sites/versioned-docs">Versioned docs</a>).
   </p>
   @if (versions) {<versionList [versions]="versions" />}
 </docsLayout>

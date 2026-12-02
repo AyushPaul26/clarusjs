@@ -1,7 +1,7 @@
 // Versioned docs: each released line's docs kept at <base>v<version>/, built from its release tag and frozen. This
 // file is the part with no I/O: the settings, which versions to archive, how an archived page is marked, and the
 // navigation guards. versions-cli.js builds and fetches the archives; vite.js lists them for the version menu.
-// @see https://clarusjs.com/guide/versioned-docs
+// @see https://clarusjs.com/docs-sites/versioned-docs
 
 /**
  * @typedef {object} Archived

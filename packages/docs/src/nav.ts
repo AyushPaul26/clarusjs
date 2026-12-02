@@ -14,6 +14,7 @@ export const theme: ThemeConfig = {
   versions,
   menuLinks: [
     { label: 'Components', href: '/components/dialog' },
+    { label: 'Docs sites', href: '/docs-sites/overview' },
     { label: 'Reference', href: '/reference/template-syntax' },
     { label: 'Releases', href: '/releases' },
     // The styled components, ready to copy: their own site.

@@ -70,7 +70,7 @@ clarusjs({
 
 ## Markdown pages
 
-A Markdown page (from [`@clarusjs/content`](/guide/markdown)) sets the same things in its frontmatter:
+A Markdown page (from [`@clarusjs/content`](/docs-sites/markdown-pages)) sets the same things in its frontmatter:
 
 ```md [src/pages/blog/launch.md]
 ---
@@ -98,7 +98,7 @@ head:
 | `jsonLd` | structured data: an object or a list, written as JSON-LD scripts |
 | `head` | any other tags: `[meta, { name: robots, content: noindex }]`, a canonical or `hreflang` link |
 
-See [Markdown](/guide/markdown#head-tags) for the rest of the frontmatter.
+See [Markdown](/docs-sites/head-and-seo) for the rest of the frontmatter.
 
 ## Structured data
 

@@ -100,7 +100,9 @@ test('langs by name: loaded from content\'s own Shiki, so the site installs noth
 test('with mermaid: { tag, from }, a ```mermaid block is its source in <pre class="mermaid">, not highlighted, with your diagram component', () => {
   const out = md('```mermaid\ngraph TD\n  A["{x} @y <b>"] --> B\n```\n\n```ts\na()\n```\n', { mermaid: { tag: 'diagram', from: '@clarusjs/theme-docs/mermaid.tscl' } })
   expect(out.split('\n')[0]).toBe("@import diagram from '@clarusjs/theme-docs/mermaid.tscl'")
-  expect(out).toContain('<div class="mermaid-diagram"><pre class="mermaid" tabindex="0">graph TD\n  A[&quot;&#123;x&#125; &#64;y &lt;b&gt;&quot;] --&gt; B</pre><diagram attach="visible" /></div>')
+  // The island first: attach="visible" fires when the diagram's top comes into view, not only once its whole source has
+  // scrolled past (a tall one, or one already half in view, would otherwise show its source)
+  expect(out).toContain('<div class="mermaid-diagram"><diagram attach="visible" /><pre class="mermaid" tabindex="0">graph TD\n  A[&quot;&#123;x&#125; &#64;y &lt;b&gt;&quot;] --&gt; B</pre></div>')
   expect(out).toContain('<div class="code-block language-ts">') // other blocks as before
 })
 

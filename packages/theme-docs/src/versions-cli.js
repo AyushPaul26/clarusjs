@@ -9,7 +9,7 @@
 //   clarusjs-docs-versions fetch [--from <dir>]      after the site's build: unpack the served archives into it, and
 //                                                    write the _redirects lines (each version's 404, retired ones)
 //   clarusjs-docs-versions list                      each archived version, its tag, and whether it's served
-// @see https://clarusjs.com/guide/versioned-docs
+// @see https://clarusjs.com/docs-sites/versioned-docs
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

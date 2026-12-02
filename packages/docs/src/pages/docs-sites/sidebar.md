@@ -1,0 +1,77 @@
+---
+title: "Sidebar and navigation"
+group: "Theme"
+order: 2
+description: "The sidebar from your pages folder: groups, order, icons; edit links and last-updated dates."
+---
+
+# Sidebar and navigation
+
+<p class="lead">The sidebar is built from <code>src/pages</code>: each page's frontmatter puts it in a group, in order.</p>
+
+## Sidebar from the pages
+
+Instead of listing every page, let the theme read them. Add its Vite plugin, which reads `src/pages` while the site builds (and again in dev when a page changes):
+
+```ts
+// vite.config.ts
+import { themeDocs } from '@clarusjs/theme-docs/vite.js'
+
+export default defineConfig({ plugins: [themeDocs(), clarusjs({ sources: [markdown()] })] })
+```
+
+Then `pagesNav(sections, pages)` fills each section's sidebar from its folder, `src/pages/<section key>/`:
+
+```ts
+import { pagesNav, type ThemeConfig } from '@clarusjs/theme-docs/nav.ts'
+import pages from 'virtual:theme-docs/pages'
+
+export const config: ThemeConfig = {
+  brand: { text: 'acme' },
+  sections: pagesNav([
+    { key: 'guide', title: 'Guide', href: '', groups: [
+      { title: 'Basics', icon: 'book', items: [] }, // sets the group order
+      { title: 'Deploying', icon: 'rocket', collapsed: true, items: [] },
+      { title: 'More', items: [{ title: 'Playground', href: '/playground', order: 9 }] }, // not under guide/
+    ] },
+  ], pages),
+}
+```
+
+```md
+---
+title: "Start"
+group: "Basics"
+order: 1
+---
+```
+
+- **Group:** the frontmatter `group`, else the page's subfolder (`guide/advanced/x.md` is in "Advanced"), else the section's title.
+- **Title:** the frontmatter `title`, else the first `# ` heading; a `.tscl` page uses its layout's `[title]="'…'"`.
+- **Order:** lowest `order` first, then by title. Groups the config doesn't name come after its own, in the order of their first page.
+- **Left out:** `sidebar: false`, dynamic routes (`[step].tscl`) and files or folders starting with `_`.
+- **The config wins:** an item it lists replaces the page with the same `href`, so it can rename or move a page and add entries that aren't pages.
+- An empty `href` on a section means its first page.
+- **Icons and collapsing:** a group's `icon` shows beside its title (`info`, `code`, `box`, `shield`, `download`, `book`, `terminal`, `sparkles`, `layers`, `wrench`, `rocket`, `file`, and for a component library's groups `form`, `pointer`, `table`, `panel`, `overlay`, `menu`, `chart`, `message`, `image`, `grid`), and `collapsed: true` keeps it closed until opened. The group holding the current page is always open, and opening and closing needs no JavaScript.
+- **Badges:** a page's frontmatter `badge: "New"` (or an item's `badge`) shows a small label beside it.
+- **The phone drawer:** "Menu", a switch between the sections (leave one out with `switch: false` on it), the groups, and a row of links at the bottom: the config's `menuLinks` (`[{ label: 'Releases', href: '/releases' }]`), then its `social` links.
+
+Only the titles, groups and orders reach the browser (for pages it renders itself, like client routes), never the files. For the types, add `/// <reference types="@clarusjs/theme-docs/pages.d.ts" />` to a `.d.ts` in your project. This site's sidebar is built that way: [sidebar.ts](https://github.com/forinda/clarusjs/blob/main/packages/docs/src/sidebar.ts).
+
+## Edit links and last updated
+
+Give the theme the pages `themeDocs()` read, and each page's footer gets an "Edit this page" link and the date of the last commit that changed its source file:
+
+```ts
+import pages from 'virtual:theme-docs/pages'
+
+export const config: ThemeConfig = {
+  // …
+  editLink: 'https://github.com/acme/acme/edit/main/src/pages/:file', // :file = guide/start.md
+  pages,
+}
+```
+
+- **`:file`** is the page's source under `src/pages`, with its extension, so Markdown and `.tscl` pages both link right. A dynamic page (`releases/[version].tscl`) passes its route pattern as `source` and links to that file.
+- **Last updated** comes from one `git log` for all pages, the same one the sitemap uses. A page git doesn't know yet (not committed) shows no date. In CI, check out the full history (`fetch-depth: 0` on GitHub Actions): a shallow clone dates every page to the last commit.
+- `editLink` can still be a function of the route, for links that aren't one pattern.

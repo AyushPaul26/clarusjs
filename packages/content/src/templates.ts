@@ -57,7 +57,7 @@ export function highlightBlocks(source: string, warn: (message: string) => void 
  *
  * export default defineConfig({ plugins: [highlightTemplates(), clarusjs({ sources: [markdown()] })] })
  * ```
- * @see https://clarusjs.com/guide/markdown#code-in-templates
+ * @see https://clarusjs.com/docs-sites/code-blocks#code-in-templates
  */
 export function highlightTemplates(): Plugin {
   return {
