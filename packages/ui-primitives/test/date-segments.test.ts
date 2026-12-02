@@ -1,6 +1,6 @@
 // #678/#679: the date and time fields' segments: their order by locale, stepping, typing digits.
 import { expect, test } from 'vitest'
-import { dateOrder, daysIn, step, timeOrder, typeDigit } from '../src/date-segments.js'
+import { dateOrder, daysIn, step, timeOrder, typeDigit } from '../src/date-segments.ts'
 
 const shape = (parts: { type: string; text?: string }[]) => parts.map((p) => (p.type === 'literal' ? p.text : p.type)).join('')
 

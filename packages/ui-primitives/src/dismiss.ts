@@ -2,40 +2,37 @@
 // Escape closes the topmost only, and a press inside a later layer isn't outside an earlier one (Radix's
 // DismissableLayer). A cancelable cl:dismiss event on the layer goes first, so a page can keep it open.
 
-/** @type {HTMLElement[]} the open layers, oldest first */
-const layers = []
+/** the open layers, oldest first */
+const layers: HTMLElement[] = []
 
-/**
- * @typedef {object} DismissOptions
- * @property {(reason: 'escape-key' | 'outside-press', event: Event) => void} onDismiss Close it.
- * @property {() => (Element | null | undefined)[]} [exclude] Elements whose presses aren't outside (its trigger).
- */
+/** What dismiss() calls, and what isn't outside the layer. */
+export interface DismissOptions {
+  /** Close it. */
+  onDismiss: (reason: 'escape-key' | 'outside-press', event: Event) => void
+  /** Elements whose presses aren't outside (its trigger). */
+  exclude?: () => (Element | null | undefined)[]
+}
 
 /**
  * Calls `onDismiss` when Escape is pressed while `el` is the topmost layer, or when a pointer goes down outside it
  * (and outside the layers opened after it, and `exclude()`). Before that, `el` gets a cancelable `cl:dismiss`
  * event (`detail.reason`); preventDefault() keeps it open.
- * @param {HTMLElement} el
- * @param {DismissOptions} options
- * @returns {() => void} Stops it (when the layer closes).
+ * @returns Stops it (when the layer closes).
  * @example
  * @if (open) { <div [use]="(el) => dismiss(el, { onDismiss: () => (open = false) })">…</div> }
  * @see https://clarusjs.com/guide/ui-primitives#dismiss
  */
-export function dismiss(el, options) {
+export function dismiss(el: HTMLElement, options: DismissOptions): () => void {
   layers.push(el)
-  /** @param {'escape-key' | 'outside-press'} reason @param {Event} event */
-  const close = (reason, event) => {
+  const close = (reason: 'escape-key' | 'outside-press', event: Event) => {
     if (el.dispatchEvent(new CustomEvent('cl:dismiss', { detail: { reason }, cancelable: true }))) options.onDismiss(reason, event)
   }
-  /** @param {KeyboardEvent} event */
-  const keydown = (event) => {
+  const keydown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || layers.at(-1) !== el) return
     close('escape-key', event)
   }
-  /** @param {PointerEvent} event */
-  const pointerdown = (event) => {
-    const target = /** @type {Node} */ (event.target)
+  const pointerdown = (event: PointerEvent) => {
+    const target = event.target as Node
     const later = layers.slice(layers.indexOf(el))
     if (later.some((layer) => layer.contains(target))) return
     if ((options.exclude?.() ?? []).some((x) => x?.contains(target))) return

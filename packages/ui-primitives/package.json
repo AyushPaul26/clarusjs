@@ -15,17 +15,16 @@
     "prefix": "ui"
   },
   "exports": {
-    ".": "./src/index.js",
+    ".": "./src/index.ts",
+    "./*.js": "./src/*.ts",
     "./*": "./src/*"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "types": "node scripts/types.mjs",
-    "prepack": "pnpm types",
     "test": "vitest run",
-    "typecheck": "pnpm types && tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
     "clarusjs": "workspace:^"

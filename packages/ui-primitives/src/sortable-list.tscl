@@ -7,7 +7,7 @@
   <sortable-list label="Priorities" [labels]="names" [(value)]="order" />
 --}}
 <script lang="ts">
-  import { dragDrop } from './drag-drop.js'
+  import { dragDrop } from './drag-drop.ts'
   const { label, labels = {} } = props<{
     /** What the list is, as its accessible name (and the zone's name in announcements). */
     label: string

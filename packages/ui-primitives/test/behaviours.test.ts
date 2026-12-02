@@ -2,7 +2,7 @@
 // The behaviours, each an (element, options) → dispose function for [use]. Cases from Radix's and Base UI's own tests:
 // RTL, disabled items skipped, no loop, typeahead cycling on a repeated key, nested layers, cancelling.
 import { afterEach, expect, test } from 'vitest'
-import { dismiss, enter, exit, focusReturn, position, rovingFocus, typeahead } from '../src/index.js'
+import { dismiss, enter, exit, focusReturn, position, rovingFocus, typeahead } from '../src/index.ts'
 
 afterEach(() => { document.body.innerHTML = '' })
 const html = (s: string) => { document.body.innerHTML = s; return document.body.firstElementChild as HTMLElement }
@@ -151,7 +151,7 @@ test('position: below its anchor by default, flipped above when there is no room
 })
 
 test('#review: rovingFocus keeps the tab stop on a pressed item (aria-pressed) when it attaches', async () => {
-  const { rovingFocus } = await import('../src/roving-focus.js')
+  const { rovingFocus } = await import('../src/roving-focus.ts')
   document.body.innerHTML = '<div id="g"><button aria-pressed="false">a</button><button aria-pressed="true">b</button></div>'
   const stop = rovingFocus(document.getElementById('g')!, { items: 'button' })
   const [a, b] = [...document.querySelectorAll('button')]

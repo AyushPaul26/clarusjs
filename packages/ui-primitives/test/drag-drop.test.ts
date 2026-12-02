@@ -2,7 +2,7 @@
 // #684: drag and drop with the keyboard (the pointer is in the site's e2e): pick up with Space, move with the arrows
 // within a zone and between zones that accept the item, drop with Space, cancel with Escape; each step announced.
 import { afterEach, expect, test, vi } from 'vitest'
-import { dragDrop } from '../src/drag-drop.js'
+import { dragDrop } from '../src/drag-drop.ts'
 
 afterEach(() => { document.body.innerHTML = '' })
 const board = () => {

@@ -15,6 +15,8 @@ Want them styled? [ui.clarusjs.com](https://ui.clarusjs.com) has components buil
 pnpm add @clarusjs/ui-primitives
 ```
 
+The package is TypeScript source, as its parts are `.tscl` files: Vite compiles both for your site, and your editor reads their types from the source. Import a behaviour by its documented path (`@clarusjs/ui-primitives/drag-drop.js` resolves to `src/drag-drop.ts`) in your components, pages and `src/head.ts`. Not in `vite.config.ts`: Node loads the config without compiling the package's TypeScript.
+
 ```tscl
 <script>
   import { rovingFocus } from '@clarusjs/ui-primitives'

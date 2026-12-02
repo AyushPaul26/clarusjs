@@ -2,8 +2,8 @@
   Dashboard: a sidebar that collapses (a panel on phones), four stat cards, an area chart with a range switch, and a
   table that filters, sorts and pages. The pieces are beside it (stat-card.tscl, dashboard-table.tscl) and the data in
   data.ts: replace it with yours. Copy the page into src/pages/ (as dashboard.tscl), the other files beside it, and the
-  components they import into src/components/ui/. Put SIDEBAR_SCRIPT from @clarusjs/ui-primitives in your <head> so a
-  collapsed sidebar stays collapsed on load.
+  components they import into src/components/ui/. Put SIDEBAR_SCRIPT from @clarusjs/ui-primitives in your <head> (from
+  transformHead in src/head.ts) so a collapsed sidebar stays collapsed on load.
 --}}
 @import '~/components/ui/sidebar.css'
 @import uiSidebar from '@clarusjs/ui-primitives/sidebar.tscl'

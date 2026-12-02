@@ -29,9 +29,19 @@ test('no dependencies: clarusjs is a peer, and nothing else is needed at runtime
 })
 
 test('size budget: each behaviour ≤ 1 KB gzip (drag-drop 1.5 KB, virtual-grid 1.25 KB), all of them ≤ 3 KB', async () => {
-  const each = Object.fromEntries(await Promise.all(modules.map(async (m) => [m, await size(`../src/${m}.js`)])))
+  const each = Object.fromEntries(await Promise.all(modules.map(async (m) => [m, await size(`../src/${m}.ts`)])))
   for (const [m, bytes] of Object.entries(each)) expect(bytes, `${m}: ${bytes} B gzip`).toBeLessThanOrEqual(BUDGET[m] ?? KB)
-  const all = await size('../src/index.js')
+  const all = await size('../src/index.ts')
   expect(all, `all: ${all} B gzip`).toBeLessThanOrEqual(3 * KB)
   console.log('ui-primitives sizes (B gzip):', JSON.stringify({ ...each, all }))
 }, 60_000)
+
+test('#724: TypeScript source, and the documented .js paths still resolve to it (exports)', () => {
+  const at = (spec: string) => import.meta.resolve(spec).replace(/^file:\/\//, '')
+  expect(at('@clarusjs/ui-primitives')).toMatch(/\/src\/index\.ts$/)
+  expect(at('@clarusjs/ui-primitives/resize-column.js')).toMatch(/\/src\/resize-column\.ts$/)
+  expect(at('@clarusjs/ui-primitives/drag-drop.js')).toMatch(/\/src\/drag-drop\.ts$/)
+  expect(at('@clarusjs/ui-primitives/dialog.tscl')).toMatch(/\/src\/dialog\.tscl$/) // parts by their own name, as before
+  // No generated declarations to ship or to drift: the source is the types
+  expect(pkg.scripts.prepack).toBeUndefined()
+})
