@@ -56,6 +56,8 @@ function print(node: N, code: string, hook: Hook, parent: N | null = null, key =
 // #432: a <script> is JavaScript (acorn), while clarusjs check reads it with TypeScript: TypeScript-only syntax is an
 // error here, named, so the build, dev and check agree. TypeScript: <script lang="ts"> (strip-types.ts).
 const TS = 'TypeScript syntax in a <script> (scripts are JavaScript): '
+// A script runs once per use of its component (inside render() and attach()): no module of its own to export from
+const EXPORT_WHY = "its names are for this component's template, and it runs once per use. Put a value other files need in a .ts module and import it here; a type can be exported (export interface, export type), or written as a JSDoc @typedef"
 const TS_WHERE = '. For TypeScript, write <script lang="ts">; in JavaScript, types come from JSDoc, @input and the .ts modules a script imports'
 
 /** What TypeScript construct starts where acorn stopped (`pos`), if it looks like one. */
@@ -281,7 +283,7 @@ export function serverScriptParts(code: string, file: string, source: string, of
   const imports: string[] = []
   let body = code
   for (const stmt of ast.body as N[]) {
-    if (stmt.type.startsWith('Export')) throw new ClarusError('a <script server> cannot export anything: its names are for the template', file, source, offset + stmt.start)
+    if (stmt.type.startsWith('Export')) throw new ClarusError(`a <script server> can't export a value: ${EXPORT_WHY}`, file, source, offset + stmt.start)
     if (stmt.type !== 'ImportDeclaration') continue
     imports.push(code.slice(stmt.start, stmt.end))
     body = body.slice(0, stmt.start) + code.slice(stmt.start, stmt.end).replace(/[^\n]/g, ' ') + body.slice(stmt.end)
@@ -415,7 +417,7 @@ export function analyzeScript(code: string, file: string, source: string, offset
   if (tla) throw new ClarusError("an island's <script> can't await at the top level (the browser attaches it without waiting): await data on the server in a <script server>, or in the browser inside a function, such as a resource()'s fetcher or an event handler", file, source, offset + tla.start)
   for (const stmt of ast.body as N[]) {
     if (stmt.type.startsWith('Export')) {
-      throw new ClarusError('a <script> cannot export anything', file, source, offset + stmt.start)
+      throw new ClarusError(`a <script> can't export a value: ${EXPORT_WHY}`, file, source, offset + stmt.start)
     }
     if (stmt.type !== 'VariableDeclaration') continue
     for (const d of stmt.declarations as N[]) {
