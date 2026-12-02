@@ -1,5 +1,43 @@
 # clarusjs
 
+## 0.21.0
+
+### Minor Changes
+
+- [#717](https://github.com/forinda/clarusjs/pull/717) [`055b453`](https://github.com/forinda/clarusjs/commit/055b453e914f7ebc326b1e73395546e140a01fba) Thanks [@forinda](https://github.com/forinda)! - `effect()` in a component's `<script>` needs no import, like `state()`, `derived()` and `shared()`: the compiler imports the runtime's on both sides (it still runs once on the server, as documented), and `clarusjs check` knows it. An explicit import, or a function of the script's own named `effect`, still wins.
+
+- [#729](https://github.com/forinda/clarusjs/pull/729) [`c62ac11`](https://github.com/forinda/clarusjs/commit/c62ac11b6190a59ad3a07ab61ecd24446056d4ab) Thanks [@forinda](https://github.com/forinda)! - Dev: each component's `<style>` is its own stylesheet (`note.tscl.css`), served by Vite and linked by the pages that use it, in place of one stylesheet for every component. Editing a component's styles updates just that stylesheet: no reload, and an island keeps its state. Builds are unchanged (one bundled stylesheet).
+
+- [#731](https://github.com/forinda/clarusjs/pull/731) [`cf55eef`](https://github.com/forinda/clarusjs/commit/cf55eef5045833458ea8f046820bc210433c86cb) Thanks [@forinda](https://github.com/forinda)! - `effect()`: a function the callback returns is its cleanup. It runs before the next run and when the effect stops (an island leaving the page too), untracked. The type allowed returning one since the automatic `effect` declaration; the runtime ignored it until now.
+
+- [#731](https://github.com/forinda/clarusjs/pull/731) [`e565081`](https://github.com/forinda/clarusjs/commit/e56508117892ba8fd9001809df89f6f5859a1051) Thanks [@forinda](https://github.com/forinda)! - Forms: without a `submit` option, a valid form connected to the engine is submitted natively (its `action`, `method` and the button that sent it), where before nothing was sent. Moving to a step focuses its `<legend>` or heading, so a screen reader names the step; a step without one focuses its first control, as before.
+
+- [#747](https://github.com/forinda/clarusjs/pull/747) [`bf00d36`](https://github.com/forinda/clarusjs/commit/bf00d365a7a6ab41d8ad0e9ed73635dedf35afbe) Thanks [@forinda](https://github.com/forinda)! - `links.ignore` in the Vite plugin's options: path prefixes another build serves on the same site (archived docs versions under `/v1/`), left out of the build's link check. Other plugins add theirs with `api.clarusLinksIgnore()`, as the docs theme does for its archived versions.
+
+- [#749](https://github.com/forinda/clarusjs/pull/749) [`9281890`](https://github.com/forinda/clarusjs/commit/9281890b8e6feda7b4ae04f7f9a20393a4ce8080) Thanks [@forinda](https://github.com/forinda)! - The script form in JavaScript ([#734](https://github.com/forinda/clarusjs/issues/734)): `props()`, `model()` and `events()` work in a plain `<script>`, typed with JSDoc. The type is the `@type` above the statement, written inline or naming a `@typedef` in the script: `{{ … }}`, or `{object}` with `@property` lines, whose descriptions become each prop's doc. Types from a `.ts` file work through `import()` types or a JSDoc `@import` tag. Destructured props need no type. `clarusjs check` types them for the component and its parents, and `clarusjs migrate` keeps a JavaScript component JavaScript, writing this form.
+
+### Patch Changes
+
+- [#713](https://github.com/forinda/clarusjs/pull/713) [`9c92f6d`](https://github.com/forinda/clarusjs/commit/9c92f6de999d3b10f36da0ccb73db695d50fde32) Thanks [@forinda](https://github.com/forinda)! - The warning about paths that start with the base itself also covers public files (`public/docs/logo.png` under base `/docs/`) and routes whose first segment is a parameter (`/[lang]/…` under `/en/`), names a redirect as a redirect, and shows in `vite dev` too, not only in builds.
+
+- [#726](https://github.com/forinda/clarusjs/pull/726) [`3bc3c2c`](https://github.com/forinda/clarusjs/commit/3bc3c2c8f55fe9eef11d96ae26cde51e6257d9fd) Thanks [@forinda](https://github.com/forinda)! - Dev: style edits always reach the open page. With fragment navigation on, a dev reload (Vite's) became a fragment swap that re-added a page's stylesheet beside Vite's hot-updated copy (`?t=…`), and the stale copy won from the next edit on; a stateless component a stylesheet depends on (Tailwind scanning it) only updated the CSS, not the markup; an app with no `<style>` at startup never linked the stylesheet until a restart. Style edits also recompile only the component that changed.
+
+- [#723](https://github.com/forinda/clarusjs/pull/723) [`0987d18`](https://github.com/forinda/clarusjs/commit/0987d18fdd1fd536f2e8dd6e143273766ceba762) Thanks [@forinda](https://github.com/forinda)! - In `clarusjs check` and the editor, `$event` in an event handler is typed as the event itself, `PointerEvent & { target: any; currentTarget: HTMLButtonElement }` for a button's click, so hovers and type errors name it instead of an internal `__cl_Event<…>` type.
+
+- [#731](https://github.com/forinda/clarusjs/pull/731) [`a296f2b`](https://github.com/forinda/clarusjs/commit/a296f2b5c906421369543e171ac09ac2be1df7ca) Thanks [@forinda](https://github.com/forinda)! - A component whose root is an `@if` / `@else` with one element per branch passes the attributes its parent writes on it to the shown branch's element also when it declares its inputs with `props()`. A script that only declares (imports, types, `props()`) isn't an island, but any script used to turn this off.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`80b8de7`](https://github.com/forinda/clarusjs/commit/80b8de79862e0cdd3d1c6d9c0f65d32b5af18e7a) Thanks [@forinda](https://github.com/forinda)! - Forms: a field inside a component that wraps another field component (its `@model` passed on with `[(value)]`) takes the outer binding's path. It came out as `@value`, so every such field shared one path: errors, messages and focus went to the wrong field.
+
+- [#713](https://github.com/forinda/clarusjs/pull/713) [`d8c8ea1`](https://github.com/forinda/clarusjs/commit/d8c8ea10a1be162c233e1e5f51e3fe91a89e1ef2) Thanks [@forinda](https://github.com/forinda)! - A broken link to the base root (`/docs/`, written `/`) is reported at the line it's written on, not the first line with a slash in it.
+
+- [#727](https://github.com/forinda/clarusjs/pull/727) [`68e01be`](https://github.com/forinda/clarusjs/commit/68e01be186c6a585001b6665c59cd7d95ec86e34) Thanks [@forinda](https://github.com/forinda)! - Fragment navigation and client routes leave reloads to the browser: `location.reload()` (and the dev server's reload after an edit) loads the page again, running its scripts, instead of swapping the content in. In dev, a changed store or `.ts` module now takes effect on the reload.
+
+- [#731](https://github.com/forinda/clarusjs/pull/731) [`81c3f3b`](https://github.com/forinda/clarusjs/commit/81c3f3bacf47aa0a6878b7160910032b186f3d57) Thanks [@forinda](https://github.com/forinda)! - `Signal` and `ReadSignal` are interfaces, so editors show a store's signals by name (`Signal<string[]>`) instead of spelling out `{ get(): …; set(…): void; … }`. `ContextKey` is an interface too, and a public key is a `PublicContextKey<T>` (also exported) rather than `ContextKey<T> & { readonly public: true }`.
+
+- [#721](https://github.com/forinda/clarusjs/pull/721) [`7f5bee7`](https://github.com/forinda/clarusjs/commit/7f5bee75abfdd18a8e3ad4f90a168b7ebf5c667d) Thanks [@forinda](https://github.com/forinda)! - The README states what's stable in `0.x`: the template syntax and the script form change only additively, or with `clarusjs migrate` and a deprecation of at least one minor version, marked **Breaking**.
+
+- [#730](https://github.com/forinda/clarusjs/pull/730) [`1d6680d`](https://github.com/forinda/clarusjs/commit/1d6680d4427b61a01b6c500648e7ce243a43a829) Thanks [@forinda](https://github.com/forinda)! - The Vite plugin's source is split into modules by concern (page graph, styles, server entry, HMR, dev server, build, preview); no change in behaviour or exports.
+
 ## 0.20.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @clarusjs/eslint-plugin
 
+## 0.2.3
+
+### Patch Changes
+
+- [#717](https://github.com/forinda/clarusjs/pull/717) [`055b453`](https://github.com/forinda/clarusjs/commit/055b453e914f7ebc326b1e73395546e140a01fba) Thanks [@forinda](https://github.com/forinda)! - `effect` is known in component scripts without an import (no `no-undef`), as `state`, `derived` and `shared` are.
+- Updated dependencies [[`055b453`](https://github.com/forinda/clarusjs/commit/055b453e914f7ebc326b1e73395546e140a01fba), [`9c92f6d`](https://github.com/forinda/clarusjs/commit/9c92f6de999d3b10f36da0ccb73db695d50fde32), [`c62ac11`](https://github.com/forinda/clarusjs/commit/c62ac11b6190a59ad3a07ab61ecd24446056d4ab), [`3bc3c2c`](https://github.com/forinda/clarusjs/commit/3bc3c2c8f55fe9eef11d96ae26cde51e6257d9fd), [`cf55eef`](https://github.com/forinda/clarusjs/commit/cf55eef5045833458ea8f046820bc210433c86cb), [`0987d18`](https://github.com/forinda/clarusjs/commit/0987d18fdd1fd536f2e8dd6e143273766ceba762), [`a296f2b`](https://github.com/forinda/clarusjs/commit/a296f2b5c906421369543e171ac09ac2be1df7ca), [`e565081`](https://github.com/forinda/clarusjs/commit/e56508117892ba8fd9001809df89f6f5859a1051), [`80b8de7`](https://github.com/forinda/clarusjs/commit/80b8de79862e0cdd3d1c6d9c0f65d32b5af18e7a), [`bf00d36`](https://github.com/forinda/clarusjs/commit/bf00d365a7a6ab41d8ad0e9ed73635dedf35afbe), [`d8c8ea1`](https://github.com/forinda/clarusjs/commit/d8c8ea10a1be162c233e1e5f51e3fe91a89e1ef2), [`68e01be`](https://github.com/forinda/clarusjs/commit/68e01be186c6a585001b6665c59cd7d95ec86e34), [`9281890`](https://github.com/forinda/clarusjs/commit/9281890b8e6feda7b4ae04f7f9a20393a4ce8080), [`81c3f3b`](https://github.com/forinda/clarusjs/commit/81c3f3bacf47aa0a6878b7160910032b186f3d57), [`7f5bee7`](https://github.com/forinda/clarusjs/commit/7f5bee75abfdd18a8e3ad4f90a168b7ebf5c667d), [`1d6680d`](https://github.com/forinda/clarusjs/commit/1d6680d4427b61a01b6c500648e7ce243a43a829)]:
+  - clarusjs@0.21.0
+
 ## 0.2.2
 
 ### Patch Changes
