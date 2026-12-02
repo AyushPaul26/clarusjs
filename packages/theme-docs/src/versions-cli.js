@@ -29,16 +29,25 @@ const run = (cmd, a, cwd = site) => execFileSync(cmd, a, { cwd, stdio: 'inherit'
 /** @param {string} cmd @param {string[]} a */
 const read = (cmd, a) => execFileSync(cmd, a, { cwd: site, encoding: 'utf8' }).trim()
 
-if (!existsSync(listFile)) fail(`no versions.json in ${site}: run this from the docs site's folder`)
+if (!existsSync(listFile)) {
+  console.error(`clarusjs-docs-versions: no versions.json in ${site}: run this from the docs site's folder`)
+  process.exit(1)
+}
 /** @type {import('./versions.js').VersionsFile} */
 const file = JSON.parse(readFileSync(listFile, 'utf8'))
 const settings = settingsOf(file, repositoryOf(site))
 const listed = file.versions ?? []
 
-if (args[0] === 'snapshot') snapshotCommand()
-else if (args[0] === 'fetch') await fetchCommand()
-else if (args[0] === 'list') listCommand()
-else fail('usage: clarusjs-docs-versions snapshot <tag> | snapshot --missing [--upload] [--base /x/] | fetch [--from <dir>] | list')
+try {
+  if (args[0] === 'snapshot') snapshotCommand()
+  else if (args[0] === 'fetch') await fetchCommand()
+  else if (args[0] === 'list') listCommand()
+  else fail('usage: clarusjs-docs-versions snapshot <tag> | snapshot --missing [--upload] [--base /x/] | fetch [--from <dir>] | list')
+} catch (e) {
+  // Thrown, not exited where it happened, so a snapshot's finally removes its worktree first
+  console.error(`clarusjs-docs-versions: ${e instanceof Error ? e.message : e}`)
+  process.exitCode = 1
+}
 
 function listCommand() {
   const { served, retired } = plan(file)
@@ -150,10 +159,9 @@ async function fetchCommand() {
     const archive = from ? resolve(from, assetName(version)) : join(site, '.versions', assetName(version))
     if (!from) {
       const url = downloadUrl(settings, entry)
-      const res = await fetch(url)
-      if (!res.ok) fail(`${url}: ${res.status}`)
+      const bytes = await download(url)
       mkdirSync(dirname(archive), { recursive: true })
-      writeFileSync(archive, Buffer.from(await res.arrayBuffer()))
+      writeFileSync(archive, bytes)
     }
     const dir = join(out, `v${version}`)
     rmSync(dir, { recursive: true, force: true })
@@ -199,6 +207,23 @@ function repositoryOf(dir) {
 
 /** @param {string} message @returns {never} */
 function fail(message) {
-  console.error(`clarusjs-docs-versions: ${message}`)
-  process.exit(1)
+  throw new Error(message)
+}
+
+/**
+ * An archive's bytes: 30 seconds per try, and one more try after a failure or a 5xx (a deploy shouldn't fail or hang
+ * on one bad response from the host).
+ * @param {string} url
+ */
+async function download(url) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(30_000) })
+      if (res.ok) return Buffer.from(await res.arrayBuffer())
+      if (res.status < 500 || attempt === 2) fail(`${url}: ${res.status}`)
+    } catch (e) {
+      if (attempt === 2) throw e
+    }
+    await new Promise((r) => setTimeout(r, 2000))
+  }
 }

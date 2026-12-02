@@ -129,7 +129,7 @@ npx clarusjs-docs-versions snapshot --missing --upload
 
 For each line not archived yet, this builds the docs from its latest tag, attaches `docs-v<version>.tar.gz` to that release with `gh`, and adds it to `versions.json`. Commit `versions.json`.
 
-To try one release first, without uploading anything: `clarusjs-docs-versions snapshot v1.4.2` writes `.versions/docs-v1.tar.gz`. Unpack it into a built site to look at it (step 4, with `--from .versions`).
+To try one release first, without uploading anything: `clarusjs-docs-versions snapshot v1.4.2` writes `.versions/docs-v1.tar.gz`. To look at it, list it in `versions.json` by hand (`{ "version": "1", "tag": "v1.4.2" }`: `fetch` only unpacks listed versions), build, run `fetch --from .versions` and `vite preview`. Take the entry out again if you don't upload the archive.
 
 If a release's docs have links that leave its path, the command stops and names a few:
 
@@ -396,7 +396,17 @@ clarusjs-docs-versions snapshot --missing --upload --base /my-lib/
 vite build --base /my-lib/ && clarusjs-docs-versions fetch --base /my-lib/
 ```
 
-In the server configs above, put the base before `v`: `^/my-lib/(?<version>v\d+…)/`.
+In the server configs above, the base goes in front of every path: in the matchers and in the destinations. For nginx:
+
+```nginx [nginx.conf]
+location ~ ^/my-lib/(?<version>v\d+(?:\.\d+)?)/ {
+  try_files $uri $uri/index.html =404;
+  error_page 404 /my-lib/$version/404.html;
+}
+rewrite ^/my-lib/v0\.18/(.*)$ /my-lib/$1 permanent;
+```
+
+The same for Caddy (`~^/my-lib/(v\d+…)/ "/my-lib/${1}/404.html"`, `redir … /my-lib/{re.retired.1}`) and Apache (`m#^/my-lib/v0\.19/#`, `ErrorDocument 404 /my-lib/v0.19/404.html`, `RedirectMatch 301 ^/my-lib/v0\.18/(.*)$ /my-lib/$1`).
 
 ## Keeping archives elsewhere
 

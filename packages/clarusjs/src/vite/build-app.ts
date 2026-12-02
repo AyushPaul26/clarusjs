@@ -104,6 +104,8 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       clientRoutes,
       base: builder.config.base,
       site: options.site?.url,
+      // Paths another build serves: the option's, and other plugins' (api.clarusLinksIgnore(): a docs theme's versions)
+      ignore: [...(options.links?.ignore ?? []), ...builder.config.plugins.flatMap((p) => (p.api as { clarusLinksIgnore?: () => string[] } | undefined)?.clarusLinksIgnore?.() ?? [])],
     })
     // a same-origin link outside the base: a warning (GitHub Pages' sibling sites share the origin)
     const levels = { pages: options.links?.pages ?? 'error', anchors: options.links?.anchors ?? 'warn', outside: options.links?.outside ?? 'warn' }
@@ -128,13 +130,9 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       return line === -1 ? `${rel} (${page})` : `${rel}:${line + 1}`
     }
     const errors: string[] = []
-    const base = builder.config.base
-    // Paths another build serves: the option's, and other plugins' (api.clarusLinksIgnore(): a docs theme's versions)
-    const ignore = [...(options.links?.ignore ?? []), ...builder.config.plugins.flatMap((p) => (p.api as { clarusLinksIgnore?: () => string[] } | undefined)?.clarusLinksIgnore?.() ?? [])]
-    const ignored = (href: string) => ignore.some((p) => (href.startsWith(base) ? href.slice(base.length - 1) : href).startsWith(p))
     for (const issue of issues) {
       const level = levels[issue.kind]
-      if (level === 'off' || ignored(issue.href)) continue
+      if (level === 'off') continue
       const text = `${locate(issue.page, issue.href)}: ${issue.message}`
       if (level === 'error' || options.links?.strict) errors.push(text)
       else builder.config.logger.warn(`clarusjs: ${text}`)

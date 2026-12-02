@@ -2917,7 +2917,8 @@ test('#373: the version menu (a slot of the theme): the current version, release
   await menu.locator('summary').click()
   await expect(menu.getByRole('link', { name: `v${version} (latest)` })).toHaveAttribute('aria-current', 'true')
   // #129: each archived version, at the same page
-  for (const { version: v } of JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8')).versions) {
+  // The served ones only: a retired version leaves the menu
+  for (const { version: v } of JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8')).versions.filter((x: { retired?: boolean }) => !x.retired)) {
     await expect(menu.getByRole('link', { name: `v${v}`, exact: true })).toHaveAttribute('href', `/v${v}/guide/lists`)
   }
   await menu.getByRole('link', { name: 'Release notes' }).click()
@@ -3505,6 +3506,15 @@ test('Docs sites: the old Markdown and docs theme guides send readers to their n
     await expect(page, from).toHaveURL(new RegExp(`${to}$`))
     await expect(page.locator('h1')).toBeVisible()
   }
+  // An old link to a section that moved to a page of its own (the 301 keeps the #anchor) goes on to that page
+  await page.goto('/docs-sites/markdown-pages#head-tags')
+  await expect(page).toHaveURL(/\/docs-sites\/head-and-seo$/)
+  await page.goto('/docs-sites/docs-theme#search')
+  await expect(page).toHaveURL(/\/docs-sites\/search$/)
+  // A section still on the page stays
+  await page.goto('/docs-sites/markdown-pages#a-page')
+  await expect(page.locator('#a-page')).toBeVisible()
+  await expect(page).toHaveURL(/\/docs-sites\/markdown-pages#a-page$/)
   // The section is in the header's menu, with its five groups in the sidebar
   await page.goto('/docs-sites/overview')
   const groups = await page.getByRole('navigation', { name: 'Pages' }).locator('details[data-group]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-group')))

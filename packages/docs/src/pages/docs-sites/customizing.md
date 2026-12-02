@@ -33,7 +33,7 @@ Add your own content in place, without copying the layout:
 
 The slots are `header-end` (in the header, before the theme toggle: a site's own button or menu, kept across navigations), `sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom` and `footer` (it replaces `config.footer`).
 
-This site fills two: `sidebar-top` with its version menu (a `<details>`, so it opens without JavaScript), and `sidebar-bottom` with links for the phone drawer, hidden from 1024px by its own CSS (`src/layouts/docs.tscl`).
+This site fills `sidebar-bottom` with links for the phone drawer, hidden from 1024px by its own CSS (`src/layouts/docs.tscl`). Its version menu isn't a slot: the theme draws it at the top of the sidebar when the config has `versions` ([Versioned docs](/docs-sites/versioned-docs)).
 
 ## Parts
 
@@ -52,8 +52,10 @@ The layout is made of parts, each a component in `@clarusjs/theme-docs/parts/`. 
 @import { config } from '../theme.config.ts'
 @input path: string = '/'
 
-<siteHeader [config]="config" [path]="path" />
-<main><slot /></main>
+<fragment>
+  <siteHeader [config]="config" [path]="path" />
+  <main><slot /></main>
+</fragment>
 ```
 
 ## Replacing a part

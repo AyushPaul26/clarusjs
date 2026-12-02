@@ -68,8 +68,10 @@ test('vite build: a missing anchor is a warning; strict makes it an error; level
 }, 60_000)
 
 test('vite build: links.ignore leaves paths another build serves unchecked (archived docs under /v0.19/)', async () => {
-  const pages = { 'src/pages/index.tscl': '<a href="/v0.19/guide">0.19</a>\n<a href="/v0.190">typo</a>\n<a href="/gide">typo</a>', 'src/pages/guide.tscl': '<h1>Guide</h1>' }
+  // Root-relative, relative to the page (v0.19/guide on / is /v0.19/guide), and the version's root without its slash
+  const pages = { 'src/pages/index.tscl': '<a href="/v0.19/guide">0.19</a>\n<a href="v0.19/guide">0.19</a>\n<a href="/v0.19">0.19</a>\n<a href="/v0.190">typo</a>\n<a href="/gide">typo</a>', 'src/pages/guide.tscl': '<h1>Guide</h1>' }
   const err = await build(pages, { links: { ignore: ['/v0.19/'] } }).then(() => '', (e: Error) => e.message)
+  expect(err).not.toMatch(/no page at \/v0\.19(\/|\s)/)
   expect(err).toContain('no page at /gide')
   expect(err).toContain('no page at /v0.190')
   expect(err).not.toContain('/v0.19/guide')

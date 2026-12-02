@@ -7,6 +7,8 @@ head:
   - [meta, { name: keywords, content: "clarusjs, markdown, static site" }]
 ---
 
+<moved-sections />
+
 # Markdown pages
 
 <p class="lead">Any <code>.md</code> file under <code>src/pages</code> is a page: its Markdown becomes static HTML inside your layout, at build time.</p>

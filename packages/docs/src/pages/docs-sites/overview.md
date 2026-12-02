@@ -14,7 +14,7 @@ description: "A documentation site from Markdown files with clarusjs: what you g
 - **Pages from Markdown.** Every `.md` file under `src/pages` is a page, rendered to HTML when the site builds. Frontmatter sets its title, description, sidebar group and order.
 - **A docs layout.** Header, sidebar, the page and "On this page", light and dark modes, at every width from a phone up, accessible by keyboard and screen reader.
 - **Writing tools.** Highlighted code with tabs and titles, callouts, diagrams, snippets from your source files, and your own components inside Markdown.
-- **Checked links.** A link to a page or anchor that doesn't exist fails the build, with the closest match suggested.
+- **Checked links.** A link to a page that doesn't exist fails the build, and one to a missing anchor is a warning (an error with `links: { strict: true }`), each with the closest match suggested.
 - **Search** in the browser, from an index written at build time: no service to run.
 - **Versions.** Each release's docs kept online at its own path, with a version menu.
 - **No JavaScript by default.** A page ships JavaScript only for the parts that need it: a copy button, the search dialog, a demo.

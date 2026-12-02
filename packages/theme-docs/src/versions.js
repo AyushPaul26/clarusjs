@@ -49,7 +49,8 @@ export const assetName = (version) => `docs-v${version}.tar.gz`
 export function downloadUrl(s, entry) {
   let pattern = s.download
   if (!pattern) {
-    const repo = /github\.com[/:]([^/]+\/[^/.]+)/.exec(s.repository ?? '')?.[1]
+    // https://github.com/o/r(.git), git+https…, git@github.com:o/r.git, github:o/r; dots are allowed in names
+    const repo = /github(?:\.com[/:]|:)([^/\s]+\/[^/\s#]+?)(?:\.git)?(?:[/#]|$)/.exec(s.repository ?? '')?.[1]
     if (!repo) throw new Error('versions.json: set "download" (with {tag} and {asset}); no GitHub repository in package.json to default to')
     pattern = `https://github.com/${repo}/releases/download/{tag}/{asset}`
   }
@@ -159,19 +160,21 @@ export function plan(file) {
 // clarusjs takes over same-origin navigations (the Navigation API's navigate event); a listener registered before it,
 // by an inline script in <head> (module scripts run after), stops the event reaching it for these.
 // ponytail: relies on listener order; a framework opt-out (a navigation scope) would replace it.
-/** @param {string} leaves the condition, on `p` (the destination's path) */
+/** @param {string} leaves the condition, on `p` (the destination's path) and `v(path)` (its version segment, or '') */
 const guard = (leaves) =>
   `window.navigation&&navigation.addEventListener('navigate',function(e){var p=new URL(e.destination.url).pathname;` +
+  String.raw`var v=function(x){var r=/\/(v\d+(?:\.\d+)?)(?:\/|$)/.exec(x);return r?r[1]:''};` +
   `if(${leaves})e.stopImmediatePropagation()})`
 
 /** An archived version's pages: navigations leaving its prefix (/v0.19/, under the base) load the page. @param {string} prefix */
 export const archivedGuard = (prefix) => guard(`p.indexOf(${JSON.stringify(prefix)})!==0`)
 
 /**
- * The latest docs' pages: navigations into an archived version (a /v0.19/ or /v1/ segment, under any base) load the
- * page. A page of the site's own with such a segment would load instead of swap: slower, never wrong.
+ * Every page the theme renders (the live docs, and archives built with it): a navigation into another version (a
+ * /v0.19/ or /v1 segment, under any base) loads the page; within the same version it swaps as usual. A page of the
+ * site's own with such a segment would load instead of swap: slower, never wrong.
  */
-export const LATEST_GUARD = guard(String.raw`/\/v\d+(\.\d+)?\//.test(p)`)
+export const LATEST_GUARD = guard('v(p)!==v(location.pathname)')
 
 const BANNER = 'old-version-banner'
 // Inline, so it doesn't depend on the archived site's stylesheet; its colour tokens when it has them

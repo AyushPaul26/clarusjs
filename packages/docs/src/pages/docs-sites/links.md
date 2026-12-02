@@ -48,4 +48,4 @@ When a page moves, keep its old address working with `redirects`: the build writ
 clarusjs({ redirects: { '/guide/setup': '/guide/getting-started' } })
 ```
 
-Links to the old path still pass the link check. A redirect keeps the URL's `#anchor`: if that section moved to another page too, readers land at the top of the new page. See [Routing](/guide/routing#redirects) for more.
+Links to the old path still pass the link check. On Netlify and Cloudflare Pages the 301 keeps the URL's `#anchor` (if that section moved to another page too, readers land at the top of the new one). Elsewhere the forwarding page sends readers to the new page without the `#anchor`. See [Routing](/guide/routing#redirects) for more.

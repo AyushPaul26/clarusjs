@@ -68,14 +68,17 @@ test('where an archive downloads from: the download pattern, or the GitHub relea
   )
   expect(downloadUrl(settingsOf({ download: 'https://cdn.example/{tag}/{asset}' }), entry)).toBe('https://cdn.example/clarusjs%400.19.1/docs-v0.19.tar.gz')
   expect(() => downloadUrl(settingsOf({}), entry)).toThrow(/download/)
+  // A repository name with dots
+  expect(downloadUrl(settingsOf({}, 'git+https://github.com/acme/my.docs.git'), entry)).toMatch(/^https:\/\/github\.com\/acme\/my\.docs\/releases\//)
+  expect(downloadUrl(settingsOf({}, 'github:acme/my.docs'), entry)).toMatch(/^https:\/\/github\.com\/acme\/my\.docs\/releases\//)
 })
 
 // The guards run against a stand-in for the Navigation API: each must stop the site's own navigator (registered after
 // it) from taking over a navigation that crosses versions, so the browser loads that page.
-const navigateWith = (script: string) => (url: string) => {
+const navigateWith = (script: string, from = '/guide/x') => (url: string) => {
   const navigation = new EventTarget()
   let takenOver = false
-  new Function('navigation', 'window', script)(navigation, { navigation })
+  new Function('navigation', 'window', 'location', script)(navigation, { navigation }, { pathname: from })
   navigation.addEventListener('navigate', () => { takenOver = true })
   navigation.dispatchEvent(Object.assign(new Event('navigate'), { destination: { url: new URL(url, 'https://x.dev').href } }))
   return takenOver
@@ -94,8 +97,17 @@ test('the latest docs: navigations into an archived version load the page, under
   const takesOver = navigateWith(LATEST_GUARD)
   expect(takesOver('/guide/forms')).toBe(true)
   expect(takesOver('/v0.19/guide/forms')).toBe(false)
+  expect(takesOver('/v0.19')).toBe(false) // without the slash too
   expect(takesOver('/docs/v1/')).toBe(false)
   expect(takesOver('/versions')).toBe(true)
+})
+
+test('the theme\'s guard in an archive built with it: within its version swaps, out of it loads', () => {
+  const takesOver = navigateWith(LATEST_GUARD, '/v0.20/guide/x')
+  expect(takesOver('/v0.20/guide/forms')).toBe(true)
+  expect(takesOver('/v0.20')).toBe(true)
+  expect(takesOver('/guide/forms')).toBe(false)
+  expect(takesOver('/v0.19/guide/forms')).toBe(false)
 })
 
 test('themeDocs({ versions }): the menu\'s data as a virtual module, and the archived paths kept out of the link check', async () => {
@@ -226,4 +238,16 @@ test('themeDocs() pre-bundles mermaid in dev when the site has it, so a first di
   expect((themeDocs() as any).config({ root: withIt })).toEqual({ optimizeDeps: { include: ['mermaid'] } })
   // Without it: from the filesystem's root nothing is found (test temp folders sit inside this repository, which has it)
   expect((themeDocs() as any).config({ root: '/' })).toBeUndefined()
+})
+
+test('the command reports a failure on one line and exits 1 (thrown, so a snapshot removes its worktree first)', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join, resolve } = await import('node:path')
+  const site = mkdtempSync(join(tmpdir(), 'versions-fail-'))
+  writeFileSync(join(site, 'versions.json'), JSON.stringify({ versions: [] }))
+  const run = spawnSync(process.execPath, [resolve(import.meta.dirname, '../src/versions-cli.js'), 'fetch'], { cwd: site, encoding: 'utf8' })
+  expect(run.status).toBe(1)
+  expect(run.stderr.trim()).toMatch(/^clarusjs-docs-versions: .*doesn't exist: build the site first$/)
 })
