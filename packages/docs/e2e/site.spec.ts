@@ -209,6 +209,7 @@ test('home: the list island adds and removes rows by key, with @empty', async ({
 })
 
 test('previous and next follow sidebar order within each section', async ({ page }) => {
+  test.setTimeout(90_000) // every page in order (~30 s since the Docs sites section)
   for (const section of docSections) {
     const items = section.groups.flatMap((g) => g.items)
     for (const [i, item] of items.entries()) {

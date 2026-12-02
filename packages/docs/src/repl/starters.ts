@@ -166,11 +166,19 @@ export const starters: Starter[] = [
 </form>
 
 <style scoped>
-  /* The step list; fields, messages and buttons come from the preview's default look. */
-  .steps { display: flex; gap: 20px; padding: 0; margin: 0 0 4px; list-style: none; color: GrayText; font-size: 14px; }
+  /* The step list, as numbered steps; fields, messages and buttons come from the preview's default look. */
+  .steps { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 0; margin: 0 0 8px; list-style: none; counter-reset: step; color: var(--muted); font-size: 14px; }
+  .steps li { counter-increment: step; display: flex; align-items: center; gap: 8px; }
+  .steps li::before {
+    content: counter(step); display: grid; place-items: center; width: 24px; height: 24px;
+    border: 1px solid currentColor; border-radius: 50%; font-size: 12px; font-weight: 600;
+  }
+  .steps li:not(:last-child)::after { content: ''; width: 20px; height: 1px; background: var(--rule); }
   .steps [aria-current] { color: CanvasText; font-weight: 600; }
-  .steps .done::before { content: '✓ '; color: green; }
-  .steps .bad { color: #b3261e; }
+  .steps [aria-current]::before { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .steps .done::before { content: '✓'; color: var(--good); border-color: var(--good); }
+  .steps .bad, .steps .bad::before { color: var(--bad); border-color: var(--bad); }
+  .steps [aria-current].bad::before { background: var(--bad); color: Canvas; }
 </style>
 `,
   },
