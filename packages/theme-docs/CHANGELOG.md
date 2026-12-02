@@ -1,5 +1,16 @@
 # @clarusjs/theme-docs
 
+## 0.9.0
+
+### Minor Changes
+
+- [#754](https://github.com/forinda/clarusjs/pull/754) [`a7e76e5`](https://github.com/forinda/clarusjs/commit/a7e76e56e48a5bf63c1f31194673416e9b2ecbab) Thanks [@forinda](https://github.com/forinda)! - The theme config's `links`: links in the header after the section links, with ↗, from 700px wide. For a project's other sites, such as its docs and its component gallery. The phone drawer keeps `menuLinks`.
+
+### Patch Changes
+
+- Updated dependencies [[`5b52735`](https://github.com/forinda/clarusjs/commit/5b52735347518da925be7b876bd5a06a4b55d930)]:
+  - clarusjs@0.22.0
+
 ## 0.8.0
 
 ### Minor Changes
