@@ -15,5 +15,5 @@
 <div class="api-accordion"><slot /></div>
 
 <style scoped>
-  .api-accordion { border: 1px solid var(--rule); border-radius: 8px; }
+  :scope.api-accordion { border: 1px solid var(--rule); border-radius: 8px; }
 </style>

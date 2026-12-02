@@ -237,6 +237,41 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
+    // <style scoped> is native @scope, rooted at the component's top-level elements: inside it, `.card` matches only
+    // elements *below* a root, so a rule for a class that only a top-level element has matches nothing (`:scope.card`
+    // does). Not reported when the class is also used inside (the rule may be meant for that one).
+    name: 'scoped-root',
+    check({ source, parsed, report }) {
+      const scoped = parsed.styles.filter((st) => st.mode === 'scoped')
+      if (!scoped.length) return
+      const classesOf = (el: LintElement) => el.attrs.flatMap((a) => (a.name === 'class' && a.kind === 'static' && typeof a.value === 'string' ? a.value.split(/\s+/) : [])).filter(Boolean)
+      // The top-level elements: through <fragment>, top-level @if branches and @for rows (each is a root where it renders)
+      const roots: LintElement[] = []
+      const collect = (nodes: TemplateNode[]) => {
+        for (const n of rootNodes(nodes)) {
+          if (n.type === 'element') { if (n.tag === 'fragment') collect(n.children); else roots.push(n) }
+          else if (n.type === 'if') for (const b of n.branches) collect(b.children)
+          else if (n.type === 'for') { collect(n.children); if (n.empty) collect(n.empty) }
+          else if (n.type === 'await') for (const kids of awaitLists(n)) collect(kids)
+        }
+      }
+      collect(parsed.nodes)
+      const top = new Set(roots.flatMap(classesOf))
+      for (const el of elements(parsed.nodes)) if (!roots.includes(el)) for (const c of classesOf(el)) top.delete(c)
+      for (const st of scoped) {
+        const css = st.css.replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length)) // comments, same length: offsets stay
+        for (const c of top) {
+          const re = new RegExp(`(^|[},;\\s(])\\.${c.replace(/[.*+?^${}()|[\]\\\-:&/]/g, '\\$&')}(?![\\w-])(?=[^{};]*\\{)`, 'gm')
+          for (const m of css.matchAll(re)) {
+            const at = st.start + m.index! + m[1]!.length
+            if (source.slice(at - ':scope'.length, at) === ':scope') continue
+            report(at, `.${c} is this component's top-level element: in <style scoped> it's :scope, so write :scope.${c} (a plain .${c} matches only elements inside it, so this rule applies to nothing)`, { start: at, end: at, text: ':scope' })
+          }
+        }
+      }
+    },
+  },
+  {
     // A component's name in two words or more (Vue's rule): only then has it a kebab-case tag (uiButton → <ui-button>),
     // and no one-word name can stand in for an HTML element, today's or a future one.
     name: 'multi-word-name',
