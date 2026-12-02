@@ -244,7 +244,23 @@ export const lintRules: LintRuleDef[] = [
     check({ source, parsed, report }) {
       const scoped = parsed.styles.filter((st) => st.mode === 'scoped')
       if (!scoped.length) return
-      const classesOf = (el: LintElement) => el.attrs.flatMap((a) => (a.name === 'class' && a.kind === 'static' && typeof a.value === 'string' ? a.value.split(/\s+/) : [])).filter(Boolean)
+      // An element's classes: static ones, the literal parts of an interpolation (class="a {{ b }}"), toggles
+      // ([class.a]), and the words of a bound [class] expression (its 'a' or { a: … }); `unread` when an expression
+      // names none (a variable, a call): it may hold any class.
+      let unread = false
+      const classesOf = (el: LintElement) => el.attrs.flatMap((a) => {
+        if (a.kind === 'prop' && a.name.startsWith('class.')) return [a.name.slice('class.'.length)]
+        if (a.name !== 'class') return []
+        if (a.kind === 'static') return typeof a.value === 'string' ? a.value.split(/\s+/) : []
+        if (a.kind === 'interp') return a.parts.flatMap((part) => (typeof part === 'string' ? part.split(/\s+/) : words(part.expr)))
+        if (a.kind === 'prop') return words(a.expr)
+        return []
+      }).filter(Boolean)
+      const words = (expr: string) => {
+        const found = [...expr.matchAll(/['"`]([^'"`]*)['"`]|([\w-]+)\s*:/g)].flatMap((m) => (m[1] ?? m[2] ?? '').split(/\s+/))
+        if (!found.length) unread = true
+        return found
+      }
       // The top-level elements: through <fragment>, top-level @if branches and @for rows (each is a root where it renders)
       const roots: LintElement[] = []
       const collect = (nodes: TemplateNode[]) => {
@@ -256,16 +272,25 @@ export const lintRules: LintRuleDef[] = [
         }
       }
       collect(parsed.nodes)
-      const top = new Set(roots.flatMap(classesOf))
+      const top = new Set(roots.flatMap((r) => classesOf(r)))
+      unread = false // only an inner element's unreadable classes matter
       for (const el of elements(parsed.nodes)) if (!roots.includes(el)) for (const c of classesOf(el)) top.delete(c)
       for (const st of scoped) {
-        const css = st.css.replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length)) // comments, same length: offsets stay
+        // Comments and quoted text ([data-label=".card"]) blanked, same length: offsets stay
+        const css = st.css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, (m) => ' '.repeat(m.length))
         for (const c of top) {
           const re = new RegExp(`(^|[},;\\s(])\\.${c.replace(/[.*+?^${}()|[\]\\\-:&/]/g, '\\$&')}(?![\\w-])(?=[^{};]*\\{)`, 'gm')
           for (const m of css.matchAll(re)) {
-            const at = st.start + m.index! + m[1]!.length
-            if (source.slice(at - ':scope'.length, at) === ':scope') continue
-            report(at, `.${c} is this component's top-level element: in <style scoped> it's :scope, so write :scope.${c} (a plain .${c} matches only elements inside it, so this rule applies to nothing)`, { start: at, end: at, text: ':scope' })
+            const i = m.index! + m[1]!.length
+            const at = st.start + i
+            // The selector it's in (between , { } and the next , or {): one written with :scope is left alone
+            // (.card + :scope.card: the card before this one, outside the scope)
+            const from = Math.max(css.lastIndexOf(',', i), css.lastIndexOf('{', i), css.lastIndexOf('}', i)) + 1
+            const ends = [css.indexOf(',', i), css.indexOf('{', i)].filter((x) => x !== -1)
+            if (css.slice(from, Math.min(...ends)).includes(':scope')) continue
+            const message = `.${c} is this component's top-level element: in <style scoped> it's :scope, so write :scope.${c} (a plain .${c} matches only elements inside it, so this rule applies to nothing)`
+            // An inner element's classes we couldn't read may include this one: say so, but don't rewrite it
+            report(at, message, unread ? undefined : { start: at, end: at, text: ':scope' })
           }
         }
       }

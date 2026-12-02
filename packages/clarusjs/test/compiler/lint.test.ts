@@ -341,3 +341,18 @@ test('scoped-root: a <style scoped> rule for a class only the top-level element 
   // A root inside <fragment> or a top-level @if is a root too
   expect(lint(`@if (a) {<section class="panel">x</section>} @else {<p>none</p>}\n<style scoped>\n  .panel { padding: 1px; }\n</style>\n`, 'src/components/maybe-panel.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root').length).toBe(1)
 })
+
+test('review (#753): scoped-root counts interpolated and toggled classes inside, ignores quoted text, and leaves a selector with :scope alone', () => {
+  const at = (source: string) => lint(source, 'src/components/card-box.tscl', { 'multi-word-name': 'off' }).filter((m) => m.rule === 'scoped-root')
+  // An inner element's class from an interpolation, or a [class.card] toggle: .card may be meant for it
+  expect(at(`<div class="card"><p class="card {{ extra }}">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)).toEqual([])
+  expect(at(`<div class="card"><p [class.card]="on">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)).toEqual([])
+  // A quoted value that mentions .card isn't a selector for it
+  expect(at(`<div class="card"><p data-label="example .card">x</p></div>\n<style scoped>\n  [data-label="example .card"] { color: red; }\n</style>\n`)).toEqual([])
+  // .card + :scope.card (a separator between two of them): already written with :scope
+  expect(at(`<div class="card">x</div>\n<style scoped>\n  .card + :scope.card { border-top: 1px solid; }\n</style>\n`)).toEqual([])
+  // An inner element's classes from an expression it can't read: still reported, but no fix (it may hold "card")
+  const unknown = at(`<div class="card"><p [class]="names">x</p></div>\n<style scoped>\n  .card { padding: 1px; }\n</style>\n`)
+  expect(unknown.length).toBe(1)
+  expect(unknown[0]!.fix).toBeUndefined()
+})
