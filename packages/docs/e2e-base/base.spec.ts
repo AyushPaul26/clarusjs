@@ -13,7 +13,7 @@ test('pages refer only to URLs under the base, and those load', async ({ page, r
   const errors: string[] = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   const seen = new Set<string>()
-  for (const path of ['', 'guide/deploy', 'guide/deploy-under-a-path', 'guide/markdown', 'learn/first-page', 'components/dialog']) {
+  for (const path of ['', 'guide/deploy', 'guide/deploy-under-a-path', 'docs-sites/markdown-pages', 'learn/first-page', 'components/dialog']) {
     const res = await page.goto(BASE + path)
     expect(res?.status(), path).toBe(200)
     const found = await urls(page)
