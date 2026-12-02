@@ -13,14 +13,16 @@ test('pages refer only to URLs under the base, and those load', async ({ page, r
   const errors: string[] = []
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
   const seen = new Set<string>()
-  for (const path of ['', 'guide/deploy', 'guide/deploy-under-a-path', 'guide/markdown', 'learn/first-page', 'components/dialog']) {
+  for (const path of ['', 'guide/deploy', 'guide/deploy-under-a-path', 'docs-sites/markdown-pages', 'learn/first-page', 'components/dialog']) {
     const res = await page.goto(BASE + path)
     expect(res?.status(), path).toBe(200)
     const found = await urls(page)
     expect(found.filter((u) => !u.startsWith(BASE)), path).toEqual([])
     for (const u of found) seen.add(u.split('#')[0]!)
   }
-  for (const u of [...seen].filter((x) => !x.includes('/assets/')).slice(0, 60)) {
+  // Archived docs versions (/clarusjs/v0.19/…) are other builds, added after this one (clarusjs-docs-versions fetch):
+  // under the base (checked above), but not in this build to load
+  for (const u of [...seen].filter((x) => !x.includes('/assets/') && !/^\/clarusjs\/v\d+(\.\d+)?\//.test(x)).slice(0, 60)) {
     expect((await request.get(u)).status(), u).toBe(200)
   }
   expect(errors).toEqual([])

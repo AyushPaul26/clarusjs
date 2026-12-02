@@ -39,6 +39,7 @@ jobs:
       - run: pnpm test
 
       - name: Open the Version Packages PR, or publish
+        id: changesets
         uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2 (pinned: this job publishes to npm)
         with:
           # Pending changesets on main → open/update a PR that bumps versions and writes CHANGELOGs.
@@ -52,3 +53,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signed provenance on every tarball: the "Verified" badge on npm.
           NPM_CONFIG_PROVENANCE: 'true'
+
+      # Versioned docs (#129): once a new clarusjs line is out, the previous one's docs are archived from its tag
+      # (built under /v<version>/, attached to its GitHub release) and listed in versions.json, through a PR, so the
+      # next docs deploy serves them. Nothing to do for a patch: the script archives only versions not listed yet.
+      # A PR opened with GITHUB_TOKEN doesn't start CI; the docs build checks it again when it merges.
+      - name: Archive the previous docs version
+        if: steps.changesets.outputs.published == 'true'
+        run: |
+          pnpm --filter @clarusjs/docs exec clarusjs-docs-versions snapshot --missing --upload
+          git diff --quiet -- packages/docs/versions.json && exit 0
+          branch="docs/archive-$(git rev-parse --short HEAD)"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -m 'docs: archive the previous version (versions.json)' -- packages/docs/versions.json
+          git push origin "$branch"
+          gh pr create --base main --head "$branch" --title 'docs: archive the previous version' \
+            --body 'Adds the archived docs to packages/docs/versions.json; the archive is attached to its GitHub release.'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

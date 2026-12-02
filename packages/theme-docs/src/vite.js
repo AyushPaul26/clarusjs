@@ -8,19 +8,31 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'clarusjs/compiler'
 import { gitDates } from 'clarusjs/vite'
 import { CHUNK, termFile, tokens } from './search.js'
+import { plan } from './versions.js'
 
 const ID = 'virtual:theme-docs/pages'
+const VERSIONS_ID = 'virtual:theme-docs/versions'
 
 /**
  * @typedef {object} Options
  * @property {string} [pages] the pages folder, from the Vite root (default src/pages)
  * @property {boolean} [search] false: no search index (it's written to the client output's search/ after the build)
  * @property {LlmsOptions} [llms] write llms.txt and llms-full.txt to the client output after the build (llmstxt.org)
+ * @property {VersionsOptions} [versions] versioned docs: the version menu, from versions.json next to the Vite config
+ *   (`import versions from 'virtual:theme-docs/versions'`, passed as the theme config's `versions`); archived versions are
+ *   built and added by the clarusjs-docs-versions command (https://clarusjs.com/docs-sites/versioned-docs)
  * @property {Partial<Record<PartName, string>>} [components] parts of the layout replaced by files of the site's own, from
  *   the Vite root: `{ header: '/src/theme/header.tscl' }`. Each gets the inputs and slots the theme's part gets.
  */
 
 /** @typedef {'header' | 'sidebar' | 'contents' | 'pageFooter' | 'footer'} PartName */
+/**
+ * @typedef {object} VersionsOptions
+ * @property {string} current the live docs' version, as the menu shows it ('v0.20.0')
+ * @property {{ label: string, href: string }[]} [links] more rows at the end of the menu (release notes, a changelog)
+ * @property {number} [menu] list at most this many archived versions in the menu, newest first (the rest: `all`)
+ * @property {string} [all] a page listing every version (with the theme's version-list.tscl): an "All versions" row
+ */
 
 /**
  * @typedef {object} LlmsOptions
@@ -97,6 +109,8 @@ export function themeDocs(options = {}) {
   let dir = resolve(options.pages ?? 'src/pages')
   /** @type {Map<string, string>} */
   let overrides = new Map()
+  /** @type {import('./versions.js').VersionsFile} */
+  let versionsFile = {}
   return {
     name: 'clarusjs:theme-docs',
     // Before Vite resolves the layout's relative import of a part itself.
@@ -106,11 +120,26 @@ export function themeDocs(options = {}) {
     api: {
       /** @param {string} root */
       clarusComponents: (root) => [...overridesOf(options.components ?? {}, root).values()],
+      // Archived versions are other builds, unpacked into this one after it (retired ones redirect): not missing pages.
+      clarusLinksIgnore: () => (versionsFile.versions ?? []).map((a) => `/v${a.version}/`),
+    },
+    // mermaid (an optional peer, for diagrams) pre-bundled when the site has it: otherwise dev finds it at the first
+    // diagram, re-optimizes and reloads the page, and a diagram whose import was in flight shows its source
+    /** @param {{ root?: string }} userConfig */
+    config(userConfig) {
+      // node_modules/mermaid from the root up, as Vite resolves it (not require.resolve: pnpm run's NODE_PATH would find
+      // it in the workspace's store for a site that doesn't depend on it)
+      for (let d = resolve(userConfig.root ?? process.cwd()); ; d = dirname(d)) {
+        if (existsSync(join(d, 'node_modules/mermaid/package.json'))) return { optimizeDeps: { include: ['mermaid'] } }
+        if (dirname(d) === d) return undefined
+      }
     },
     /** @param {{ root: string }} config */
     configResolved(config) {
       dir = resolve(config.root, options.pages ?? 'src/pages')
       overrides = overridesOf(options.components ?? {}, config.root)
+      const list = join(config.root, 'versions.json')
+      if (options.versions && existsSync(list)) versionsFile = JSON.parse(readFileSync(list, 'utf8'))
     },
     /**
      * @param {string} id
@@ -118,6 +147,7 @@ export function themeDocs(options = {}) {
      */
     resolveId(id, importer) {
       if (id === ID) return '\0' + ID
+      if (id === VERSIONS_ID) return '\0' + VERSIONS_ID
       // The layout's import of a part the site replaced (./parts/x.tscl from the theme): the site's file.
       // The query (?render: the layout rendered in the browser) stays on the site's file.
       if (overrides.size && importer && id.startsWith('./parts/')) {
@@ -129,6 +159,14 @@ export function themeDocs(options = {}) {
     },
     /** @param {string} id */
     load(id) {
+      if (id === '\0' + VERSIONS_ID) {
+        const v = options.versions
+        // The served versions only (versions.js plan(): retired by hand, by lines, minors or keep aren't)
+        const served = new Set(plan(versionsFile).served)
+        const archived = (versionsFile.versions ?? []).filter((a) => served.has(a.version)).map(({ version, tag }) => ({ version, tag }))
+        const data = v && { current: v.current, archived, links: v.links ?? [], ...(v.menu !== undefined && { menu: v.menu }), ...(v.all && { all: v.all }) }
+        return `export default ${JSON.stringify(data ?? null)}\n`
+      }
       return id === '\0' + ID ? `export default ${JSON.stringify(readPages(dir))}\n` : undefined
     },
     // After clarusjs has prerendered the site: the search index, from the built pages.

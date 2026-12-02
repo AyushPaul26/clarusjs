@@ -1,0 +1,12 @@
+{
+  "tag": "clarusjs@{version}",
+  "from": "0.19.0",
+  "name": "clarusjs",
+  "download": "https://github.com/forinda/clarusjs/releases/download/{tag}/{asset}",
+  "versions": [
+    {
+      "version": "0.19",
+      "tag": "clarusjs@0.19.1"
+    }
+  ]
+}

@@ -1,0 +1,253 @@
+import { expect, test } from 'vitest'
+import { archivedGuard, downloadUrl, LATEST_GUARD, lineOf, markSnapshot, pagePath, plan, settingsOf, toArchive } from '../src/versions.js'
+
+const page = (head: string, body = '<main>Lists</main>') =>
+  `<!doctype html><html lang="en"><head><title>Lists</title>${head}</head><body class="x">${body}</body></html>`
+const opts = { version: '0.19', path: '/guide/lists', base: '/', name: 'clarusjs' }
+
+test('an archived page says which version it is and links to the same page in the latest docs, right after <body>', () => {
+  const out = markSnapshot(page(''), opts)
+  expect(out).toMatch(/<body class="x"><div class="old-version-banner" role="note"/)
+  expect(out).toContain("You're reading the docs for clarusjs 0.19.")
+  expect(out).toContain('<a href="/guide/lists">Same page in the latest docs</a>')
+  expect(markSnapshot(page(''), { ...opts, name: undefined })).toContain("You're reading the docs for version 0.19.")
+})
+
+test('its canonical link is the latest page (its own, without the version), and it is noindex', () => {
+  const out = markSnapshot(page('<link rel="canonical" href="https://clarusjs.com/v0.19/guide/lists">'), opts)
+  expect(out.match(/rel="canonical"/g)).toHaveLength(1)
+  expect(out).toContain('<link rel="canonical" href="https://clarusjs.com/guide/lists">')
+  expect(out).toContain('<meta name="robots" content="noindex">')
+  // No canonical of its own (no site address): none is made up
+  expect(markSnapshot(page(''), opts)).not.toContain('rel="canonical"')
+})
+
+test('under a base (/docs/): the banner and canonical point at the latest page under it', () => {
+  const based = { ...opts, base: '/docs/' }
+  const out = markSnapshot(page('<link rel="canonical" href="https://x.dev/docs/v0.19/guide/lists">'), based)
+  expect(out).toContain('<a href="/docs/guide/lists">')
+  expect(out).toContain('<link rel="canonical" href="https://x.dev/docs/guide/lists">')
+})
+
+test('a client-navigation fragment (a <body> without <head>) gets the banner, nothing else; marking twice changes nothing', () => {
+  const frag = markSnapshot('<title>Lists</title><body><main></main>', opts)
+  expect(frag).toContain('<body><div class="old-version-banner"')
+  expect(frag).not.toContain('noindex')
+  const once = markSnapshot(page(''), opts)
+  expect(markSnapshot(once, opts)).toBe(once)
+})
+
+test('a page\'s path comes from its file in the snapshot', () => {
+  expect(pagePath('index.html')).toBe('/')
+  expect(pagePath('guide/lists/index.html')).toBe('/guide/lists')
+  expect(pagePath('guide/lists/index.frag.html')).toBe('/guide/lists')
+  expect(pagePath('404.html')).toBe('/')
+  expect(pagePath('releases.html')).toBe('/releases')
+})
+
+test('which versions to archive: the latest patch of each line from `from`, below the newest release, not listed yet', () => {
+  const s = settingsOf({ tag: 'clarusjs@{version}', from: '0.19.0' })
+  const tags = ['clarusjs@0.18.0', 'clarusjs@0.19.0', 'clarusjs@0.19.1', 'clarusjs@0.20.0', 'clarusjs@0.21.0-beta.1', 'clarusjs@0.21.0', '@clarusjs/ui@0.3.0']
+  expect(toArchive(tags, s, [])).toEqual([
+    { version: '0.20', tag: 'clarusjs@0.20.0' },
+    { version: '0.19', tag: 'clarusjs@0.19.1' },
+  ])
+  expect(toArchive(tags, s, [{ version: '0.19', tag: 'clarusjs@0.19.1' }])).toEqual([{ version: '0.20', tag: 'clarusjs@0.20.0' }])
+  // A retired one stays retired
+  expect(toArchive(tags, s, [{ version: '0.20', tag: 'clarusjs@0.20.0', retired: true }])).toEqual([{ version: '0.19', tag: 'clarusjs@0.19.1' }])
+  // The default tag pattern (v1.2.3), and lines by major from 1.0
+  expect(toArchive(['v1.0.0', 'v1.2.3', 'v2.0.0', 'v2.1.0'], settingsOf({}), [])).toEqual([{ version: '1', tag: 'v1.2.3' }])
+  expect(lineOf('0.19.1')).toBe('0.19')
+  expect(lineOf('2.3.4')).toBe('2')
+})
+
+test('where an archive downloads from: the download pattern, or the GitHub release of the repository', () => {
+  const entry = { version: '0.19', tag: 'clarusjs@0.19.1' }
+  expect(downloadUrl(settingsOf({}, 'https://github.com/forinda/clarusjs.git'), entry)).toBe(
+    'https://github.com/forinda/clarusjs/releases/download/clarusjs%400.19.1/docs-v0.19.tar.gz',
+  )
+  expect(downloadUrl(settingsOf({ download: 'https://cdn.example/{tag}/{asset}' }), entry)).toBe('https://cdn.example/clarusjs%400.19.1/docs-v0.19.tar.gz')
+  expect(() => downloadUrl(settingsOf({}), entry)).toThrow(/download/)
+  // A repository name with dots
+  expect(downloadUrl(settingsOf({}, 'git+https://github.com/acme/my.docs.git'), entry)).toMatch(/^https:\/\/github\.com\/acme\/my\.docs\/releases\//)
+  expect(downloadUrl(settingsOf({}, 'github:acme/my.docs'), entry)).toMatch(/^https:\/\/github\.com\/acme\/my\.docs\/releases\//)
+})
+
+// The guards run against a stand-in for the Navigation API: each must stop the site's own navigator (registered after
+// it) from taking over a navigation that crosses versions, so the browser loads that page.
+const navigateWith = (script: string, from = '/guide/x') => (url: string) => {
+  const navigation = new EventTarget()
+  let takenOver = false
+  new Function('navigation', 'window', 'location', script)(navigation, { navigation }, { pathname: from })
+  navigation.addEventListener('navigate', () => { takenOver = true })
+  navigation.dispatchEvent(Object.assign(new Event('navigate'), { destination: { url: new URL(url, 'https://x.dev').href } }))
+  return takenOver
+}
+
+test('an archived page: navigations leaving its version load the page; its guard is first in <head>', () => {
+  const script = /<head><script>([\s\S]*?)<\/script>/.exec(markSnapshot(page(''), opts))?.[1]
+  expect(script).toBe(archivedGuard('/v0.19/'))
+  const takesOver = navigateWith(script!)
+  expect(takesOver('/v0.19/guide/forms')).toBe(true)
+  expect(takesOver('/guide/forms')).toBe(false)
+  expect(takesOver('/v0.20/guide/forms')).toBe(false)
+})
+
+test('the latest docs: navigations into an archived version load the page, under any base', () => {
+  const takesOver = navigateWith(LATEST_GUARD)
+  expect(takesOver('/guide/forms')).toBe(true)
+  expect(takesOver('/v0.19/guide/forms')).toBe(false)
+  expect(takesOver('/v0.19')).toBe(false) // without the slash too
+  expect(takesOver('/docs/v1/')).toBe(false)
+  expect(takesOver('/versions')).toBe(true)
+})
+
+test('the theme\'s guard in an archive built with it: within its version swaps, out of it loads', () => {
+  const takesOver = navigateWith(LATEST_GUARD, '/v0.20/guide/x')
+  expect(takesOver('/v0.20/guide/forms')).toBe(true)
+  expect(takesOver('/v0.20')).toBe(true)
+  expect(takesOver('/guide/forms')).toBe(false)
+  expect(takesOver('/v0.19/guide/forms')).toBe(false)
+})
+
+test('themeDocs({ versions }): the menu\'s data as a virtual module, and the archived paths kept out of the link check', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { themeDocs } = await import('../src/vite.js')
+  const root = mkdtempSync(join(tmpdir(), 'theme-versions-'))
+  writeFileSync(join(root, 'versions.json'), JSON.stringify({ versions: [{ version: '0.19', tag: 'v0.19.1' }, { version: '0.18', tag: 'v0.18.0', retired: true }] }))
+  const plugin = themeDocs({ versions: { current: 'v0.20.0', links: [{ label: 'Release notes', href: '/releases' }], menu: 5, all: '/versions' } }) as any
+  plugin.configResolved({ root, base: '/docs/' })
+  const id = plugin.resolveId('virtual:theme-docs/versions')
+  const data = JSON.parse(/export default (.*)\n/.exec(plugin.load(id))![1]!)
+  expect(data).toEqual({
+    current: 'v0.20.0',
+    archived: [{ version: '0.19', tag: 'v0.19.1' }],
+    links: [{ label: 'Release notes', href: '/releases' }],
+    menu: 5,
+    all: '/versions',
+  })
+  // Retired ones too: links to them redirect, so they aren't missing pages either
+  expect(plugin.api.clarusLinksIgnore()).toEqual(['/v0.19/', '/v0.18/'])
+  // Without the option: nothing, and no versions.json needed
+  const off = themeDocs() as any
+  off.configResolved({ root: mkdtempSync(join(tmpdir(), 'theme-noversions-')), base: '/' })
+  expect(off.api.clarusLinksIgnore()).toEqual([])
+})
+
+test('the theme\'s page head carries the same guard as LATEST_GUARD', async () => {
+  const { readFileSync } = await import('node:fs')
+  const head = readFileSync(new URL('../src/page-head.tscl', import.meta.url), 'utf8')
+  expect(head).toContain(LATEST_GUARD)
+})
+
+test('fetch: unpacks each archive, with _redirects for each version\'s 404 and retired ones; on Vercel, routes and clean URLs in config.json', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join, resolve } = await import('node:path')
+  const cli = resolve(import.meta.dirname, '../src/versions-cli.js')
+  const make = () => {
+    const site = mkdtempSync(join(tmpdir(), 'versions-fetch-'))
+    const arch = join(site, 'arch')
+    mkdirSync(join(arch, 'guide/lists'), { recursive: true })
+    writeFileSync(join(arch, 'guide/lists/index.html'), 'lists 0.19')
+    writeFileSync(join(arch, 'index.html'), 'home 0.19')
+    mkdirSync(join(site, 'archives'))
+    execFileSync('tar', ['-czf', join(site, 'archives/docs-v0.19.tar.gz'), '-C', arch, '.'])
+    writeFileSync(join(site, 'versions.json'), JSON.stringify({ versions: [{ version: '0.19', tag: 'v0.19.1' }, { version: '0.18', tag: 'v0.18.0', retired: true }] }))
+    return site
+  }
+  // A static host (Netlify, Cloudflare Pages): the files, and _redirects
+  const site = make()
+  mkdirSync(join(site, 'dist/client'), { recursive: true })
+  execFileSync(process.execPath, [cli, 'fetch', '--from', 'archives'], { cwd: site, stdio: 'ignore' })
+  expect(readFileSync(join(site, 'dist/client/v0.19/guide/lists/index.html'), 'utf8')).toBe('lists 0.19')
+  expect(readFileSync(join(site, 'dist/client/_redirects'), 'utf8')).toBe('/v0.18/* /:splat 301\n/v0.19/* /v0.19/404.html 404\n')
+  // Vercel (adapter: 'vercel'): into .vercel/output/static, with routes and overrides in its config.json
+  const vsite = make()
+  mkdirSync(join(vsite, '.vercel/output/static'), { recursive: true })
+  const routes = [{ src: '^/(.+)/$', dest: '/$1', continue: true }, { handle: 'filesystem' }, { handle: 'error' }, { src: '.*', status: 404, dest: '/404.html' }]
+  writeFileSync(join(vsite, '.vercel/output/config.json'), JSON.stringify({ version: 3, routes, overrides: {} }))
+  execFileSync(process.execPath, [cli, 'fetch', '--from', 'archives'], { cwd: vsite, stdio: 'ignore' })
+  expect(existsSync(join(vsite, '.vercel/output/static/v0.19/guide/lists/index.html'))).toBe(true)
+  const config = JSON.parse(readFileSync(join(vsite, '.vercel/output/config.json'), 'utf8'))
+  expect(config.overrides['v0.19/guide/lists/index.html']).toEqual({ path: 'v0.19/guide/lists' })
+  expect(config.overrides['v0.19/index.html']).toEqual({ path: 'v0.19' })
+  expect(config.routes[0]).toEqual({ src: '^/v0\\.18(?:/(.*))?$', status: 301, headers: { Location: '/$1' } })
+  const error = config.routes.findIndex((r: any) => r.handle === 'error')
+  expect(config.routes[error + 1]).toEqual({ src: '^/v0\\.19/.*', status: 404, dest: '/v0.19/404.html' })
+  expect(config.routes.at(-1)).toEqual({ src: '.*', status: 404, dest: '/404.html' })
+})
+
+test('lines: "major" with `minors` keeps the newest major\'s latest minors too; "minor" every minor; auto by minor before 1.0', () => {
+  const tags = ['v1.0.0', 'v1.4.2', 'v2.0.0', 'v2.1.0', 'v2.2.3', 'v2.3.0']
+  expect(toArchive(tags, settingsOf({ minors: 2 }), [])).toEqual([
+    { version: '2.2', tag: 'v2.2.3' },
+    { version: '2.1', tag: 'v2.1.0' },
+    { version: '1', tag: 'v1.4.2' },
+  ])
+  expect(toArchive(tags, settingsOf({ lines: 'minor' }), []).map((a) => a.version)).toEqual(['2.2', '2.1', '2.0', '1.4', '1.0'])
+  expect(toArchive(tags, settingsOf({ lines: 'major' }), [])).toEqual([{ version: '1', tag: 'v1.4.2' }])
+  expect(lineOf('2.3.1', settingsOf({ minors: 1 }), 2)).toBe('2.3')
+  expect(lineOf('1.3.1', settingsOf({ minors: 1 }), 2)).toBe('1')
+  expect(lineOf('0.4.1', settingsOf({ lines: 'major' }), 2)).toBe('0')
+})
+
+test('plan: what is served and what redirects, from versions.json alone (latest, keep, minors, retired)', () => {
+  const list = [
+    { version: '2.3', tag: 'v2.3.0' },
+    { version: '2.2', tag: 'v2.2.3' },
+    { version: '2.1', tag: 'v2.1.0' },
+    { version: '1', tag: 'v1.4.2' },
+    { version: '0.9', tag: 'v0.9.0', retired: true },
+  ]
+  // 2.4 is live, minors: 2 → 2.3 and 2.2 served, 2.1 past the limit
+  expect(plan({ latest: '2.4.0', minors: 2, versions: list })).toEqual({
+    served: ['2.3', '2.2', '1'],
+    retired: [{ version: '2.1', to: '' }, { version: '0.9', to: '' }],
+  })
+  // keep: 2 → only the newest two served
+  expect(plan({ latest: '2.4.0', minors: 2, keep: 2, versions: list }).served).toEqual(['2.3', '2.2'])
+  // 3.0 is live and 2 archived: 2.x minors redirect to /v2/, not to the latest docs
+  const after = [{ version: '2', tag: 'v2.4.1' }, ...list]
+  expect(plan({ latest: '3.0.0', minors: 2, versions: after })).toEqual({
+    served: ['2', '1'],
+    retired: [
+      { version: '2.3', to: '2' },
+      { version: '2.2', to: '2' },
+      { version: '2.1', to: '2' },
+      { version: '0.9', to: '' },
+    ],
+  })
+  // Without latest (not archived yet): everything listed and not retired is served
+  expect(plan({ versions: list }).served).toEqual(['2.3', '2.2', '2.1', '1'])
+})
+
+test('themeDocs() pre-bundles mermaid in dev when the site has it, so a first diagram never waits on a reload', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { themeDocs } = await import('../src/vite.js')
+  const withIt = mkdtempSync(join(tmpdir(), 'theme-mermaid-'))
+  writeFileSync(join(withIt, 'package.json'), '{}')
+  mkdirSync(join(withIt, 'node_modules/mermaid'), { recursive: true })
+  writeFileSync(join(withIt, 'node_modules/mermaid/package.json'), JSON.stringify({ name: 'mermaid', main: 'index.js' }))
+  writeFileSync(join(withIt, 'node_modules/mermaid/index.js'), '')
+  expect((themeDocs() as any).config({ root: withIt })).toEqual({ optimizeDeps: { include: ['mermaid'] } })
+  // Without it: from the filesystem's root nothing is found (test temp folders sit inside this repository, which has it)
+  expect((themeDocs() as any).config({ root: '/' })).toBeUndefined()
+})
+
+test('the command reports a failure on one line and exits 1 (thrown, so a snapshot removes its worktree first)', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join, resolve } = await import('node:path')
+  const site = mkdtempSync(join(tmpdir(), 'versions-fail-'))
+  writeFileSync(join(site, 'versions.json'), JSON.stringify({ versions: [] }))
+  const run = spawnSync(process.execPath, [resolve(import.meta.dirname, '../src/versions-cli.js'), 'fetch'], { cwd: site, encoding: 'utf8' })
+  expect(run.status).toBe(1)
+  expect(run.stderr.trim()).toMatch(/^clarusjs-docs-versions: .*doesn't exist: build the site first$/)
+})

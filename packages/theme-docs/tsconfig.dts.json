@@ -9,6 +9,6 @@
     "rootDir": "src",
     "outDir": "src"
   },
-  "files": ["src/vite.js", "src/search.js"],
+  "files": ["src/vite.js", "src/search.js", "src/versions.js"],
   "include": []
 }

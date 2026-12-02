@@ -1291,7 +1291,7 @@ test('a Markdown page renders in the layout, with anchors, a component and the r
 })
 
 test('Markdown containers and alerts render as the site callouts; details is native', async ({ page }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/containers')
   const warning = page.locator('aside.callout.warning').filter({ hasText: 'This block was written as' })
   await expect(warning.locator('.callout-title')).toHaveText('A title from the Markdown')
   expect(await warning.evaluate((el) => getComputedStyle(el).borderLeftColor)).toBe('rgb(201, 138, 18)') // the component's own styles
@@ -1306,7 +1306,7 @@ test('Markdown containers and alerts render as the site callouts; details is nat
 test('highlighted code: colours follow the theme, code groups switch without JavaScript, copy skips removed lines', async ({ page, browser, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/code-blocks')
   // The theme toggle applies the saved or system theme when it attaches: let it, then switch to dark.
   await expect(page.locator('[data-cl-persist="theme"] cl-island')).toHaveAttribute('data-cl-ready', '')
   // A token whose light and dark colours differ (comments are the same grey in both GitHub themes).
@@ -1327,7 +1327,7 @@ test('highlighted code: colours follow the theme, code groups switch without Jav
 
   const noJs = await browser.newContext({ javaScriptEnabled: false })
   const p2 = await noJs.newPage()
-  await p2.goto('/guide/markdown')
+  await p2.goto('/docs-sites/code-blocks')
   const group = p2.locator('.code-group').first() // the page's first group (npm, pnpm); later ones (#696) have labels named npm too
   await expect(group.locator('.code-block').nth(0)).toBeVisible()
   await expect(group.locator('.code-block').nth(1)).toBeHidden()
@@ -1338,11 +1338,11 @@ test('highlighted code: colours follow the theme, code groups switch without Jav
 })
 
 test('snippets show real source files; includes share Markdown between pages', async ({ page }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/snippets')
   const snippet = page.locator('.code-block').filter({ has: page.locator('.code-title', { hasText: 'src/nav.ts' }) })
   await expect(snippet.locator('code')).toContainText("editLink: 'https://github.com/forinda/clarusjs/edit/main/packages/docs/src/pages/:file'")
   await expect(snippet.locator('code')).not.toContainText('#region')
-  for (const path of ['/guide/markdown', '/guide/what-is-clarusjs']) {
+  for (const path of ['/docs-sites/snippets', '/guide/what-is-clarusjs']) {
     await page.goto(path)
     const box = page.locator('aside.callout.info').filter({ hasText: 'Node 22.12' })
     await expect(box.locator('.callout-title'), path).toHaveText('Requirements')
@@ -1351,7 +1351,7 @@ test('snippets show real source files; includes share Markdown between pages', a
 })
 
 test('head: title template, site tags, transformHead, and Markdown frontmatter tags', async ({ page }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/markdown-pages')
   await expect(page).toHaveTitle('Markdown pages · clarusjs')
   const head = page.locator('head')
   await expect(head.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#0b6e70')
@@ -1365,16 +1365,16 @@ test('head: title template, site tags, transformHead, and Markdown frontmatter t
 })
 
 test('JSON-LD: the site WebSite entry and a TechArticle per page, as valid JSON', async ({ page }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/markdown-pages')
   const data = await page.locator('script[type="application/ld+json"]').evaluateAll((els) => els.map((e) => JSON.parse(e.textContent!)))
   expect(data).toContainEqual(expect.objectContaining({ '@type': 'WebSite', name: 'clarusjs' }))
-  expect(data).toContainEqual(expect.objectContaining({ '@type': 'TechArticle', headline: 'Markdown pages', url: 'https://clarusjs.com/guide/markdown' }))
+  expect(data).toContainEqual(expect.objectContaining({ '@type': 'TechArticle', headline: 'Markdown pages', url: 'https://clarusjs.com/docs-sites/markdown-pages' }))
 })
 
 test('canonical URL and social cards from site.url; the card image exists', async ({ page, request }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/markdown-pages')
   const head = page.locator('head')
-  await expect(head.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://clarusjs.com/guide/markdown')
+  await expect(head.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://clarusjs.com/docs-sites/markdown-pages')
   await expect(head.locator('meta[property="og:title"]')).toHaveAttribute('content', 'Markdown pages')
   await expect(head.locator('meta[property="og:description"]')).toHaveAttribute('content', /Write pages in Markdown/)
   await expect(head.locator('meta[property="og:image"]')).toHaveAttribute('content', 'https://clarusjs.com/og.png')
@@ -1385,7 +1385,7 @@ test('canonical URL and social cards from site.url; the card image exists', asyn
 
 test('sitemap.xml lists static pages with dates, but not client routes', async ({ request }) => {
   const xml = await (await request.get('/sitemap.xml')).text()
-  expect(xml).toMatch(/<url><loc>https:\/\/clarusjs\.com\/guide\/markdown<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><\/url>/)
+  expect(xml).toMatch(/<url><loc>https:\/\/clarusjs\.com\/docs-sites\/markdown-pages<\/loc><lastmod>\d{4}-\d{2}-\d{2}<\/lastmod><\/url>/)
   expect(xml).toContain('<loc>https://clarusjs.com/</loc>')
   expect(xml).not.toContain('/tour/')
 })
@@ -1401,7 +1401,7 @@ test('an unknown address gets the 404 page with status 404, and its links work a
 })
 
 test('a11y: skip link first, landmarks, and the current page marked', async ({ page }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/markdown-pages')
   await page.keyboard.press('Tab')
   const skip = page.getByRole('link', { name: 'Skip to content' })
   await expect(skip).toBeFocused()
@@ -1416,7 +1416,7 @@ test('a11y: skip link first, landmarks, and the current page marked', async ({ p
 })
 
 test('a11y: axe finds no violations (landmarks, names, ARIA) on representative pages', async ({ page }) => {
-  for (const path of ['/', '/guide/markdown', '/guide/state', '/reference/vite-plugin', '/no/such/page', '/tour/1']) {
+  for (const path of ['/', '/docs-sites/markdown-pages', '/guide/state', '/reference/vite-plugin', '/no/such/page', '/tour/1']) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
     const { violations } = await (await axe(page)).disableRules(['color-contrast']).analyze() // contrast: #122
@@ -1435,8 +1435,8 @@ test('a11y: after fragment navigation, focus is on the new heading and the title
   // A link to a #hash on another page focuses its target.
   await page.goto('/guide/holes')
   await expect(page.locator('[data-cl-persist="theme"] cl-island')).toHaveAttribute('data-cl-ready', '')
-  await page.evaluate(() => { (globalThis as { navigation?: { navigate(u: string): unknown } }).navigation!.navigate('/guide/markdown#links') })
-  await expect(page.locator('h2#links')).toBeFocused()
+  await page.evaluate(() => { (globalThis as { navigation?: { navigate(u: string): unknown } }).navigation!.navigate('/docs-sites/code-blocks#code-in-templates') })
+  await expect(page.locator('h2#code-in-templates')).toBeFocused()
 })
 
 test('a11y: after a client route render, focus is on the new heading and the title is announced', async ({ page }) => {
@@ -1451,7 +1451,7 @@ test('a11y: after a client route render, focus is on the new heading and the tit
 test('a11y: text and code highlighting meet WCAG AA contrast, in light and dark', async ({ page }) => {
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
-    for (const path of ['/', '/guide/markdown', '/guide/state', '/reference/vite-plugin', '/no/such/page']) {
+    for (const path of ['/', '/docs-sites/markdown-pages', '/guide/state', '/reference/vite-plugin', '/no/such/page']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       const { violations } = await (await axe(page)).withRules(['color-contrast']).analyze()
@@ -1470,7 +1470,7 @@ test('a11y: reduced motion turns transitions off; the phone drawer opens over th
   expect(await counter.evaluate((el) => getComputedStyle(el).transitionDuration)).toContain('0.12s')
 
   await page.setViewportSize({ width: 375, height: 800 })
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/markdown-pages')
   await page.getByRole('button', { name: 'Open menu' }).click()
   const list = page.getByRole('navigation', { name: 'Pages' })
   await expect(list).toBeVisible()
@@ -1488,7 +1488,7 @@ test('review: a release page\'s TechArticle points at that release, not the rele
 })
 
 test('review: after the skip link, keyboard focus on <main> stays visible', async ({ page }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/markdown-pages')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.locator('main#content')).toBeFocused()
@@ -1498,10 +1498,10 @@ test('review: after the skip link, keyboard focus on <main> stays visible', asyn
 test('theme regions: header, sidebar, content and "On this page" at desktop, laptop and tablet widths', async ({ page }) => {
   // Desktop: "On this page" is a column, social links are icons.
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/code-blocks')
   const toc = page.getByRole('complementary', { name: 'On this page' })
   await expect(toc).toBeVisible()
-  await expect(toc.getByRole('link', { name: 'Snippets and includes' })).toHaveAttribute('href', '#snippets-and-includes')
+  await expect(toc.getByRole('link', { name: 'Code in templates' })).toHaveAttribute('href', '#code-in-templates')
   await expect(page.locator('details.toc-inline')).toBeHidden()
   await expect(page.locator('.social').getByRole('link', { name: 'npm' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'More links' })).toBeHidden()
@@ -1526,7 +1526,7 @@ test('theme regions: header, sidebar, content and "On this page" at desktop, lap
 
 test('wide screens: the sidebar and the table of contents stay in view under the header, and the header lines up with the page', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 900 })
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/code-blocks')
   await page.evaluate(() => scrollTo(0, 2000))
   const header = await page.locator('header.site-header').boundingBox()
   for (const name of ['Pages', 'On this page']) {
@@ -1909,7 +1909,7 @@ test('#369: a page in a collapsed group opens it', async ({ page }) => {
 })
 
 test('code blocks have line numbers, except shell commands', async ({ page }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/code-blocks')
   const ts = page.locator('.code-block.language-ts').first()
   await expect(ts).toHaveClass(/line-numbers/)
   await expect(ts.locator('.line-numbers-column span').first()).toHaveText('1')
@@ -1928,7 +1928,7 @@ test('#370: the phone drawer as designed: Menu, a Learn / Guide switch, groups, 
   await expect(drawer.locator('.sidebar-switch a')).toHaveText(['Learn', 'Guide'])
   await expect(drawer.locator('.sidebar-switch a[aria-current="true"]')).toHaveText('Guide')
   await expect(drawer.locator('[data-search-open]')).toBeHidden() // the header's search button is there
-  await expect(drawer.locator('.sidebar-links a')).toHaveText(['Components', 'Reference', 'Releases', 'UI', 'GitHub', 'npm'])
+  await expect(drawer.locator('.sidebar-links a')).toHaveText(['Components', 'Docs sites', 'Reference', 'Releases', 'UI', 'GitHub', 'npm'])
   await expect(drawer.locator('.sidebar-links')).toBeInViewport()
   // Nothing wider than the drawer.
   expect(await drawer.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true)
@@ -2916,9 +2916,28 @@ test('#373: the version menu (a slot of the theme): the current version, release
   await expect(menu.getByRole('link', { name: 'Release notes' })).toBeHidden()
   await menu.locator('summary').click()
   await expect(menu.getByRole('link', { name: `v${version} (latest)` })).toHaveAttribute('aria-current', 'true')
+  // #129: each archived version, at the same page
+  // The served ones only: a retired version leaves the menu
+  for (const { version: v } of JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8')).versions.filter((x: { retired?: boolean }) => !x.retired)) {
+    await expect(menu.getByRole('link', { name: `v${v}`, exact: true })).toHaveAttribute('href', `/v${v}/guide/lists`)
+  }
   await menu.getByRole('link', { name: 'Release notes' }).click()
   await expect(page).toHaveURL(/\/releases$/)
   await context.close()
+})
+
+test('#129: All versions: the menu links a page listing the latest docs and each archived version, with its release', async ({ page }) => {
+  const { versions } = JSON.parse(readFileSync(new URL('../versions.json', import.meta.url), 'utf8'))
+  await page.goto('/guide/lists')
+  await page.locator('.sidebar .version-menu summary').click()
+  await page.locator('.sidebar .version-menu').getByRole('link', { name: 'All versions' }).click()
+  await expect(page).toHaveURL(/\/versions$/)
+  const table = page.locator('table.version-list')
+  await expect(table.getByRole('link', { name: /\(latest\)/ }).or(table.locator('a[href="/"]'))).toHaveCount(1)
+  for (const v of versions.filter((x: { retired?: boolean }) => !x.retired)) {
+    await expect(table.getByRole('link', { name: `v${v.version}`, exact: true })).toHaveAttribute('href', `/v${v.version}/`)
+    await expect(table).toContainText(v.tag)
+  }
 })
 
 test('#373: the phone drawer ends with the site\'s own links, those its links row doesn\'t have; not on a wide screen', async ({ page }) => {
@@ -3144,7 +3163,7 @@ test('user: in the guide, long words and code lines wrap inside the composer; no
 test('a ```mermaid block is drawn as a diagram when it scrolls into view, every load, after navigation, and again in dark mode', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  const box = page.locator('#diagrams ~ .mermaid-diagram').first()
+  const box = page.locator('.mermaid-diagram').first()
   const drawn = async () => {
     await box.scrollIntoViewIfNeeded()
     await expect(box).toHaveAttribute('data-state', 'drawn')
@@ -3181,9 +3200,9 @@ test('a ```mermaid block is drawn as a diagram when it scrolls into view, every 
     expect(worst).toBeGreaterThanOrEqual(4.5)
   }
   // reached by navigation (a fragment swap), then reloaded: drawn each time
-  await page.goto('/guide/holes')
-  await page.locator('.sidebar a[href="/guide/markdown"]').click()
-  await expect(page).toHaveURL(/\/guide\/markdown$/)
+  await page.goto('/docs-sites/overview')
+  await page.locator('.sidebar a[href="/docs-sites/diagrams"]').click()
+  await expect(page).toHaveURL(/\/docs-sites\/diagrams$/)
   await drawn()
   for (let i = 0; i < 2; i++) {
     await page.reload()
@@ -3200,15 +3219,15 @@ test('a ```mermaid block is drawn as a diagram when it scrolls into view, every 
 test('without JavaScript a ```mermaid diagram shows its source', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/diagrams')
   await expect(page.locator('.mermaid-diagram pre.mermaid').first()).toContainText('flowchart LR')
   await context.close()
 })
 
 test('on a phone a wide diagram keeps its text readable: full size, scrolled sideways (keyboard too), not shrunk', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/guide/markdown')
-  const box = page.locator('#diagrams ~ .mermaid-diagram').first()
+  await page.goto('/docs-sites/diagrams')
+  const box = page.locator('.mermaid-diagram').first()
   await box.scrollIntoViewIfNeeded()
   await expect(box).toHaveAttribute('data-state', 'drawn')
   const label = box.locator('.mermaid-svg').getByText('server module', { exact: true }).first()
@@ -3220,7 +3239,7 @@ test('on a phone a wide diagram keeps its text readable: full size, scrolled sid
 })
 
 test('synced code tabs: picking a language switches every group of that name, keeps the tab in place, and is remembered', async ({ page }) => {
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/code-blocks')
   const groups = page.locator('#synced-tabs ~ .code-group[data-sync="sdk"]')
   await expect(groups).toHaveCount(2)
   const shown = (n: number) => groups.nth(n).locator('input:checked + label')
@@ -3257,7 +3276,7 @@ test('review (#660): a tab picked before the tabs island loads is kept (and reme
   let release!: () => void
   const held = new Promise<void>((r) => { release = r })
   await page.route(/code-tabs/, async (route) => { await held; await route.continue() })
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/code-blocks')
   const groups = page.locator('#synced-tabs ~ .code-group[data-sync="sdk"]')
   await groups.nth(0).getByText('Python', { exact: true }).click() // works without JavaScript: the island isn't there yet
   release()
@@ -3360,7 +3379,7 @@ test('deploying under a path (#695): the island fetches through withBase(); at t
 test('tabs and diagram variants (#696): package-manager groups switch together and are remembered; OS tabs; sequence and state diagrams draw', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto('/guide/markdown')
+  await page.goto('/docs-sites/code-blocks')
   const pm = page.locator('.code-group[data-sync="pm"]')
   await expect(pm).toHaveCount(2)
   await expect(page.locator('cl-island[c*="code-tabs"]').first()).toHaveAttribute('data-cl-ready', '')
@@ -3376,6 +3395,7 @@ test('tabs and diagram variants (#696): package-manager groups switch together a
   await os.locator('label', { hasText: /^Windows$/ }).click()
   await expect(os.locator('.code-block:visible')).toContainText('$env:ACME_KEY')
   // the sequence and state diagrams are drawn
+  await page.goto('/docs-sites/diagrams')
   for (const label of ['GET /account', 'rejected']) {
     const box = page.locator('.mermaid-diagram').filter({ hasText: label }).first()
     await box.scrollIntoViewIfNeeded()
@@ -3386,7 +3406,7 @@ test('tabs and diagram variants (#696): package-manager groups switch together a
 })
 
 test('lesson layouts (#697): the guide pictures both; a lesson is split from 1024px (code beside the text) and stacked on a phone', async ({ page }) => {
-  await page.goto('/guide/docs-theme#split-or-stacked')
+  await page.goto('/docs-sites/lessons#split-or-stacked')
   await expect(page.locator('.lesson-layouts figure')).toHaveCount(4) // split, split-reverse, stacked, stacked-reverse (#658)
   await expect(page.locator('.lesson-layouts figcaption').first()).toContainText("'split'")
   expect(await page.locator('cl-island[c*="lesson-layouts"]').count()).toBe(0) // a picture: static
@@ -3454,7 +3474,7 @@ test('#658: a lesson picks its layout in frontmatter (split-reverse, stacked-rev
 
 test('code groups: :scroll keeps many tabs on one row that scrolls, the code stays in place, and arrow keys bring a tab into view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  await page.goto('/guide/markdown#many-tabs-one-row')
+  await page.goto('/docs-sites/code-blocks#many-tabs-one-row')
   const group = page.locator('.code-group.scroll').first()
   const labels = group.locator('> label')
   await expect(labels).toHaveCount(8)
@@ -3474,4 +3494,29 @@ test('code groups: :scroll keeps many tabs on one row that scrolls, the code sta
   expect(await group.evaluate((g) => g.scrollLeft)).toBeGreaterThan(0)
   expect(Math.abs((await at()) - start)).toBeLessThan(2)
   await expect(group.locator('> .code-block:visible')).toContainText('server.zig')
+})
+
+test('Docs sites: the old Markdown and docs theme guides send readers to their new pages', async ({ page }) => {
+  for (const [from, to] of [
+    ['/guide/markdown', '/docs-sites/markdown-pages'],
+    ['/guide/docs-theme', '/docs-sites/docs-theme'],
+    ['/guide/writing-a-theme', '/docs-sites/writing-a-theme'],
+  ]) {
+    await page.goto(from)
+    await expect(page, from).toHaveURL(new RegExp(`${to}$`))
+    await expect(page.locator('h1')).toBeVisible()
+  }
+  // An old link to a section that moved to a page of its own (the 301 keeps the #anchor) goes on to that page
+  await page.goto('/docs-sites/markdown-pages#head-tags')
+  await expect(page).toHaveURL(/\/docs-sites\/head-and-seo$/)
+  await page.goto('/docs-sites/docs-theme#search')
+  await expect(page).toHaveURL(/\/docs-sites\/search$/)
+  // A section still on the page stays
+  await page.goto('/docs-sites/markdown-pages#a-page')
+  await expect(page.locator('#a-page')).toBeVisible()
+  await expect(page).toHaveURL(/\/docs-sites\/markdown-pages#a-page$/)
+  // The section is in the header's menu, with its five groups in the sidebar
+  await page.goto('/docs-sites/overview')
+  const groups = await page.getByRole('navigation', { name: 'Pages' }).locator('details[data-group]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-group')))
+  expect(groups).toEqual(['Getting started', 'Writing', 'Theme', 'Versions', 'Deploying'])
 })

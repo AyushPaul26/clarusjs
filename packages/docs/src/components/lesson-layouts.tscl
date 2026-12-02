@@ -1,4 +1,4 @@
-{{-- A picture of the four lesson layouts (guide/docs-theme): a step's text and code beside each other, or in reading order.
+{{-- A picture of the four lesson layouts (docs-sites/lessons): a step's text and code beside each other, or in reading order.
   Drawn with boxes, so it can't fall behind the theme the way a screenshot would. Static. --}}
 <div class="lesson-layouts">
   <figure class="ll-split">

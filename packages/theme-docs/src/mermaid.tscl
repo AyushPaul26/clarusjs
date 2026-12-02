@@ -20,8 +20,11 @@
     async function draw() {
       const run = ++latest
       try {
-        const { default: mermaid } = await import('mermaid')
-        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark() ? 'dark' : 'default' })
+        // Once more if it fails: in dev, an import can fail while Vite re-optimizes dependencies
+        const { default: mermaid } = await import('mermaid').catch(() => new Promise((r) => setTimeout(r, 500)).then(() => import('mermaid')))
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: dark() ? 'dark' : 'default',
+          // Dark edge labels: Mermaid's #ccc on #585858 is 4.4:1, under WCAG AA's 4.5; on #333 it's 7.9:1
+          ...(dark() && { themeVariables: { edgeLabelBackground: '#333333' } }) })
         const { svg } = await mermaid.render('cl-mermaid-' + Math.random().toString(36).slice(2), source)
         if (gone || run !== latest) return
         let out = box.querySelector('.mermaid-svg')
