@@ -15,6 +15,11 @@ test('the header links Components and Blocks, and its Theme button opens the the
     ['Blocks', '/blocks'],
   ])
     await expect(nav.getByRole('link', { name, exact: true })).toHaveAttribute('href', href!)
+  // A way back to the docs (clarusjs.com), after the sections: the theme config's links
+  const docs = nav.getByRole('link', { name: /^Docs/ })
+  await expect(docs).toBeVisible()
+  await expect(docs).toHaveAttribute('href', 'https://clarusjs.com')
+  expect((await nav.getByRole('link').allTextContents()).at(-1)).toMatch(/^Docs/)
   await page.getByRole('button', { name: 'Theme', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Theme' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Theme' }).getByRole('link', { name: /full preview/ })).toHaveAttribute(

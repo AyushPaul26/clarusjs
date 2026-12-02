@@ -54,6 +54,11 @@ export type ThemeConfig = {
   /** Text links at the bottom of the phone drawer, before the social links (Reference, Releases…) (#370). */
   menuLinks?: readonly { label: string; href: string }[]
   /**
+   * Links in the header after the section links, from 700px wide (the phone drawer has `menuLinks`): the project's
+   * other sites, such as its docs and its component gallery. Shown with ↗.
+   */
+  links?: readonly { label: string; href: string }[]
+  /**
    * "Edit this page": a pattern where `:file` is the page's source file under src/pages (`guide/start.md`, found in
    * `pages`), or a function of the route (the page's source route, for dynamic pages). None without it.
    */

@@ -12,6 +12,8 @@ export const theme: ThemeConfig = {
   siteUrl: 'https://clarusjs.com',
   sections,
   versions,
+  // The component gallery, on a wide screen (the drawer has menuLinks)
+  links: [{ label: 'UI', href: 'https://ui.clarusjs.com' }],
   menuLinks: [
     { label: 'Components', href: '/components/dialog' },
     { label: 'Docs sites', href: '/docs-sites/overview' },

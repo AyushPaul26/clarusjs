@@ -3520,3 +3520,15 @@ test('Docs sites: the old Markdown and docs theme guides send readers to their n
   const groups = await page.getByRole('navigation', { name: 'Pages' }).locator('details[data-group]').evaluateAll((ds) => ds.map((d) => d.getAttribute('data-group')))
   expect(groups).toEqual(['Getting started', 'Writing', 'Theme', 'Versions', 'Deploying'])
 })
+
+test('the header links to the UI site on a wide screen (theme config links), after the sections', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/guide/lists')
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const ui = nav.getByRole('link', { name: /^UI/ })
+  await expect(ui).toBeVisible()
+  await expect(ui).toHaveAttribute('href', 'https://ui.clarusjs.com')
+  // After the section links
+  const labels = await nav.getByRole('link').allTextContents()
+  expect(labels.at(-1)).toMatch(/^UI/)
+})
