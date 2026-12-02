@@ -643,3 +643,40 @@ test('a client route renders in the browser: a <script server> in it, or in a co
   expect(client.diagnostics[0]!.message).toContain('this component renders in the browser (a client route')
   expect(checkProject({ root: project(files), typescript }).diagnostics).toEqual([])
 })
+
+test('#734: a JavaScript component\'s props(), model() and events() are typed by their JSDoc, for itself and its parents', () => {
+  const card = `<script>
+  /**
+   * @typedef {object} Props
+   * @property {string} name - The person's name.
+   * @property {number} [age]
+   */
+  /** @type {Props} */
+  const { name, age = 0 } = props()
+  /** @type {boolean} */
+  let open = model(() => false)
+  /** @type {{ pick: string }} */
+  const emit = events()
+</script>
+<button (click)="open = !open; emit('pick', name)">{{ name.toUpperCase() }} {{ age.toFixed(0) }}</button>
+`
+  const ok = project({ 'src/components/person-card.tscl': card, 'src/pages/index.tscl': `@import personCard from '../components/person-card.tscl'\n<script>\n  let last = state('')\n</script>\n<personCard [name]="'Ada'" [age]="36" (pick)="last = $event.toUpperCase()" />\n` })
+  expect(check({ root: ok, typescript }).diagnostics).toEqual([])
+  // Inside it: an event sent with the wrong type; from a parent: a prop of the wrong type, and one it doesn't have
+  const badInside = card.replace("emit('pick', name)", 'emit(\'pick\', 1)')
+  const bad = project({ 'src/components/person-card.tscl': badInside, 'src/pages/index.tscl': `@import personCard from '../components/person-card.tscl'\n<personCard [name]="1" [colour]="'red'" />\n` })
+  const files = check({ root: bad, typescript }).diagnostics.map((d) => `${d.file}:${d.line}`)
+  expect(files).toEqual(expect.arrayContaining(['src/components/person-card.tscl:14', 'src/pages/index.tscl:2']))
+})
+
+test('#734: a JavaScript component types its props from a .ts file: an inline import() type, or a JSDoc @import tag', () => {
+  for (const card of [
+    `<script>\n  /**\n   * @typedef {object} Props\n   * @property {import('../domain/user').User} user\n   */\n  /** @type {Props} */\n  const { user } = props()\n</script>\n<p>{{ user.name.toUpperCase() }}</p>\n`,
+    `<script>\n  /** @import { User } from '../domain/user' */\n  /** @type {{ user: User }} */\n  const { user } = props()\n</script>\n<p>{{ user.name.toUpperCase() }}</p>\n`,
+  ]) {
+    const files = { 'src/domain/user.ts': 'export interface User { name: string }\n', 'src/components/user-card.tscl': card }
+    expect(check({ root: project({ ...files, 'src/pages/index.tscl': `<user-card [user]="{ name: 'Ada' }" />\n` }), typescript }).diagnostics).toEqual([])
+    // The imported type is applied, not any: a wrong value from the parent is an error
+    expect(check({ root: project({ ...files, 'src/pages/index.tscl': `<user-card [user]="{ name: 1 }" />\n` }), typescript }).diagnostics).toEqual([expect.objectContaining({ file: 'src/pages/index.tscl', line: 1 })])
+  }
+})

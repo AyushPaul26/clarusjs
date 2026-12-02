@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `props()`, `model()` and `events()` in a plain `<script>`, typed with JSDoc (`/** @type {{ name: string }} */`), are understood: their type errors show for the component and where it's used, as with `<script lang="ts">`.
 - The `component`, `island`, `field` and `page-data` snippets declare their inputs in the script form (`props()`, `model()` in `<script lang="ts">`). The `@input` and `@model` snippets stay for components without a script.
 - Hover on `$event` shows the event itself (`PointerEvent & { … currentTarget: HTMLButtonElement }`), and type errors name it, instead of an internal `__cl_Event<…>` type.
 - `effect()` in a component's script needs no import, like `state()` and `derived()`: no more "Cannot find name 'effect'".

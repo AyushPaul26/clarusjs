@@ -38,6 +38,31 @@ export const tabsKey = contextKey<{ value: string }>('tabs')
   <tab-panel value="pnpm">pnpm add clarusjs</tab-panel>
 </tab-group>
 ```
+```tscl [JavaScript]
+{{-- components/tab-group.tscl --}}
+<script>
+  import { tabsKey } from '../context.ts'
+  /** @type {{ value: string }} */
+  const { value } = props()
+  provide(tabsKey, { value })
+</script>
+<div class="tabs"><slot /></div>
+
+{{-- components/tab-panel.tscl: the key carries the type, so context() needs no JSDoc --}}
+<script>
+  import { tabsKey } from '../context.ts'
+  /** @type {{ value: string }} */
+  const { value } = props()
+  const tabs = context(tabsKey)
+</script>
+<section [hidden]="value !== tabs.value"><slot /></section>
+
+{{-- a page --}}
+<tab-group value="npm">
+  <tab-panel value="npm">npm i clarusjs</tab-panel>
+  <tab-panel value="pnpm">pnpm add clarusjs</tab-panel>
+</tab-group>
+```
 ```tscl [Without a script]
 {{-- components/tab-group.tscl: a string key --}}
 @input value: string

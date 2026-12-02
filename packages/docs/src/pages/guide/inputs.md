@@ -18,6 +18,19 @@ description: "Declare what a component receives with props<T>() in its script: t
 
 <p class="{{ size }}">{{ user.name }}</p>
 ```
+```tscl [JavaScript]
+<script>
+  /**
+   * @typedef {object} Props
+   * @property {{ name: string }} user - Whose card it is.
+   * @property {'sm' | 'lg'} [size]
+   */
+  /** @type {Props} */
+  const { user, size = 'sm' } = props()
+</script>
+
+<p class="{{ size }}">{{ user.name }}</p>
+```
 ```tscl [Without a script]
 @import type { User } from '../domain/user'
 @input user: User
@@ -63,9 +76,29 @@ A component's script declares the rest of its API the same way, one factory each
 - **`events<T>()`:** what it sends its parent: `const emit = events<{ pick: string }>()`, then `emit('pick', id)`. See [Events](./events.md).
 - **`context(key)`:** a value a component around it provides. See [Context](./context.md).
 
+## In JavaScript {since=0.21.0}
+
+In a plain `<script>`, the same factories are typed with JSDoc, as checked JavaScript is (the second tab at the top of this page). The type is the `@type` above the statement, written inline or naming a `@typedef` in the script:
+
+```tscl
+<script>
+  /** @typedef {{ name: string, size?: 'sm' | 'lg' }} Props */
+  /** @type {Props} */
+  const props = props(() => ({ size: 'sm' }))
+</script>
+```
+
+- **`@typedef {object}` with `@property` lines** documents each prop: the text after the name (`- Whose card it is.`) is its JSDoc, shown on hover and in API tables. `[name]` makes it optional.
+- **`@typedef {{ … }}`** or an inline `@type {{ … }}` is the shorter form, without a description per prop.
+- **Types from a `.ts` file:** an inline `import()` type (`@property {import('../domain/user').User} user`), or a JSDoc `@import` tag above the declaration: `/** @import { User } from '../domain/user' */`, then `{{ user: User }}`.
+- **Destructured, the pattern names the props:** `const { title, level = 2 } = props()` needs no type at all (they're `any`, and `level` optional).
+- `model()` takes its type the same way (`/** @type {boolean} */` above `let open = model(() => false)`), and `events()` needs one: `/** @type {{ pick: string }} */` above `const emit = events()`.
+
+They're the same inputs, typed the same way: `clarusjs check` reports a wrong type inside the component and from its parents. [`clarusjs migrate`](/reference/cli#clarusjs-migrate) keeps a JavaScript component JavaScript, and writes this form.
+
 ## Without a script
 
-A component with no script (or a JavaScript one) declares its inputs with `@input` lines at the top of the file, as in the second tab at the top of this page. They're the same inputs: a parent can't tell the two forms apart, and both forms are stable syntax.
+A component with no script declares its inputs with `@input` lines at the top of the file, as in the last tab at the top of this page. They're the same inputs: a parent can't tell the two forms apart, and both forms are stable syntax.
 
 An input's type and default can span lines while a bracket is open, and function types keep their `=>`:
 

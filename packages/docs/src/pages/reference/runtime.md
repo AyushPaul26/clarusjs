@@ -223,7 +223,7 @@ An island's script already runs in a scope, as does each `@if` branch and `@for`
 props<T>(defaults?: () => Partial<T>): Readonly<T>
 ```
 
-The component's inputs, declared in a `<script lang="ts">`: one per member of `T`, with its type and JSDoc. The same as an `@input` line per member.
+The component's inputs, declared in a `<script lang="ts">`: one per member of `T`, with its type and JSDoc. The same as an `@input` line per member. In a plain `<script>`, `T` is the JSDoc `@type` above the statement ([In JavaScript](/guide/inputs#in-javascript)).
 
 ### Parameters
 
