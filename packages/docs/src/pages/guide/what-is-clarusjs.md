@@ -28,5 +28,5 @@ Say it **KLAIR-us** (/ˈklɛər.əs/), the first syllable rhyming with *air*. <p
 clarusjs fits sites that are mostly content with interactive parts: documentation, marketing sites, blogs, shops, dashboards with a few live widgets. If every part of every screen is interactive (a design tool, a spreadsheet), a client-side framework is a better fit.
 
 ::: info
-This site is built with clarusjs: its pages are static HTML, and only the interactive parts (search, the playground, the demos) ship JavaScript. This page is written in Markdown.
+This site is built with clarusjs: its pages are static HTML, and only the interactive parts (search, the playground, the demos) ship JavaScript. This page is written in Markdown. Building a documentation site like it? Start with [Docs sites](/docs-sites/overview).
 :::

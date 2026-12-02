@@ -1,7 +1,7 @@
 ---
 title: "Versioned docs"
-group: "Site quality"
-order: 2
+group: "Versions"
+order: 1
 description: "Keep the docs of every released version online under /v1/ or /v0.19/, built from release tags: version menu, banner, releasing, retiring, and hosting on Netlify, Cloudflare, Vercel, GitHub Pages, nginx, Caddy, Apache and Node."
 ---
 
@@ -41,7 +41,7 @@ flowchart LR
 
 - **Your releases are git tags**, one per version (`v1.2.3`, or `my-lib@1.2.3` in a monorepo). The command reads them to know which versions exist.
 - **Your docs build under a base path.** Try it: `vite build --base /v9/` and check that links stay under `/v9/` (see [A site under a path](/guide/deploy#a-site-under-a-path)). Releases whose docs don't are skipped with `from` (below): the command refuses an archive with links that leave it, so an old release can't send readers into the wrong version.
-- **The docs site uses the [docs theme](/guide/docs-theme)** (`@clarusjs/theme-docs` 0.8 or later), which draws the menu.
+- **The docs site uses the [docs theme](/docs-sites/docs-theme)** (`@clarusjs/theme-docs` 0.8 or later), which draws the menu.
 - **Where the command runs:** Node 22.12 or later, `git` and `tar` (every CI image has them), and the [GitHub CLI](https://cli.github.com) (`gh`) to attach archives to releases.
 
 ## Setting it up
