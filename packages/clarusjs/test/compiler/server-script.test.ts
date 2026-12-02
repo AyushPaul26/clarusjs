@@ -38,7 +38,7 @@ test('errors at their place: an island with a server script, a second one, a nes
   expect(error("<script server>\n  const a = 1\n</script>\n<script>\n  let n = state(0)\n</script>\n<p>{{ a }}</p>\n")).toMatch(/c\.tscl:1:1 .*<script server>.*island.*props/)
   expect(error("<script server>\n</script>\n<script server>\n</script>\n<p></p>\n")).toMatch(/c\.tscl:3:1 only one <script server>/)
   expect(error("<div><script server>\n</script></div>\n")).toMatch(/<script server> must be at the top level/)
-  expect(error("<script server>\n  export const a = 1\n</script>\n<p></p>\n")).toMatch(/c\.tscl:2:3 a <script server> cannot export/)
+  expect(error("<script server>\n  export const a = 1\n</script>\n<p></p>\n")).toMatch(/c\.tscl:2:3 a <script server> can't export a value/)
 })
 
 test('an island script still can\'t await at the top level, and the error names <script server> and resource()', () => {

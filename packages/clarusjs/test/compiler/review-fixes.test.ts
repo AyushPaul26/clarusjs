@@ -54,7 +54,7 @@ test('script names do not collide with generated names', async () => {
 })
 
 test('export inside <script> is a located build error', () => {
-  expect(compileError("<script>\nexport const x = 1\n</script>\n<p>x</p>").message).toMatch(/^x\.tscl:2:1 .*cannot export/)
+  expect(compileError("<script>\nexport const x = 1\n</script>\n<p>x</p>").message).toMatch(/^x\.tscl:2:1 .*can't export a value/)
 })
 
 test('HTML comments are static text, not markup or holes', () => {
