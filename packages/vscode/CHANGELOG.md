@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A `<style scoped>` rule for a class only the component's top-level element has (`.card {}`) is flagged (`scoped-root`): it matches nothing, since scoped styles are `@scope` and `.card` there is below the root. The quick fix writes `:scope.card`.
+
 ## 0.6.0
 
 - `props()`, `model()` and `events()` in a plain `<script>`, typed with JSDoc (`/** @type {{ name: string }} */`), are understood: their type errors show for the component and where it's used, as with `<script lang="ts">`.
