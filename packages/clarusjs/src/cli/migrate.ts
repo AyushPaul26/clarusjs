@@ -178,18 +178,38 @@ export function migrate(source: string, file: string): { code: string; notes: st
   for (const d of dataImports) drop(d.start, d.start)
   if (island) for (const d of parsed.dataImports) notes.push(`${file}: @import ${d.clause} from '${d.from}' kept (an island: as a script import it would ship to the browser)`)
 
+  // A JavaScript <script> stays JavaScript (#734): the factories typed with JSDoc. Not when the directives declare types
+  // (@type, @interface, @import type): those need TypeScript, so the script becomes it, as before.
+  const scriptTag = parsed.script ? source.lastIndexOf('<script', parsed.script.start) : -1
+  const js = !!parsed.script && !/\blang=/.test(source.slice(scriptTag, parsed.script.start)) && !parsed.types.length && !parsed.typeImports.length
+  // A doc comment's prose, for a JSDoc line: '/** Whether it shows. */' → 'Whether it shows.'
+  const proseOf = (doc?: string) => doc?.replace(/^\/\*\*|\*\/$/g, '').split('\n').map((l) => l.replace(/^\s*\*?\s?/, '').trim()).filter(Boolean).join(' ')
+
   // 2. What they declare, as the script's first lines.
   const decl: string[] = []
   for (const d of dataImports) decl.push(`import ${d.clause} from '${d.from}'`)
   for (const t of parsed.typeImports) decl.push(`import type ${t.clause} from '${t.from}'`)
   for (const t of parsed.types) decl.push(...(t.doc ? [indentDoc(t.doc, '  ')] : []), t.kind === 'interface' ? `interface ${t.name}${t.params ?? ''} ${t.type}` : `type ${t.name}${t.params ?? ''} = ${t.type}`)
-  if (inputs.length) {
-    const members = inputs.map((i) => `${i.doc ? `    ${indentDoc(i.doc, '    ')}\n` : ''}    ${i.name}${i.default !== undefined ? '?' : ''}: ${i.type}`)
-    const defaults = inputs.filter((i) => i.default !== undefined)
-    decl.push(`const props = props<{\n${members.join('\n')}\n  }>(${defaults.length ? `() => ({ ${defaults.map((i) => `${i.name}: ${i.default}`).join(', ')} })` : ''})`)
+  const defaultsOf = (list: typeof inputs) => { const d = list.filter((i) => i.default !== undefined); return d.length ? `() => ({ ${d.map((i) => `${i.name}: ${i.default}`).join(', ')} })` : '' }
+  const modelDefault = (m: (typeof models)[number]) => (m.default !== undefined ? `() => ${/^\{/.test(m.default) ? `(${m.default})` : m.default}` : '')
+  if (js) {
+    if (inputs.length) {
+      const lines = inputs.map((i) => { const d = proseOf(i.doc); return `   * @property {${i.type}} ${i.default !== undefined ? `[${i.name}]` : i.name}${d ? ` - ${d}` : ''}` })
+      decl.push(`/**\n   * @typedef {object} Props\n${lines.join('\n')}\n   */`, '/** @type {Props} */', `const props = props(${defaultsOf(inputs)})`)
+    }
+    for (const m of models) {
+      const d = proseOf(m.doc)
+      decl.push(d ? `/**\n   * ${d}\n   * @type {${m.type}}\n   */` : `/** @type {${m.type}} */`, `let ${m.name} = model(${modelDefault(m)})`)
+    }
+    if (parsed.events.length) decl.push(`/** @type {{ ${parsed.events.map((e) => `${e.name}: ${e.type}`).join(', ')} }} */`, 'const emit = events()')
+  } else {
+    if (inputs.length) {
+      const members = inputs.map((i) => `${i.doc ? `    ${indentDoc(i.doc, '    ')}\n` : ''}    ${i.name}${i.default !== undefined ? '?' : ''}: ${i.type}`)
+      decl.push(`const props = props<{\n${members.join('\n')}\n  }>(${defaultsOf(inputs)})`)
+    }
+    for (const m of models) decl.push(...(m.doc ? [indentDoc(m.doc, '  ')] : []), `let ${m.name} = model<${m.type}>(${modelDefault(m)})`)
+    if (parsed.events.length) decl.push(`const emit = events<{ ${parsed.events.map((e) => `${e.name}: ${e.type}`).join('; ')} }>()`)
   }
-  for (const m of models) decl.push(...(m.doc ? [indentDoc(m.doc, '  ')] : []), `let ${m.name} = model<${m.type}>(${m.default !== undefined ? `() => ${/^\{/.test(m.default) ? `(${m.default})` : m.default}` : ''})`)
-  if (parsed.events.length) decl.push(`const emit = events<{ ${parsed.events.map((e) => `${e.name}: ${e.type}`).join('; ')} }>()`)
   const block = decl.map((l) => `  ${l}`).join('\n')
 
   // 3. Reads of an input become props.name, in the template and the script.
@@ -204,7 +224,7 @@ export function migrate(source: string, file: string): { code: string; notes: st
   if (parsed.script) {
     const s = parsed.script
     const tag = source.lastIndexOf('<script', s.start)
-    if (!/\blang=/.test(source.slice(tag, s.start))) {
+    if (!js && !/\blang=/.test(source.slice(tag, s.start))) {
       edits.push({ start: tag + '<script'.length, end: tag + '<script'.length, text: ' lang="ts"' })
       notes.push(`${file}: its <script> is now TypeScript: give its untyped function parameters types (clarusjs check lists them)`)
     }

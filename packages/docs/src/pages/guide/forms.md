@@ -51,6 +51,22 @@ Inputs are read-only: a component never writes what its parent gives it. The one
 {{-- the form --}}
 <text-field [label]="'Name'" [(value)]="form.name" />
 ```
+```tscl [JavaScript]
+{{-- text-field.tscl --}}
+<script>
+  /** @type {{ label: string }} */
+  const { label } = props()
+  /**
+   * The field's text.
+   * @type {string}
+   */
+  let value = model(() => '')
+</script>
+<label>{{ label }} <input [(value)]="value"></label>
+
+{{-- the form --}}
+<text-field [label]="'Name'" [(value)]="form.name" />
+```
 ```tscl [Without a script]
 {{-- text-field.tscl --}}
 @input label: string

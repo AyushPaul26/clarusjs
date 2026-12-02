@@ -1,0 +1,24 @@
+{{-- The script form in JavaScript (#734): props(), model() and events() typed with JSDoc, as script-factories is in TypeScript. --}}
+<script>
+  /**
+   * @typedef {object} Props
+   * @property {number} [max] - How many stars.
+   */
+  /** @type {Props} */
+  const props = props(() => ({ max: 5 }))
+  /**
+   * The rating, bound two ways with [(value)].
+   * @type {number}
+   */
+  let value = model(() => 0)
+  /** @type {{ rate: number }} */
+  const emit = events()
+  /** What a screen reader says for the star. */
+  const label = (n) => (n === 1 ? '1 star' : `${n} stars`)
+</script>
+
+<span class="stars" role="group" aria-label="Rate">
+  @for (n of Array.from({ length: props.max }, (_, i) => i + 1); track n) {
+    <button type="button" class="star" [aria-label]="label(n)" [aria-pressed]="n <= value" (click)="value = n; emit('rate', n)">★</button>
+  }
+</span>

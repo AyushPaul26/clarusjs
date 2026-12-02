@@ -89,6 +89,25 @@ Inputs go down; events go up. A component declares what it sends in its script w
 {{-- the parent island --}}
 <star-rating (rate)="rating = $event" />
 ```
+```tscl [JavaScript]
+{{-- star-rating.tscl --}}
+<script>
+  /** @type {{ rate: number, close: void }} */
+  const emit = events()
+  let stars = state(0)
+  function pick(n, event) {
+    if (emit('rate', n, { reason: 'click', event })) stars = n
+  }
+</script>
+<div class="stars">
+  @for (n of [1, 2, 3, 4, 5]; track n) {
+    <button (click)="pick(n, $event)">{{ n <= stars ? '★' : '☆' }}</button>
+  }
+</div>
+
+{{-- the parent island --}}
+<star-rating (rate)="rating = $event" />
+```
 ```tscl [Without a script]
 {{-- star-rating.tscl: @event lines, a JavaScript script --}}
 @event rate: number
@@ -122,7 +141,7 @@ The [forms demo](/guide/forms) uses both: the text fields send `(blur)`, and the
 
 ### Without a script
 
-A component can declare its events with `@event` lines instead, at the top of the file, and send them from a JavaScript `<script>` with `emit()` (the second tab above). They're the same events to the parent. `@event close`, without a type, sends no value.
+In a JavaScript `<script>`, `events()` is typed with JSDoc: `/** @type {{ rate: number }} */` above it (the second tab). Or declare the events with `@event` lines at the top of the file, and send them with `emit()` (the third tab). They're the same events to the parent. `@event close`, without a type, sends no value.
 
 ## Events on what a component renders
 

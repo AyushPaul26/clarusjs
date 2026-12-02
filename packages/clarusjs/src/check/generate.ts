@@ -296,7 +296,8 @@ export function generateTs(source: string, file: string, options: { loader?: str
     // blank cut, so the pieces around it stay verbatim copies (hovers need those).
     const moved = from.ts ? [...(from.typeImports ?? []), ...(from.typeDecls ?? [])].filter((t) => from.ts!.startsWith(t.text, t.start)) : []
     // props()/model()/events() statements: declared above, from what they stand for
-    for (const [s, e] of from.factories ?? []) moved.push({ text: from.ts!.slice(s, e), start: s })
+    // (in JavaScript, #734, the code already has them as spaces: the cut is the same length)
+    for (const [s, e] of from.factories ?? []) moved.push({ text: (from.ts ?? from.code).slice(s, e), start: s })
     if (from.ts) body = body.split('').map((c, i) => (c === from.code[i] ? from.ts![i]! : c)).join('') // UTF-16 code units, as positions are
     const cuts = [
       ...moved.map((t) => ({ at: t.start, end: t.start + t.text.length, text: t.text.replace(/[^\n]/g, ' ') })),
