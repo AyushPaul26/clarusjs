@@ -14,12 +14,13 @@ pnpm add -D @clarusjs/theme-docs
 
 ```tscl
 {{-- src/layouts/docs.tscl --}}
-@import theme from '@clarusjs/theme-docs/layout.tscl'
-@import { config } from '../theme.config.ts'
-@input title: string
-@input path: string = '/'
+@import docsTheme from '@clarusjs/theme-docs/layout.tscl'
+<script lang="ts">
+  import { config } from '../theme.config.ts'
+  const { title, path = '/' } = props<{ title: string; path?: string }>()
+</script>
 
-<theme [config]="config" [title]="title" [path]="path"><slot /></theme>
+<docs-theme [config]="config" [title]="title" [path]="path"><slot /></docs-theme>
 ```
 
 Customize through `config`, slots (`sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom`, `footer`) and CSS custom properties. See the [docs theme guide](https://clarusjs.com/guide/docs-theme).

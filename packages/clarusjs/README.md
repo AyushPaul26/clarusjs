@@ -33,11 +33,10 @@ import clarusjs from 'clarusjs/vite'
 export default defineConfig({ plugins: [clarusjs()] })
 ```
 
-```clarus
-{{-- src/components/counter.tscl --}}
-@input start: number = 0
-
-<script>
+```tscl
+{{-- src/components/click-counter.tscl --}}
+<script lang="ts">
+  const { start = 0 } = props<{ start?: number }>()
   let count = state(start)
   function add() { count++ }
 </script>
@@ -45,15 +44,15 @@ export default defineConfig({ plugins: [clarusjs()] })
 <button (click)="add()">Clicked {{ count }} times</button>
 ```
 
-```clarus
+```tscl
 {{-- src/pages/index.tscl --}}
-@import counter from '../components/counter.tscl'
-
 <h1>Hello</h1>
-<counter [start]="1" />
+<click-counter [start]="1" />
 ```
 
 - `vite` serves `src/pages/**/*.tscl` as routes, rendered on the server.
+- Components in `src/components/` are used by their kebab-case name, without an import. Their props are type-checked
+  (`clarusjs check`, and in the editor).
 - `vite build` writes a static site to `dist/client/`: one HTML file per page, plus JavaScript only for components
   with a `<script>` (the counter above). The `<h1>` ships no JavaScript at all.
 
