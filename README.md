@@ -36,11 +36,10 @@ interactivity only where a page needs one. **.js** because it is, in the end, ju
 
 ## What it looks like
 
-```kick
-{{-- components/counter.tscl --}}
-@input start: number = 0
-
-<script>
+```tscl
+{{-- src/components/click-counter.tscl --}}
+<script lang="ts">
+  const { start = 0 } = props<{ start?: number }>()
   let count = state(start)
   const double = derived(() => count * 2)
   function add() { count++ }
@@ -49,7 +48,14 @@ interactivity only where a page needs one. **.js** because it is, in the end, ju
 <button (click)="add()">Clicked {{ count }} times (double: {{ double }})</button>
 ```
 
-A component without `<script>` is HTML only, forever, at zero JavaScript cost. A component with state is rendered on
+```tscl
+{{-- src/pages/index.tscl --}}
+<h1>Hello</h1>
+<click-counter [start]="1" />
+```
+
+Components in `src/components/` are used by their kebab-case name, with no import, and their props are type-checked:
+`[start]="'one'"` is an error at its line and column. A component without `<script>` is HTML only, forever, at zero JavaScript cost. A component with state is rendered on
 the server and then *attached* in the browser: no re-render and no hydration mismatches.
 
 ## Quickstart
