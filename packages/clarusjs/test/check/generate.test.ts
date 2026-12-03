@@ -4,8 +4,11 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, relative, resolve } from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { generateTs, toSourceOffset } from '../../src/check/generate.ts'
+
+// Most tests here run the type checker (~1 s alone): past Vitest's 5 s on a Windows runner beside the rest of the suite.
+vi.setConfig({ testTimeout: 30_000 })
 
 // tsc from the typescript package itself, run with this Node: no dependency on how .bin links are laid out.
 const tsPackage = createRequire(import.meta.url).resolve('typescript/package.json')

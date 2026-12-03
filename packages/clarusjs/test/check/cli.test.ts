@@ -80,6 +80,10 @@ test('a project tsconfig is extended', () => {
 test('the command line runs check, with --json and an exit code', async () => {
   const { spawnSync } = await import('node:child_process')
   const root = project({ 'src/pages/index.tscl': '@input n: number\n<p>{{ n.foo }}</p>\n' })
+  // The project's own TypeScript, as an installed app has: the CLI resolves it from the project, and a temp folder
+  // reaches none (pnpm's NODE_PATH supplied one only while nothing else in the workspace named typescript).
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(typescript, resolve(root, 'node_modules/typescript'), 'junction')
   const cli = resolve(import.meta.dirname, '../../src/cli/index.ts')
   const run = spawnSync(process.execPath, ['--experimental-strip-types', '--no-warnings', cli, 'check', root, '--json'], { encoding: 'utf8' })
   expect(run.status).toBe(1)

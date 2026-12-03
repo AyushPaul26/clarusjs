@@ -1,0 +1,7 @@
+{
+  // TypeScript 7.1 (with Microsoft's TypeScript 7 extension) types .tscl files through the clarusjs content mapper
+  // (contentMappers in packages/docs and packages/ui-site): hover, errors and variable colours in scripts and templates.
+  // The mapper runs packages/clarusjs/dist: run `pnpm build` once. See packages/docs/src/pages/guide/editor.md.
+  "js/ts.experimental.useTsgo": true,
+  "js/ts.tsdk.path": "./node_modules/typescript"
+}
