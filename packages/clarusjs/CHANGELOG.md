@@ -1,5 +1,11 @@
 # clarusjs
 
+## 0.23.1
+
+### Patch Changes
+
+- [#764](https://github.com/forinda/clarusjs/pull/764) [`930bc90`](https://github.com/forinda/clarusjs/commit/930bc90751a585e54c48687c095f1ec4047712a6) Thanks [@forinda](https://github.com/forinda)! - The READMEs show the current component form: props declared with `props()` in `<script lang="ts">`, components used by their kebab-case name from `src/components/` without an import (`<click-counter>`), and the theme's layout as `<docs-theme>`.
+
 ## 0.23.0
 
 ### Minor Changes
