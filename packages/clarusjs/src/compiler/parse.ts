@@ -144,6 +144,18 @@ export function fragmentRoot(nodes: TemplateNode[]): boolean {
   return frag(top) || (top.length === 1 && top[0]!.type === 'if' && top[0]!.branches.some((b) => frag(rootNodes(b.children))))
 }
 
+/** Where text can stop being plain: a tag or comment (<), a hole ({), a directive (@), a block's end (}), a doc comment (/). */
+const PLAIN = /[<{@}/]/g
+// Matched where they stand (sticky), not on a copy of the rest of the source.
+const SPACE = /\s*/y
+const ATTR_NAME = /[^\s=/>"']+/y
+const TAG_NAME = /[\w-]+/y
+/** What `re` (sticky) matches at `pos` in `text`, or undefined. */
+function matchAt(re: RegExp, text: string, pos: number): string | undefined {
+  re.lastIndex = pos
+  return re.exec(text)?.[0]
+}
+
 /**
  * Parse a `.tscl` file into its syntax tree, without compiling it: for tools (an editor, a linter, a docs
  * generator). Throws a located `ClarusError` for a syntax error.
@@ -158,6 +170,7 @@ export function fragmentRoot(nodes: TemplateNode[]): boolean {
 export function parse(source: string, file: string): ParsedFile {
   const out: ParsedFile = { inputs: [], events: [], contexts: [], imports: [], typeImports: [], types: [], dataImports: [], styles: [], cssImports: [], nodes: [] }
   let i = 0
+  const at = (re: RegExp, pos: number) => matchAt(re, source, pos)
   const fail = (text: string, at: number): never => { throw new ClarusError(text, file, source, at) }
   const atLineStart = (at: number) => /^[ \t]*$/.test(source.slice(source.lastIndexOf('\n', at - 1) + 1, at))
   // A /** … */ at the top, followed by a directive: that declaration's doc (kept for editors, not page text).
@@ -357,11 +370,13 @@ export function parse(source: string, file: string): ParsedFile {
   function attrs(): Attr[] {
     const list: Attr[] = []
     for (;;) {
-      while (/\s/.test(source[i] ?? '')) i++
+      SPACE.lastIndex = i
+      SPACE.test(source)
+      i = SPACE.lastIndex
       if (i >= source.length) return list
       if (source[i] === '>' || source.startsWith('/>', i)) return list
       const start = i
-      const name = source.slice(i).match(/^[^\s=/>"']+/)?.[0] ?? fail('expected an attribute name', i)
+      const name = at(ATTR_NAME, i) ?? fail('expected an attribute name', i)
       i += name.length
       let value: string | true = true
       if (source[i] === '=') {
@@ -694,17 +709,17 @@ export function parse(source: string, file: string): ParsedFile {
         if (end === -1) fail('unclosed <!-- comment', i)
         text += source.slice(i, end + 3) // kept verbatim as static text: no tags, no holes inside
         i = end + 3
-      } else if (/^@if[\s(]/.test(source.slice(i, i + 4))) {
+      } else if (source[i] === '@' && /^@if[\s(]/.test(source.slice(i, i + 4))) {
         flush(); nodes.push(ifBlock()); textStart = i
-      } else if (/^@transition[\s({]/.test(source.slice(i, i + 12))) {
+      } else if (source[i] === '@' && /^@transition[\s({]/.test(source.slice(i, i + 12))) {
         flush(); nodes.push(transitionBlock()); textStart = i
-      } else if (/^@await[\s(]/.test(source.slice(i, i + 7))) {
+      } else if (source[i] === '@' && /^@await[\s(]/.test(source.slice(i, i + 7))) {
         flush(); nodes.push(awaitBlock()); textStart = i
-      } else if (/^@(then|catch)[\s(]/.test(source.slice(i, i + 7))) {
+      } else if (source[i] === '@' && /^@(then|catch)[\s(]/.test(source.slice(i, i + 7))) {
         fail(`${/^@\w+/.exec(source.slice(i))![0]} without @await before it`, i)
-      } else if (/^@for[\s(]/.test(source.slice(i, i + 5))) {
+      } else if (source[i] === '@' && /^@for[\s(]/.test(source.slice(i, i + 5))) {
         flush(); nodes.push(forBlock()); textStart = i
-      } else if (/^@slot[\s(]/.test(source.slice(i, i + 6))) {
+      } else if (source[i] === '@' && /^@slot[\s(]/.test(source.slice(i, i + 6))) {
         flush(); nodes.push(fillBlock()); textStart = i
       } else if (parent?.block && source[i] === '}') {
         flush(); i++
@@ -721,7 +736,7 @@ export function parse(source: string, file: string): ParsedFile {
         i = end + 2; textStart = i
       } else if (source.startsWith('</', i)) {
         const start = i
-        const tag = source.slice(i + 2).match(/^[\w-]+/)?.[0] ?? ''
+        const tag = at(TAG_NAME, i + 2) ?? ''
         if (!parent || tag !== parent.tag) fail(`unexpected closing tag </${tag}>`, start)
         const gt = source.indexOf('>', i)
         if (gt === -1) fail(`unclosed </${tag}>`, start)
@@ -730,7 +745,7 @@ export function parse(source: string, file: string): ParsedFile {
       } else if (source[i] === '<' && /[A-Za-z]/.test(source[i + 1] ?? '')) {
         flush()
         const start = i
-        const tag = source.slice(i + 1).match(/^[\w-]+/)![0]
+        const tag = at(TAG_NAME, i + 1)!
         i += 1 + tag.length
         const list = attrs()
         if (i >= source.length) fail(`unclosed <${tag}>`, start)
@@ -803,7 +818,12 @@ export function parse(source: string, file: string): ParsedFile {
         }
         textStart = i
       } else {
-        text += source[i++]
+        // A run of characters none of the branches above can start at, taken at once: a page of highlighted code is
+        // millions of them, and testing each against every branch (and growing the text by one) was most of a parse.
+        PLAIN.lastIndex = i + 1
+        const end = PLAIN.test(source) ? PLAIN.lastIndex - 1 : source.length
+        text += source.slice(i, end)
+        i = end
       }
     }
     if (parent) fail(parent.block ? `unclosed ${parent.tag} block` : `unclosed <${parent.tag}>`, parent.start)
