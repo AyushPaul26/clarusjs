@@ -43,6 +43,15 @@ export { clientUrlFor } from './shared.ts'
 
 
 
+type Converted = { code: string; route: string; out: string; deps: Map<string, number> }
+// One vite build's conversions, shared by the plugins Vite makes for it: it evaluates the config again for each
+// environment (a new plugin and a new source each time), and a large Markdown site converted every page three times.
+// Keyed by the source as written (its extension and toTscl), so a source that converts differently has its own. Cleared
+// when the build's buildApp ends.
+// ponytail: a build that fails before buildApp leaves it to the next build in the same process; entries still check
+// their text, route and included files, so only a source whose output depends on more than its code would be stale.
+let buildConversions: Map<string, Converted> | undefined
+
 /**
  * The clarusjs Vite plugin: compiles `.tscl` files, serves pages in development, and on `vite build` builds the
  * browser code, the server and the prerendered pages.
@@ -82,20 +91,23 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // A source's output per file (markdown → .tscl is the slow part of a big site): the page graph, layouts, reachable
   // components, styles and the transform all read a page, so it's converted once, and again when its text or a file it
   // included (addDependency) changes.
-  const converted = new Map<string, { code: string; route: string; out: string; deps: Map<string, number> }>()
+  const converted = new Map<string, Converted>()
+  // vite build: the conversions are the build's, shared with the other plugins Vite makes for it (set in config).
+  let building = false
   const mtime = (file: string) => { try { return statSync(file).mtimeMs } catch { return -1 } }
   const convert = (src: Source, code: string, file: string, context: SourceContext): string => {
     // One key per file, however it's named: files found on disk keep the project's path as given (a symlink, a Windows
     // short name like RUNNER~1, backslashes) while Vite's ids are real forward-slash paths
-    const key = normalizePath(real(file))
-    const hit = converted.get(key)
+    const cache = building ? (buildConversions ??= new Map()) : converted
+    const key = building ? `${src.extension}\0${src.toTscl.toString()}\0${normalizePath(real(file))}` : normalizePath(real(file))
+    const hit = cache.get(key)
     if (hit && hit.code === code && hit.route === context.route && [...hit.deps].every(([dep, time]) => mtime(dep) === time)) {
       for (const dep of hit.deps.keys()) context.addDependency(dep)
       return hit.out
     }
     const deps = new Map<string, number>()
     const out = src.toTscl(code, file, { ...context, addDependency: (dep) => { deps.set(dep, mtime(dep)); context.addDependency(dep) } })
-    converted.set(key, { code, route: context.route, out, deps })
+    cache.set(key, { code, route: context.route, out, deps })
     return out
   }
   const files: Files = {
@@ -157,6 +169,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // For clarusjs check (src/cli/project.ts): the page sources it should type-check too.
     api: { sources, lint: options.lint, lintRules: options.lintRules, components: options.components, env: options.env, routes: options.routes },
     config(userConfig, env) {
+      building = env.command === 'build' && !env.isPreview
       extra = (appRoot) => pluginsOf(userConfig.plugins).flatMap((p) => (p.api as { clarusComponents?: (root: string) => string[] } | undefined)?.clarusComponents?.(appRoot) ?? [])
       // The plugin's own component and stylesheet discovery resolves the same aliases Vite does.
       const projectRoot = resolve(userConfig.root ?? process.cwd())
@@ -296,7 +309,11 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     },
     // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
-      await buildApp(builder, options, files, readMs)
+      try {
+        await buildApp(builder, options, files, readMs)
+      } finally {
+        buildConversions = undefined
+      }
     },
     // order 'pre': before Vite resolves the relative import itself.
     resolveId: { order: 'pre', handler(id, importer) {

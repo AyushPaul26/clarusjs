@@ -46,6 +46,10 @@ export function parseFile(file: string, text: string, names: ComponentNames | un
 
 /** Whether a component is an island, from one client compile per source and options. */
 export function isStateful(file: string, text: string, layouts: string[] | undefined, components: ComponentNames | undefined): boolean {
+  // Without a <script>, only a @model input makes an island (isIsland in compiler/ir.ts; a page's layouts don't change
+  // it): the parse says so without a compile. Every Markdown page is one, and compiling them was a tenth of a build.
+  const parsed = parseFile(file, text, components)
+  if (!parsed.script) return parsed.inputs.some((i) => i.model)
   const key = JSON.stringify([layouts ?? null, components ?? null])
   const known = states.get(file)
   if (known?.text === text && known.key === key) return known.stateful
