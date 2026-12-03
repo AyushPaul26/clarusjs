@@ -4,36 +4,46 @@
   with CSS; elsewhere, the usual native one. Bind it two ways: <select-field id="size" label="Size" [options]="sizes"
   [(value)]="form.size" />. It sends (change) with the new value.
 --}}
-@type Option = { value: string; label: string; disabled?: boolean }
-@input id: string
-@input label: string
-@input options: Option[]
-@input name: string = ''
-@input disabled: boolean = false
-@input placeholder: string = ''
-@model value: string = ''
-@event change: string
 
-<script>
+<script lang="ts">
+  type Option = { value: string; label: string; disabled?: boolean }
+  const props = props<{
+    /** Its id, unique on the page: the select's id. */
+    id: string
+    /** The field's label. */
+    label: string
+    /** What can be picked: each has a value, a label and optionally disabled. */
+    options: Option[]
+    /** Sends the value with a form, under this name. */
+    name?: string
+    /** Can't be used or focused. */
+    disabled?: boolean
+    /** A disabled first option shown while nothing is picked. */
+    placeholder?: string
+  }>(() => ({ name: '', disabled: false, placeholder: '' }))
+  /** The selected option's value, bound two ways with [(value)]. */
+  let value = model<string>(() => '')
+  const emit = events<{ change: string }>()
+
   function changed(event) {
     emit('change', event.target.value, { reason: 'select', event })
   }
 </script>
 
 <div data-part="select">
-  <label [for]="id" data-part="label">{{ label }}</label>
+  <label [for]="props.id" data-part="label">{{ props.label }}</label>
   <select
-    [id]="id"
-    [name]="name || false"
-    [disabled]="disabled"
+    [id]="props.id"
+    [name]="props.name || false"
+    [disabled]="props.disabled"
     [(value)]="value"
     (change)="changed($event)"
     data-part="control"
   >
-    @if (placeholder) {
-      <option value="" disabled>{{ placeholder }}</option>
+    @if (props.placeholder) {
+      <option value="" disabled>{{ props.placeholder }}</option>
     }
-    @for (o of options; track o.value) {
+    @for (o of props.options; track o.value) {
       <option [value]="o.value" [disabled]="o.disabled ?? false" data-part="option">{{ o.label }}</option>
     }
   </select>

@@ -1,5 +1,28 @@
 # @clarusjs/theme-docs
 
+## 0.9.0
+
+### Minor Changes
+
+- [#754](https://github.com/forinda/clarusjs/pull/754) [`a7e76e5`](https://github.com/forinda/clarusjs/commit/a7e76e56e48a5bf63c1f31194673416e9b2ecbab) Thanks [@forinda](https://github.com/forinda)! - The theme config's `links`: links in the header after the section links, with ↗, from 700px wide. For a project's other sites, such as its docs and its component gallery. The phone drawer keeps `menuLinks`.
+
+### Patch Changes
+
+- Updated dependencies [[`5b52735`](https://github.com/forinda/clarusjs/commit/5b52735347518da925be7b876bd5a06a4b55d930)]:
+  - clarusjs@0.22.0
+
+## 0.8.0
+
+### Minor Changes
+
+- [#747](https://github.com/forinda/clarusjs/pull/747) [`a7e0644`](https://github.com/forinda/clarusjs/commit/a7e0644850ebb27ae95b87d251a2fc098eda4696) Thanks [@forinda](https://github.com/forinda)! - Versioned docs: each released line's docs kept at `/v<version>/`, built from its release tag. `themeDocs({ versions })` and the theme config's `versions` add a version menu to the sidebar; the `clarusjs-docs-versions` command archives releases (`snapshot`) and adds them to the built site (`fetch`), with each version's 404 page and redirects for retired ones (`_redirects`, or Vercel's config). `versions.json` decides which versions exist and how many stay online: `lines` (by major, minor, or auto), `minors` (a major's recent minors as versions of their own), `keep` (at most N served); a menu cap (`menu`) with an "All versions" page (`version-list.tscl`), and `clarusjs-docs-versions list`. See https://clarusjs.com/docs-sites/versioned-docs.
+
+### Patch Changes
+
+- [#748](https://github.com/forinda/clarusjs/pull/748) [`dfc9269`](https://github.com/forinda/clarusjs/commit/dfc9269a120a3e42b57a5f98095a84a4240158cf) Thanks [@forinda](https://github.com/forinda)! - Mermaid diagrams draw reliably: a diagram's island comes before its source, so it draws as the diagram's top scrolls into view (it used to wait until the whole source had scrolled past, so a tall diagram, or one already half on screen, showed its code). In dev, `themeDocs()` pre-bundles `mermaid` when the site has it, and the diagram retries its import once, so a first diagram no longer shows its source after Vite re-optimizes. Dark-mode edge labels meet WCAG AA contrast.
+- Updated dependencies [[`055b453`](https://github.com/forinda/clarusjs/commit/055b453e914f7ebc326b1e73395546e140a01fba), [`9c92f6d`](https://github.com/forinda/clarusjs/commit/9c92f6de999d3b10f36da0ccb73db695d50fde32), [`c62ac11`](https://github.com/forinda/clarusjs/commit/c62ac11b6190a59ad3a07ab61ecd24446056d4ab), [`3bc3c2c`](https://github.com/forinda/clarusjs/commit/3bc3c2c8f55fe9eef11d96ae26cde51e6257d9fd), [`cf55eef`](https://github.com/forinda/clarusjs/commit/cf55eef5045833458ea8f046820bc210433c86cb), [`0987d18`](https://github.com/forinda/clarusjs/commit/0987d18fdd1fd536f2e8dd6e143273766ceba762), [`a296f2b`](https://github.com/forinda/clarusjs/commit/a296f2b5c906421369543e171ac09ac2be1df7ca), [`e565081`](https://github.com/forinda/clarusjs/commit/e56508117892ba8fd9001809df89f6f5859a1051), [`80b8de7`](https://github.com/forinda/clarusjs/commit/80b8de79862e0cdd3d1c6d9c0f65d32b5af18e7a), [`bf00d36`](https://github.com/forinda/clarusjs/commit/bf00d365a7a6ab41d8ad0e9ed73635dedf35afbe), [`d8c8ea1`](https://github.com/forinda/clarusjs/commit/d8c8ea10a1be162c233e1e5f51e3fe91a89e1ef2), [`68e01be`](https://github.com/forinda/clarusjs/commit/68e01be186c6a585001b6665c59cd7d95ec86e34), [`9281890`](https://github.com/forinda/clarusjs/commit/9281890b8e6feda7b4ae04f7f9a20393a4ce8080), [`81c3f3b`](https://github.com/forinda/clarusjs/commit/81c3f3bacf47aa0a6878b7160910032b186f3d57), [`7f5bee7`](https://github.com/forinda/clarusjs/commit/7f5bee75abfdd18a8e3ad4f90a168b7ebf5c667d), [`1d6680d`](https://github.com/forinda/clarusjs/commit/1d6680d4427b61a01b6c500648e7ce243a43a829)]:
+  - clarusjs@0.21.0
+
 ## 0.7.0
 
 ### Minor Changes

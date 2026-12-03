@@ -10,6 +10,13 @@
   let welcome = state('')
   let tried = state(false) // the summary shows after a submit: showing it on leaving a field moves the buttons
   const titles = { 'signup-details': 'Details', 'signup-account': 'Account', 'signup-confirm': 'Confirm' }
+  // The review on the last step: what was entered, each with the step to change it on
+  const review = derived(() => [
+    { label: 'Name', value: signup.name, step: 'signup-details' },
+    { label: 'Email', value: signup.email, step: 'signup-details' },
+    { label: 'Username', value: signup.username, step: 'signup-account' },
+    { label: 'Plan', value: signup.plan, step: 'signup-account' },
+  ])
   const f = form(signup, {
     schema: signupSchema,
     async submit(values) {
@@ -91,6 +98,15 @@
   </fieldset>
   <fieldset id="signup-confirm" data-cl-step>
     <legend>Confirm</legend>
+    <dl class="steps-review">
+      @for (row of review; track row.label) {
+        <div>
+          <dt>{{ row.label }}</dt>
+          <dd>{{ row.value || '—' }}</dd>
+          <dd><button type="button" class="link" [aria-label]="'Edit ' + row.label" (click)="f.go(row.step)">Edit</button></dd>
+        </div>
+      }
+    </dl>
     <div class="field" data-cl-field>
       <label class="check"><input type="checkbox" required [(checked)]="signup.terms" /> I accept the terms</label>
       <small data-cl-message></small>
@@ -106,7 +122,7 @@
 </form>
 
 <style scoped>
-  .steps-form {
+  :scope.steps-form {
     display: grid;
     gap: 12px;
     max-width: 460px;
@@ -115,16 +131,46 @@
     border: 1px solid var(--rule);
     border-radius: 12px;
   }
-  .steps-form > fieldset {
+  :scope.steps-form > fieldset {
     display: grid;
     gap: 10px;
     border: 0;
     padding: 0;
     margin: 0;
   }
+  /* The engine hides the other steps with [hidden]: display: grid above would show them again */
+  :scope.steps-form > fieldset[hidden] {
+    display: none;
+  }
   legend {
     font-weight: 600;
     margin-bottom: 4px;
+  }
+  .steps-review {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+  }
+  .steps-review > div {
+    display: grid;
+    grid-template-columns: 6em 1fr auto;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .steps-review dt {
+    color: var(--muted);
+  }
+  .steps-review dd {
+    margin: 0;
+  }
+  .steps-review .link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   /* Only the current step, once the engine has attached (without JavaScript, every step shows). */
   [data-cl-steps] [data-cl-step]:not([data-cl-current]) {

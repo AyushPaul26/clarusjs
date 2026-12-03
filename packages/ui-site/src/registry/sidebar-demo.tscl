@@ -1,5 +1,6 @@
-{{-- Put SIDEBAR_SCRIPT from @clarusjs/ui-primitives in your page's <head> (e.g. head.tags in vite.config.ts), so a
-     collapsed sidebar stays collapsed on load without a jump. --}}
+{{-- Put SIDEBAR_SCRIPT from @clarusjs/ui-primitives in your page's <head> (an inline <script> from transformHead in
+     src/head.ts; not vite.config.ts, which Node loads without compiling the package's TypeScript), so a collapsed
+     sidebar stays collapsed on load without a jump. --}}
 @import './sidebar.css'
 @import uiSidebar from '@clarusjs/ui-primitives/sidebar.tscl'
 @import uiSidebarTrigger from '@clarusjs/ui-primitives/sidebar-trigger.tscl'

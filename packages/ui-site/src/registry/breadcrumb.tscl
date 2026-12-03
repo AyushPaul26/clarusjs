@@ -1,9 +1,14 @@
 {{-- Breadcrumb: where this page sits. items: { label, href? }[]; the last is the current page. --}}
-@input items: { label: string; href?: string }[]
+<script lang="ts">
+  const props = props<{
+    /** The trail, in order: each a label and an optional href; the last is the current page. */
+    items: { label: string; href?: string }[]
+  }>()
+</script>
 
 <nav aria-label="Breadcrumb" data-part="breadcrumb">
   <ol data-part="breadcrumb-list">
-    @for (item of items; track $index) {
+    @for (item of props.items; track $index) {
       <li data-part="breadcrumb-item">
         @if ($last) {
           <span aria-current="page" data-part="breadcrumb-page">{{ item.label }}</span>

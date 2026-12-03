@@ -1,8 +1,12 @@
-{{-- A component's API, read from its files when the site builds: each .tscl's @input (type, default), @model (bound
+{{-- A component's API, read from its files when the site builds: each .tscl's inputs (type, default, its JSDoc), models (bound
      two ways with [(name)]), @event ((name)="…", with what $event holds) and the @types they use. Its own files (which
      wrap the parts, so theirs is the API used), else its parts (@clarusjs/ui-primitives', or partsFrom's). Generated: it can't drift. --}}
-@import { registry } from '~/registry.ts'
-@input name: string
+<script lang="ts">
+  import { registry } from '~/registry.ts'
+  const props = props<{
+    name: string
+  }>()
+</script>
 
 <script server>
   import { readFileSync } from 'node:fs'
@@ -18,11 +22,13 @@
   const flat = (t) => t.replace(/\s+/g, ' ').trim()
   // A long default (an example list) is shortened: the source, below on the page, has it whole.
   const short = (t) => (t.length > 48 ? t.slice(0, 44).trimEnd() + ' …' : t)
+  // A prop's JSDoc as text: its prose, without the comment's marks or its @tags (@default: the Default column has it).
+  const prose = (doc) => (doc ?? '').replace(/^\/\*\*|\*\/$/g, '').split('\n').map((l) => l.replace(/^\s*\* ?/, '').trim()).filter((l) => l && !l.startsWith('@')).join(' ')
   const files = (own.length ? own : parts).map((f) => {
     const parsed = parse(readFileSync(f.path, 'utf8'), f.file)
     const rows = [
-      ...parsed.inputs.map((i) => ({ name: i.name, kind: i.model ? 'model' : 'input', type: flat(i.type), default: i.default === undefined ? '' : short(flat(i.default)) })),
-      ...parsed.events.map((e) => ({ name: e.name, kind: 'event', type: flat(e.type), default: '' })),
+      ...parsed.inputs.map((i) => ({ name: i.name, kind: i.model ? 'model' : 'input', type: flat(i.type), default: i.default === undefined ? '' : short(flat(i.default)), doc: prose(i.doc) })),
+      ...parsed.events.map((e) => ({ name: e.name, kind: 'event', type: flat(e.type), default: '', doc: '' })),
     ]
     const types = parsed.types.map((t) => (t.kind === 'interface' ? `interface ${t.name}${t.params ?? ''} ${flat(t.type)}` : `type ${t.name}${t.params ?? ''} = ${flat(t.type)}`))
     return { ...f, rows, types }
@@ -38,14 +44,15 @@
     <h3>
       <code>{{ f.file }}</code>{{ f.from ? ' (' + f.from + ')' : '' }}
     </h3>
-    <div class="api-scroll">
-      <table>
+    <div class="api-scroll" role="region" [aria-label]="'API of ' + f.file" tabindex="0">
+      <table class="api-table">
         <thead>
           <tr>
             <th scope="col">Name</th>
             <th scope="col">Kind</th>
             <th scope="col">Type</th>
             <th scope="col">Default</th>
+            <th scope="col">Description</th>
           </tr>
         </thead>
         <tbody>
@@ -61,6 +68,7 @@
                   <code>{{ r.default }}</code>
                 }
               </td>
+              <td class="api-doc">{{ r.doc }}</td>
             </tr>
           }
         </tbody>
@@ -78,6 +86,13 @@
   /* Headings and spacing: the page's own (its h3 rhythm). */
   .api-scroll {
     overflow-x: auto;
+  }
+  .api-doc {
+    min-width: 16em;
+  }
+  /* The wrapper scrolls (a named, focusable region), not the table: the theme's .content table scrolls itself */
+  .api-scroll > .api-table {
+    display: table;
   }
   table {
     width: 100%;

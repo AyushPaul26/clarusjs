@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- A `<style scoped>` rule for a class only the component's top-level element has (`.card {}`) is flagged (`scoped-root`): it matches nothing, since scoped styles are `@scope` and `.card` there is below the root. The quick fix writes `:scope.card`.
+
+## 0.6.0
+
+- `props()`, `model()` and `events()` in a plain `<script>`, typed with JSDoc (`/** @type {{ name: string }} */`), are understood: their type errors show for the component and where it's used, as with `<script lang="ts">`.
+- Exporting a value from a component's `<script>` says why it can't, and where it goes instead: a `.ts` module the component imports (a type can still be exported).
+- The `component`, `island`, `field` and `page-data` snippets declare their inputs in the script form (`props()`, `model()` in `<script lang="ts">`). The `@input` and `@model` snippets stay for components without a script.
 - Hover on `$event` shows the event itself (`PointerEvent & { … currentTarget: HTMLButtonElement }`), and type errors name it, instead of an internal `__cl_Event<…>` type.
 - `effect()` in a component's script needs no import, like `state()` and `derived()`: no more "Cannot find name 'effect'".
 

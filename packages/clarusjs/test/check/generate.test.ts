@@ -311,7 +311,7 @@ test('#455 review: any function parameter in a fill (a rest) and any slot data n
   expect(check({ 'src/components/list.tscl': list, 'src/pages/index.tscl': page("@slot('row', { item } = {}) {<b>{{ item }}</b>}") })).toEqual([
     expect.stringMatching(/^src\/pages\/index\.tscl:2:\d+ Type '\{\}' is missing the following properties/),
   ])
-})
+}, 30_000) // runs the type checker twice (~1 s alone; over 5 s when the whole suite runs side by side)
 
 test('#472: a fill\'s names are typed by what the child\'s <slot> passes', () => {
   const list = '@input rows: { id: number; name: string }[]\n<ul>@for (r of rows; track r.id) {<li><slot name="row" [item]="r" [index]="$index">{{ r.name }}</slot></li>}</ul>\n<slot [count]="rows.length" />\n'

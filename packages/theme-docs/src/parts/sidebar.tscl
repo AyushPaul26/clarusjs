@@ -9,6 +9,7 @@
   or the search box: the header has one on phones), and a row of links at the bottom.
 --}}
 @import groupIcon from './icon.tscl'
+@import versionMenu from './version-menu.tscl'
 <script lang="ts">
   import { groupsOf, sectionKey } from '../nav.ts'
   import type { ThemeConfig } from '../nav.ts'
@@ -73,6 +74,7 @@
       >
     </button>
   }
+  @if (props.config.versions) {<versionMenu [versions]="props.config.versions" [path]="props.path" />}
   <slot name="top"></slot>
   @for (group of groupsOf(props.config.sections, props.path); track group.title) {
     <details

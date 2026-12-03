@@ -41,17 +41,17 @@ test('a base is respected; client routes have no anchors to check; links under t
 
 // A whole build: problems name the page's source file and line.
 import { symlinkSync } from 'node:fs'
-import { createBuilder } from 'vite'
+import { createBuilder, type Plugin } from 'vite'
 import clarusjs, { type ClarusOptions } from '../src/vite/plugin.ts'
 
-async function build(pages: Record<string, string>, options: ClarusOptions = {}) {
+async function build(pages: Record<string, string>, options: ClarusOptions = {}, others: Plugin[] = []) {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-links-build-'))
   for (const [path, text] of Object.entries(pages)) { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
   mkdirSync(resolve(root, 'node_modules'))
   symlinkSync(resolve(import.meta.dirname, '..'), resolve(root, 'node_modules/clarusjs'), 'junction')
   const warnings: string[] = []
   const logger = { info() {}, warn: (m: string) => warnings.push(m), warnOnce() {}, error() {}, clearScreen() {}, hasErrorLogged: () => false, hasWarned: false }
-  await (await createBuilder({ root, configFile: false, customLogger: logger, plugins: [clarusjs(options)] })).buildApp()
+  await (await createBuilder({ root, configFile: false, customLogger: logger, plugins: [...others, clarusjs(options)] })).buildApp()
   return warnings
 }
 
@@ -65,6 +65,24 @@ test('vite build: a missing anchor is a warning; strict makes it an error; level
   expect((await build(pages)).join('\n')).toMatch(/src\/pages\/index\.tscl:1: no #tpo on \/guide \(did you mean #top\?\)/)
   await expect(build(pages, { links: { strict: true } })).rejects.toThrow(/no #tpo on \/guide/)
   expect((await build(pages, { links: { anchors: 'off' } })).join('\n')).not.toContain('#tpo')
+}, 60_000)
+
+test('vite build: links.ignore leaves paths another build serves unchecked (archived docs under /v0.19/)', async () => {
+  // Root-relative, relative to the page (v0.19/guide on / is /v0.19/guide), and the version's root without its slash
+  const pages = { 'src/pages/index.tscl': '<a href="/v0.19/guide">0.19</a>\n<a href="v0.19/guide">0.19</a>\n<a href="/v0.19">0.19</a>\n<a href="/v0.190">typo</a>\n<a href="/gide">typo</a>', 'src/pages/guide.tscl': '<h1>Guide</h1>' }
+  const err = await build(pages, { links: { ignore: ['/v0.19/'] } }).then(() => '', (e: Error) => e.message)
+  expect(err).not.toMatch(/no page at \/v0\.19(\/|\s)/)
+  expect(err).toContain('no page at /gide')
+  expect(err).toContain('no page at /v0.190')
+  expect(err).not.toContain('/v0.19/guide')
+}, 60_000)
+
+test('vite build: another plugin adds to links.ignore through its api (a docs theme\'s archived versions)', async () => {
+  const pages = { 'src/pages/index.tscl': '<a href="/v0.19/guide">0.19</a>\n<a href="/gide">typo</a>' }
+  const theme: Plugin = { name: 'theme', api: { clarusLinksIgnore: () => ['/v0.19/'] } }
+  const err = await build(pages, {}, [theme]).then(() => '', (e: Error) => e.message)
+  expect(err).toContain('no page at /gide')
+  expect(err).not.toContain('/v0.19/guide')
 }, 60_000)
 
 test('malformed escapes, directories and an absolute base', () => {

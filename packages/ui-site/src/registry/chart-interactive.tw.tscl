@@ -1,22 +1,31 @@
 {{-- Interactive chart, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as chart-interactive.tscl.
      Copy it into src/components/ui/ as chart-interactive.tscl. --}}
 @import uiChart from './chart.tscl'
-@import type { Series } from './chart-geometry.ts'
-@input label: string
-@input labels: string[]
-@input series: Series[]
-@input type: 'area' | 'line' | 'bar' = 'area'
-@input height: number = 240
-@input ranges: { label: string; last: number }[] = []
 
-<script>
-  let last = state(ranges[0]?.last ?? labels.length)
+<script lang="ts">
+  import type { Series } from './chart-geometry.ts'
+  const props = props<{
+    /** Names the chart for screen readers. */
+    label: string
+    /** The x-axis labels, one per point. */
+    labels: string[]
+    /** The data: each a name and one value per label. */
+    series: Series[]
+    /** How it's drawn: area, line or bar. */
+    type?: 'area' | 'line' | 'bar'
+    /** Its height in px. */
+    height?: number
+    /** Buttons that show only the last N points: each a label and N. */
+    ranges?: { label: string; last: number }[]
+  }>(() => ({ type: 'area', height: 240, ranges: [] }))
+
+  let last = state(props.ranges[0]?.last ?? props.labels.length)
   let active = state(-1)
-  const shownLabels = () => labels.slice(-last)
-  const shownSeries = () => series.map((s) => ({ ...s, values: s.values.slice(-last) }))
+  const shownLabels = () => props.labels.slice(-last)
+  const shownSeries = () => props.series.map((s) => ({ ...s, values: s.values.slice(-last) }))
   const count = () => shownLabels().length
   // Where point i sits across the plot, in %: bars are centred in their slot.
-  const at = (i) => (type === 'bar' ? ((i + 0.5) / count()) * 100 : count() === 1 ? 50 : (i / (count() - 1)) * 100)
+  const at = (i) => (props.type === 'bar' ? ((i + 0.5) / count()) * 100 : count() === 1 ? 50 : (i / (count() - 1)) * 100)
   function pick(range) {
     last = range
     active = -1
@@ -25,7 +34,7 @@
     const box = event.currentTarget.querySelector('[data-part="chart-plot"]')?.getBoundingClientRect()
     if (!box || !count()) return
     const f = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
-    active = type === 'bar' ? Math.min(count() - 1, Math.floor(f * count())) : Math.round(f * (count() - 1))
+    active = props.type === 'bar' ? Math.min(count() - 1, Math.floor(f * count())) : Math.round(f * (count() - 1))
   }
   function key(event) {
     const n = count()
@@ -58,9 +67,9 @@
     [&_[data-part=chart-guide][hidden]]:hidden [&_[data-part=chart-tooltip][hidden]]:hidden
   "
 >
-  @if (ranges.length) {
+  @if (props.ranges.length) {
     <div data-part="chart-ranges" role="group" aria-label="Range">
-      @for (r of ranges; track r.last) {
+      @for (r of props.ranges; track r.last) {
         <button type="button" [aria-pressed]="last === r.last ? 'true' : 'false'" (click)="pick(r.last)">
           {{ r.label }}
         </button>
@@ -71,16 +80,16 @@
     data-part="chart-surface"
     tabindex="0"
     role="group"
-    [aria-label]="label + ': the arrow keys read each point'"
+    [aria-label]="props.label + ': the arrow keys read each point'"
     (pointermove)="point($event)"
     (pointerleave)="active = -1"
     (keydown)="key($event)"
   >
-    <uiChart [label]="label" [labels]="shownLabels()" [series]="shownSeries()" [type]="type" [height]="height" />
+    <uiChart [label]="props.label" [labels]="shownLabels()" [series]="shownSeries()" [type]="props.type" [height]="props.height" />
     <div
       data-part="chart-guide"
       [hidden]="active < 0"
-      [style]="'left: ' + at(active) + '%; height: ' + height + 'px'"
+      [style]="'left: ' + at(active) + '%; height: ' + props.height + 'px'"
     ></div>
     <div
       data-part="chart-tooltip"

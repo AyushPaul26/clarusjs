@@ -170,20 +170,41 @@ export function parse(source: string, file: string): ParsedFile {
     return next && /\n/.test(next[0]) ? { text: source.slice(at, close + 2), end: close + 2 } : undefined
   }
   // <script> or <script lang="ts"> (types turned to spaces: the compiler reads JavaScript at the same positions).
+  // The declarations the factories make (props()/model()/events()/context()), into the parse, at the file's positions
+  const declare = (made: ReturnType<typeof factories>, start: number) => {
+    for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}) })
+    for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
+    for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
+    if (made.props) out.props = made.props
+  }
+  const blanked = (code: string, made: ReturnType<typeof factories>) => {
+    for (const [from, to] of made.blank) code = code.slice(0, from) + code.slice(from, to).replace(/[^\n]/g, ' ') + code.slice(to)
+    return code
+  }
   const script = (code: string, start: number, attrs: Attr[]): Script => {
     const lang = attrs.find((a) => a.name === 'lang')
-    if (!lang) return { code, start }
+    if (!lang) {
+      // JavaScript (#734): the factories typed with JSDoc; a script without them is as it was
+      // (only whether a name is there: the reader decides from the syntax, comments and all)
+      if (!/\b(props|model|events|context)\b/.test(code)) return { code, start }
+      try {
+        const made = factories(code, code, { js: true })
+        if (!made.blank.length) return { code, start }
+        declare(made, start)
+        return { code: blanked(code, made), start, factories: made.blank, factoryRefs: made.refs }
+      } catch (e) {
+        if (e instanceof StripError) fail(e.message, start + e.pos)
+        // not JavaScript the factories' reader parses: left to the compiler's own errors, as before
+        return { code, start }
+      }
+    }
     if (lang.kind !== 'static' || !['ts', 'typescript'].includes(String(lang.value))) fail('<script lang> takes "ts"', lang.start)
     try {
       const js = stripTypes(code)
       // props()/model()/events(): the declarations @input, @model and @event make; their statements turn to spaces.
       const made = factories(code, js.code) // defaults read from the JavaScript: 1 as number is 1
-      let jsCode = js.code
-      for (const [from, to] of made.blank) jsCode = jsCode.slice(0, from) + jsCode.slice(from, to).replace(/[^\n]/g, ' ') + jsCode.slice(to)
-      for (const i of made.inputs) out.inputs.push({ ...i, start: start + i.start, nameStart: start + i.nameStart, typeStart: start + i.typeStart, ...(i.defaultStart !== undefined ? { defaultStart: start + i.defaultStart } : {}) })
-      for (const c of made.contexts) out.contexts.push({ ...c, start: start + c.start, nameStart: start + c.nameStart, typeStart: start + c.typeStart, ...(c.defaultStart !== undefined ? { defaultStart: start + c.defaultStart } : {}) })
-      for (const e of made.events) out.events.push({ ...e, start: start + e.start, nameStart: start + e.nameStart, typeStart: start + e.typeStart })
-      if (made.props) out.props = made.props
+      const jsCode = blanked(js.code, made)
+      declare(made, start)
       return { code: jsCode, start, ts: code, typeImports: js.typeImports, typeDecls: js.typeDecls, ...(js.stayingExports.length ? { stayingExports: js.stayingExports } : {}), ...(made.blank.length ? { factories: made.blank, factoryRefs: made.refs } : {}) }
     } catch (e) {
       if (e instanceof StripError) fail(e.message, start + e.pos)

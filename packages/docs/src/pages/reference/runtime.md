@@ -105,10 +105,10 @@ In an island's script, gives a local name to a store (a module-level `state()`).
 ## effect()
 
 ```ts
-effect(fn: () => void): () => void
+effect(fn: () => void | (() => void)): () => void
 ```
 
-Runs `fn` now, and again whenever a signal it read changes.
+Runs `fn` now, and again whenever a signal it read changes. A function `fn` returns is its cleanup: it runs before the next run and when the effect stops, so a timer, a listener or a subscription the run started ends with it. Signals the cleanup reads aren't followed.
 
 ### Returns
 
@@ -124,6 +124,15 @@ A function that stops it. In an island it stops by itself when the island leaves
 ```ts
 effect(() => {
   document.title = `${unread.get()} new messages`
+})
+```
+
+A cleanup: the interval restarts at the new delay, and stops when the island leaves the page.
+
+```ts
+effect(() => {
+  const timer = setInterval(tick, delay.get())
+  return () => clearInterval(timer)
 })
 ```
 
@@ -194,13 +203,27 @@ if (browser) {
 }
 ```
 
+## When cleanups run
+
+Everything an island starts in the browser (a timer, a listener, a subscription) needs stopping when what started it goes. Four ways, each tied to something:
+
+| Cleanup | Runs |
+|---|---|
+| [`onDispose(fn)`](#ondispose) | when the scope it was called in ends: the island leaves the page, or the `@if` branch or `@for` row it's in goes away |
+| the function [`effect()`](#effect)'s callback returns | before each re-run, and when the effect stops |
+| [`effect()`](#effect)'s stop function, as returned | when you call it; an effect also stops by itself with its scope (as `onDispose`) |
+| the function a [`[use]`](/guide/events#on-an-element-use) returns | when its element goes: its `@if` branch closes, its `@for` row is removed, or the island leaves |
+| [`scope(fn)`](#scope)'s returned function | when you call it: it undoes everything created inside (effects, `onDispose` cleanups, nested scopes) |
+
+An island's script already runs in a scope, as does each `@if` branch and `@for` row, so in a component you rarely call `scope()` yourself: `onDispose`, effects and `[use]` are undone with the part of the page they belong to.
+
 ## props() {since=0.20.0}
 
 ```ts
 props<T>(defaults?: () => Partial<T>): Readonly<T>
 ```
 
-The component's inputs, declared in a `<script lang="ts">`: one per member of `T`, with its type and JSDoc. The same as an `@input` line per member.
+The component's inputs, declared in a `<script lang="ts">`: one per member of `T`, with its type and JSDoc. The same as an `@input` line per member. In a plain `<script>`, `T` is the JSDoc `@type` above the statement ([In JavaScript](/guide/inputs#in-javascript)).
 
 ### Parameters
 

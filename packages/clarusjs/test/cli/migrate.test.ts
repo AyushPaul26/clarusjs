@@ -1,6 +1,6 @@
 // clarusjs migrate: directives into the script form. Each case must compile and render as the original did.
 import { expect, test } from 'vitest'
-import { compile } from '../../src/compiler/index.ts'
+import { compile, parse } from '../../src/compiler/index.ts'
 import { migrate } from '../../src/cli/migrate.ts'
 import { importCode } from '../helpers.ts'
 
@@ -61,4 +61,49 @@ test('in an island, @import { … } data stays a directive (a script import woul
   expect(code).toContain("@import { rows } from './data.ts'")
   expect(code).not.toMatch(/^\s*import \{ rows \}/m)
   expect(notes.join('\n')).toMatch(/@import \{ rows \}.*kept/)
+})
+
+test('#734: a component with a JavaScript <script> stays JavaScript: its directives become the factories typed with JSDoc', () => {
+  const src = `/** The person's name. */
+@input name: string
+@input age: number = 0
+/** Whether the details show. */
+@model open: boolean = false
+@event pick: string
+<script>
+  const label = () => name + ' (' + age + ')'
+</script>
+<button (click)="open = !open; emit('pick', name)">{{ label() }}</button>
+`
+  const { code, notes } = migrate(src, 'card.tscl')
+  expect(code).toContain('<script>\n')
+  expect(code).not.toContain('lang="ts"')
+  expect(code).toContain(`  /**
+   * @typedef {object} Props
+   * @property {string} name - The person's name.
+   * @property {number} [age]
+   */
+  /** @type {Props} */
+  const props = props(() => ({ age: 0 }))`)
+  expect(code).toContain(`  /**
+   * Whether the details show.
+   * @type {boolean}
+   */
+  let open = model(() => false)`)
+  expect(code).toContain('  /** @type {{ pick: string }} */\n  const emit = events()')
+  expect(code).toContain("const label = () => props.name + ' (' + props.age + ')'")
+  expect(notes.join('\n')).not.toMatch(/TypeScript/)
+  // The result declares the same API
+  const before = parse(src, 'card.tscl'), after = parse(code, 'card.tscl')
+  expect(after.inputs.map((i) => [i.name, i.type, i.default ?? null, i.model ?? false, i.doc ?? null])).toEqual(before.inputs.map((i) => [i.name, i.type, i.default ?? null, i.model ?? false, i.doc ?? null]))
+  expect(after.events.map((e) => [e.name, e.type])).toEqual(before.events.map((e) => [e.name, e.type]))
+})
+
+test('review (#749): a type with */ stays TypeScript; an existing Props typedef gets a generated name beside it', () => {
+  const terminator = migrate(`@input end: '*/' = '*/'\n<script>\n  let n = state(0)\n</script>\n<p>{{ end }} {{ n }}</p>\n`, 'a.tscl')
+  expect(terminator.code).toContain('<script lang="ts">')
+  expect(terminator.notes.join('\n')).toMatch(/\*\/.*TypeScript/)
+  const clash = migrate(`@input user: string\n<script>\n  /** @typedef {{ x: number }} Props */\n  /** @type {Props} */\n  const point = { x: 1 }\n</script>\n<p>{{ user }} {{ point.x }}</p>\n`, 'b.tscl')
+  expect(parse(clash.code, 'b.tscl').inputs.map((i) => [i.name, i.type])).toEqual([['user', 'string']])
+  expect(clash.code).toMatch(/@typedef \{object\} (?!Props\b)\w+/)
 })

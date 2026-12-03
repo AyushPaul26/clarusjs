@@ -3,37 +3,49 @@
      and disables it (aria-busy); block fills its container; shape round or circle (an icon alone: give it an
      aria-label). An icon goes where you put it in the content, before or after the text. In a button group, its inner
      corners square off. --}}
-@input variant: 'default' | 'secondary' | 'outline' | 'dashed' | 'ghost' | 'destructive' | 'link' = 'default'
-@input size: 'sm' | 'md' | 'lg' = 'md'
-@input type: 'button' | 'submit' | 'reset' = 'button'
-@input disabled: boolean = false
-@input href: string = ''
-@input loading: boolean = false
-@input block: boolean = false
-@input shape: 'default' | 'round' | 'circle' = 'default'
+<script lang="ts">
+  const props = props<{
+    /** Its look: default, secondary, outline, dashed, ghost, destructive or link. */
+    variant?: 'default' | 'secondary' | 'outline' | 'dashed' | 'ghost' | 'destructive' | 'link'
+    /** Its height: sm, md or lg. */
+    size?: 'sm' | 'md' | 'lg'
+    /** The button's type attribute: button, submit (sends its form) or reset. */
+    type?: 'button' | 'submit' | 'reset'
+    /** Can't be used or focused. */
+    disabled?: boolean
+    /** Makes it a link (<a>) to this URL, with the same look. */
+    href?: string
+    /** Shows a spinner and disables it (aria-busy). */
+    loading?: boolean
+    /** Fills the width of its container. */
+    block?: boolean
+    /** Its outline: default, round (pill) or circle (an icon alone; give it an aria-label). */
+    shape?: 'default' | 'round' | 'circle'
+  }>(() => ({ variant: 'default', size: 'md', type: 'button', disabled: false, href: '', loading: false, block: false, shape: 'default' }))
+</script>
 
-@if (href) {
+@if (props.href) {
   <a
-    [href]="href"
+    [href]="props.href"
     data-part="button"
-    [data-variant]="variant"
-    [data-size]="size"
-    [data-block]="block ? 'true' : false"
-    [data-shape]="shape === 'default' ? false : shape"
+    [data-variant]="props.variant"
+    [data-size]="props.size"
+    [data-block]="props.block ? 'true' : false"
+    [data-shape]="props.shape === 'default' ? false : props.shape"
     ><slot
   /></a>
 } @else {
   <button
-    [type]="type"
+    [type]="props.type"
     data-part="button"
-    [data-variant]="variant"
-    [data-size]="size"
-    [data-block]="block ? 'true' : false"
-    [data-shape]="shape === 'default' ? false : shape"
-    [aria-busy]="loading ? 'true' : false"
-    [disabled]="disabled || loading"
+    [data-variant]="props.variant"
+    [data-size]="props.size"
+    [data-block]="props.block ? 'true' : false"
+    [data-shape]="props.shape === 'default' ? false : props.shape"
+    [aria-busy]="props.loading ? 'true' : false"
+    [disabled]="props.disabled || props.loading"
   >
-    @if (loading) {<span data-part="button-spinner" aria-hidden="true"></span>}<slot />
+    @if (props.loading) {<span data-part="button-spinner" aria-hidden="true"></span>}<slot />
   </button>
 }
 

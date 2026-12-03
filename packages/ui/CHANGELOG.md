@@ -1,5 +1,48 @@
 # @clarusjs/ui
 
+## 0.5.0
+
+### Minor Changes
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`be1ad90`](https://github.com/forinda/clarusjs/commit/be1ad90ad7339864b2db65ef9cdf7bbaf7b992b8) Thanks [@forinda](https://github.com/forinda)! - Styles for the autocomplete: the field's control with the combobox's list below.
+
+- [#716](https://github.com/forinda/clarusjs/pull/716) [`cd8cebf`](https://github.com/forinda/clarusjs/commit/cd8cebf2ce62c08a6b95afd3d452bc37169b3a9c) Thanks [@forinda](https://github.com/forinda)! - Styles for the checkbox group: a fieldset with its legend, the "all" box set off from the others by a rule.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`cd0f84b`](https://github.com/forinda/clarusjs/commit/cd0f84b7e006fce80b0490bea4e3fb1168c65c86) Thanks [@forinda](https://github.com/forinda)! - Styles for the date and time fields (segments in one control, the focused one highlighted, 24px targets), and for the context menu (no iOS long-press callout over what it holds).
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`b1481b5`](https://github.com/forinda/clarusjs/commit/b1481b5012e5da7a692d340e50566fa87f4e5a8a) Thanks [@forinda](https://github.com/forinda)! - Logical properties where a side mattered ([#689](https://github.com/forinda/clarusjs/issues/689)), so `dir="rtl"` mirrors the styles: toggle group joins, the switch's thumb (now moved by `inset-inline-start`), chips' padding, the virtual grid's cell borders, the sidebar, and the toast region's corner and stripes.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`a68b830`](https://github.com/forinda/clarusjs/commit/a68b830e7dc67add9cbbfa90531b0c69a4c2d1a5) Thanks [@forinda](https://github.com/forinda)! - Styles for drag and drop: grab cursors and no touch scrolling on items, a lifted grabbed item, an outlined zone under it, a line where it would land.
+
+- [#718](https://github.com/forinda/clarusjs/pull/718) [`3ac8b12`](https://github.com/forinda/clarusjs/commit/3ac8b12df83d7a6853f593f04661a7ea468f3e17) Thanks [@forinda](https://github.com/forinda)! - Styles for the fieldset: a bordered group with the legend on its border, the error colour when a field inside is invalid, dimmed when disabled.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`80b8de7`](https://github.com/forinda/clarusjs/commit/80b8de79862e0cdd3d1c6d9c0f65d32b5af18e7a) Thanks [@forinda](https://github.com/forinda)! - Styles for the form error summary: edged in the danger colour, its links underlined in it.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`0d333f5`](https://github.com/forinda/clarusjs/commit/0d333f531c5cad25a74d2cb0e0744ec408473c08) Thanks [@forinda](https://github.com/forinda)! - Styles for the menubar: its menus' triggers in a row, quiet until hovered or open.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`2b466e6`](https://github.com/forinda/clarusjs/commit/2b466e6806e62c155b56438f459c9737d93e8848) Thanks [@forinda](https://github.com/forinda)! - Styles for the navigation menu: links and triggers in a row, a moving indicator under the open one, panels under the bar.
+
+- [#715](https://github.com/forinda/clarusjs/pull/715) [`aa40446`](https://github.com/forinda/clarusjs/commit/aa4044687ac6e0faa5eb3b6cebad3cb9902abe32) Thanks [@forinda](https://github.com/forinda)! - Styles for the number field: one bordered control with − and + around the input, its focus ring on the group, the browser's own spin buttons hidden, and the formatted reading below.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`33b0baa`](https://github.com/forinda/clarusjs/commit/33b0baa370343a252076b0adbf3747b874dadce4) Thanks [@forinda](https://github.com/forinda)! - Styles for the preview card: a popover card beside a dotted-underlined link.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`d2a886e`](https://github.com/forinda/clarusjs/commit/d2a886ea0065727e0d2959611bc66b9447544bde) Thanks [@forinda](https://github.com/forinda)! - Styles for the sortable list: rows as cards in a column.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`b2c4a13`](https://github.com/forinda/clarusjs/commit/b2c4a13c8e086e46a6c1b7dd652bd01ff2f3a5b1) Thanks [@forinda](https://github.com/forinda)! - Styles for swipe: `touch-action` along the other axis, a slide back when let go short, a grabbing cursor while swiped.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`b85b3cd`](https://github.com/forinda/clarusjs/commit/b85b3cd7bad2e6db47298502a82f72a6eccef478) Thanks [@forinda](https://github.com/forinda)! - Styles for the toolbar: its controls in a row or a column, quiet buttons and links, separators between groups.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`9bca556`](https://github.com/forinda/clarusjs/commit/9bca556b6e4d001c3859082983e9e9f83783e811) Thanks [@forinda](https://github.com/forinda)! - Styles for the virtual grid: a scrolling box of fixed-height rows of cells, a sticky header row, a focused cell outlined.
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`1470a44`](https://github.com/forinda/clarusjs/commit/1470a44dff62773f40290134ad0074dd1ea1fcc1) Thanks [@forinda](https://github.com/forinda)! - Above the on-screen keyboard: a bottom sheet sits on `--ui-keyboard-inset`, a side sheet stops above it, a modal dialog centres in the space left and toasts rise with it (0 without `keyboardInset()`, so nothing changes until it runs).
+
+- [#725](https://github.com/forinda/clarusjs/pull/725) [`857f912`](https://github.com/forinda/clarusjs/commit/857f912b256116b2f7d61345542554dfe40076fb) Thanks [@forinda](https://github.com/forinda)! - Styles for the virtual list: a scrolling box of rows divided by lines, a focused row outlined inside it.
+
+### Patch Changes
+
+- Updated dependencies [[`be1ad90`](https://github.com/forinda/clarusjs/commit/be1ad90ad7339864b2db65ef9cdf7bbaf7b992b8), [`cd8cebf`](https://github.com/forinda/clarusjs/commit/cd8cebf2ce62c08a6b95afd3d452bc37169b3a9c), [`34a6c80`](https://github.com/forinda/clarusjs/commit/34a6c80fde7814e30520361dfc86e8c4e33d8284), [`cd0f84b`](https://github.com/forinda/clarusjs/commit/cd0f84b7e006fce80b0490bea4e3fb1168c65c86), [`b1481b5`](https://github.com/forinda/clarusjs/commit/b1481b5012e5da7a692d340e50566fa87f4e5a8a), [`edd74b7`](https://github.com/forinda/clarusjs/commit/edd74b7c3426e0720bb66af03d7c087b3aeed277), [`a68b830`](https://github.com/forinda/clarusjs/commit/a68b830e7dc67add9cbbfa90531b0c69a4c2d1a5), [`3ac8b12`](https://github.com/forinda/clarusjs/commit/3ac8b12df83d7a6853f593f04661a7ea468f3e17), [`80b8de7`](https://github.com/forinda/clarusjs/commit/80b8de79862e0cdd3d1c6d9c0f65d32b5af18e7a), [`0d333f5`](https://github.com/forinda/clarusjs/commit/0d333f531c5cad25a74d2cb0e0744ec408473c08), [`2b466e6`](https://github.com/forinda/clarusjs/commit/2b466e6806e62c155b56438f459c9737d93e8848), [`aa40446`](https://github.com/forinda/clarusjs/commit/aa4044687ac6e0faa5eb3b6cebad3cb9902abe32), [`33b0baa`](https://github.com/forinda/clarusjs/commit/33b0baa370343a252076b0adbf3747b874dadce4), [`d2a886e`](https://github.com/forinda/clarusjs/commit/d2a886ea0065727e0d2959611bc66b9447544bde), [`b2c4a13`](https://github.com/forinda/clarusjs/commit/b2c4a13c8e086e46a6c1b7dd652bd01ff2f3a5b1), [`b85b3cd`](https://github.com/forinda/clarusjs/commit/b85b3cd7bad2e6db47298502a82f72a6eccef478), [`243f9a4`](https://github.com/forinda/clarusjs/commit/243f9a48c50c7cb6a434f86fc93521fdf7ce50fb), [`b2b3439`](https://github.com/forinda/clarusjs/commit/b2b3439629fdcc3a46317794a7d6d7521948e514), [`9bca556`](https://github.com/forinda/clarusjs/commit/9bca556b6e4d001c3859082983e9e9f83783e811), [`1470a44`](https://github.com/forinda/clarusjs/commit/1470a44dff62773f40290134ad0074dd1ea1fcc1), [`857f912`](https://github.com/forinda/clarusjs/commit/857f912b256116b2f7d61345542554dfe40076fb)]:
+  - @clarusjs/ui-primitives@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes

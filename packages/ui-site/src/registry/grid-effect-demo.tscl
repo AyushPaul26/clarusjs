@@ -20,7 +20,7 @@
 </div>
 
 <style scoped>
-  .demos {
+  :scope.demos {
     display: grid;
     gap: 12px;
   }

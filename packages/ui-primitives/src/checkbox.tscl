@@ -2,12 +2,20 @@
   Checkbox (#465): a native checkbox inside its label. Bind it two ways: <checkbox label="I agree" [(checked)]="agreed" />.
   data-checked and data-disabled on the label are for styling.
 --}}
-@input label: string
-@input name: string = ''
-@input disabled: boolean = false
-@model checked: boolean = false
+<script lang="ts">
+  const props = props<{
+    /** The checkbox's label. */
+    label: string
+    /** Sends the value with a form, under this name. */
+    name?: string
+    /** Can't be used or focused. */
+    disabled?: boolean
+  }>(() => ({ name: '', disabled: false }))
+  /** Whether it's checked, bound two ways with [(checked)]. */
+  let checked = model<boolean>(() => false)
+</script>
 
-<label data-part="checkbox" [data-checked]="checked ? '' : false" [data-disabled]="disabled ? '' : false">
-  <input type="checkbox" [name]="name || false" [disabled]="disabled" [(checked)]="checked" />
-  <span data-part="label">{{ label }}</span>
+<label data-part="checkbox" [data-checked]="checked ? '' : false" [data-disabled]="props.disabled ? '' : false">
+  <input type="checkbox" [name]="props.name || false" [disabled]="props.disabled" [(checked)]="checked" />
+  <span data-part="label">{{ props.label }}</span>
 </label>

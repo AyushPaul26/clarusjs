@@ -17,6 +17,8 @@ type Options = {
   base: string
   /** site.url: absolute links to the site itself are checked like internal ones. */
   site?: string
+  /** Path prefixes another build serves ('/v1/'), without the base: links into them, as resolved, go unchecked. */
+  ignore?: string[]
 }
 
 // A stray % is kept as written, as routeToFile does, instead of failing the build with a URIError.
@@ -91,6 +93,7 @@ export function checkLinks(options: Options): LinkIssue[] {
       }
       let path = trim(decode(url.pathname.slice(base.length - 1)) || '/')
       if (path.endsWith('/index.html')) path = trim(path.slice(0, -'index.html'.length))
+      if (options.ignore?.some((p) => path.startsWith(p) || `${path}/` === p)) continue
       const anchor = decode(url.hash.slice(1))
       const isPage = routes.has(path)
       const exists = isPage || serverPatterns.some((re) => re.test(path)) || isFile(resolve(outDir, `.${path}`)) // a directory without a page is a 404

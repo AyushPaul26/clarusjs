@@ -1,8 +1,14 @@
 {{-- Menu item (#465): one choice in a <menu-list>; its value goes to the menu's (select). data-menu names its menu. --}}
 @context menu: { id: string }
-@input value: string
-@input disabled: boolean = false
+<script lang="ts">
+  const props = props<{
+    /** What the menu's (select) event sends when it's chosen. */
+    value: string
+    /** Can't be chosen. */
+    disabled?: boolean
+  }>(() => ({ disabled: false }))
+</script>
 
-<button type="button" role="menuitem" tabindex="-1" [data-value]="value" [data-menu]="menu.id" [aria-disabled]="disabled ? 'true' : false" data-part="menu-item">
+<button type="button" role="menuitem" tabindex="-1" [data-value]="props.value" [data-menu]="menu.id" [aria-disabled]="props.disabled ? 'true' : false" data-part="menu-item">
   <slot />
 </button>

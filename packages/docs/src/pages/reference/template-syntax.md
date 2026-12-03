@@ -11,12 +11,15 @@ description: "Every directive and binding in .tscl templates, on one page."
 
 | Syntax | What it does | Guide |
 |---|---|---|
-| `@input name: Type = default` | a typed input | [Inputs](/guide/inputs) |
-| `@model name: Type = default` | an input the parent binds two ways (`[(name)]`) | [Forms](/guide/forms) |
-| `@event name: Type`, `emit('name', value)` | an event the component sends its parent, and sending it | [Events](/guide/events#from-a-child-island-to-its-parent) |
-| `@context name: Type = default` | read a value a component around this one provides (components without a script; islands use `context()`) | [Context](/guide/context) |
-| `provide(key, value)` (script) | provide a value to the components inside this one, by name or [typed key](/reference/runtime#contextkey) | [Context](/guide/context#providing) |
-| `props<T>()`, `model<T>()`, `events<T>()`, `context(key)` (`<script lang="ts">`) | the component's inputs, two-way input, events and context, declared in the script | [Runtime reference](/reference/runtime#props) |
+| `props<T>()` (`<script lang="ts">`) | the component's typed inputs, by name (`const { a, b = 1 } = props<T>()`) or as `props.a` | [Inputs](/guide/inputs) |
+| `model<T>(default?)` (`<script lang="ts">`) | an input the parent binds two ways (`[(name)]`), named like its variable | [Forms](/guide/forms#field-components) |
+| `events<T>()`, `emit('name', value)` (`<script lang="ts">`) | the events the component sends its parent, and sending one | [Events](/guide/events#from-a-child-island-to-its-parent) |
+| `context(key, fallback?)` (`<script lang="ts">`) | read a value a component around this one provides, by [typed key](/reference/runtime#contextkey) | [Context](/guide/context#reading) |
+| `provide(key, value)` (script) | provide a value to the components inside this one, by typed key or name | [Context](/guide/context#providing) |
+| `@input name: Type = default` | an input, without a script (the same input as `props<T>()`'s) | [Inputs](/guide/inputs#without-a-script) |
+| `@model name: Type = default` | a two-way input, without a script | [Forms](/guide/forms#without-a-script) |
+| `@event name: Type` | an event, without a script (sent with `emit()` from a JavaScript `<script>`) | [Events](/guide/events#without-a-script) |
+| `@context name: Type = default` | read a context by name, without a script (not in islands) | [Context](/guide/context#without-a-script) |
 | `@extends input` {since=0.16.0} | the component stands for that element: its attributes, typed, land on its root (a declared input takes its name instead; the root's own attribute wins) | [Components](/guide/components#a-component-that-stands-for-an-element-extends) |
 | `@layout none` | a page without its folder and config layouts | [Layouts](/guide/layouts#folder-layouts) |
 | `@import name from './x.tscl'` | use a component | [Components](/guide/components) |
@@ -24,7 +27,8 @@ description: "Every directive and binding in .tscl templates, on one page."
 | `@import type { T } from './x'` | import types for inputs | [Inputs](/guide/inputs) |
 | `{{ expr }}` | print a value, escaped | [Holes](/guide/holes) |
 | `[name]="expr"`, `name="a {{ b }}"` | bind an attribute or a component input | [Attributes](/guide/attributes) |
-| `(event)="handler"` | handle an event (islands); on a component, its `@event` (`$event`, `$info`) | [Events](/guide/events) |
+| `[use]="fn"`, `[use]="[a, b]"` | run `fn(element)` in the browser once the island attaches; the function it returns runs when the element goes | [Events](/guide/events#on-an-element-use) |
+| `(event)="handler"` | handle an event (islands); on a component, one of its events (`$event`, `$info`) | [Events](/guide/events) |
 | `@if (a) { } @else if (b) { } @else { }` | conditional branches | [Conditionals](/guide/conditionals) |
 | `@for (x of xs; track x.id) { } @empty { }` | repeat content | [Lists](/guide/lists) |
 | `@for (x of xs; track x.id; let i = $index) { }` | name a row's `$index` (or `$count`, `$first`…) for a nested loop | [Lists](/guide/lists#nested-loops) |

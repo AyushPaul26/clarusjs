@@ -1,4 +1,9 @@
 {{-- Opens the dialog whose id is `target`, as a modal (command="show-modal"): no JavaScript. --}}
-@input target: string
+<script lang="ts">
+  const props = props<{
+    /** The id of the dialog it opens. */
+    target: string
+  }>()
+</script>
 
-<button type="button" [commandfor]="target" command="show-modal" aria-haspopup="dialog" data-part="trigger"><slot /></button>
+<button type="button" [commandfor]="props.target" command="show-modal" aria-haspopup="dialog" data-part="trigger"><slot /></button>

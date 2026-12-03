@@ -1,8 +1,13 @@
 {{-- Input group: a field with text or icons before (start) and after (end) it, as one box. variant as Input's:
      outline (the default), filled, borderless or underlined; it turns red when its input is aria-invalid. --}}
-@input variant: 'outline' | 'filled' | 'borderless' | 'underlined' = 'outline'
+<script lang="ts">
+  const props = props<{
+    /** Its look: outline, filled, borderless or underlined. */
+    variant?: 'outline' | 'filled' | 'borderless' | 'underlined'
+  }>(() => ({ variant: 'outline' }))
+</script>
 
-<div data-part="input-group" [data-variant]="variant === 'outline' ? false : variant">
+<div data-part="input-group" [data-variant]="props.variant === 'outline' ? false : props.variant">
   <span data-part="input-group-start"><slot name="start" /></span><slot /><span data-part="input-group-end"
     ><slot name="end"
   /></span>

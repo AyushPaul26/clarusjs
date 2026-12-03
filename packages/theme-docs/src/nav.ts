@@ -25,7 +25,7 @@ export type Heading = { id: string; text: string; level: number }
  * What a site's layout passes to a theme's `layout.tscl`: the contract a theme implements (#362). `config` and
  * `title` always; the rest optional, with the defaults the docs theme uses. A theme's layout also has the slots
  * `sidebar-top`, `sidebar-bottom`, `content-top`, `content-bottom` and `footer`, beside its default one.
- * @see https://clarusjs.com/guide/writing-a-theme
+ * @see https://clarusjs.com/docs-sites/writing-a-theme
  */
 export type LayoutInputs = {
   config: ThemeConfig
@@ -53,6 +53,11 @@ export type ThemeConfig = {
   social?: readonly Social[]
   /** Text links at the bottom of the phone drawer, before the social links (Reference, Releases…) (#370). */
   menuLinks?: readonly { label: string; href: string }[]
+  /**
+   * Links in the header after the section links, from 700px wide (the phone drawer has `menuLinks`): the project's
+   * other sites, such as its docs and its component gallery. Shown with ↗.
+   */
+  links?: readonly { label: string; href: string }[]
   /**
    * "Edit this page": a pattern where `:file` is the page's source file under src/pages (`guide/start.md`, found in
    * `pages`), or a function of the route (the page's source route, for dynamic pages). None without it.
@@ -82,6 +87,26 @@ export type ThemeConfig = {
   viewTransitions?: boolean
   /** The site footer's text. */
   footer?: string
+  /**
+   * Versioned docs: a version menu at the top of the sidebar, and links into archived versions load their pages. Pass
+   * `import versions from 'virtual:theme-docs/versions'` (themeDocs({ versions }) serves it; null without the option).
+   * @see https://clarusjs.com/docs-sites/versioned-docs
+   */
+  versions?: Versions | null
+}
+
+/** The version menu's data, as themeDocs({ versions }) serves it. */
+export type Versions = {
+  /** The live docs' version, as shown ('v0.20.0'). */
+  current: string
+  /** The archived versions served, newest first (version '0.19' is at /v0.19/), with the tag each was built from. */
+  archived: readonly { version: string; tag: string }[]
+  /** More rows at the end of the menu. */
+  links: readonly { label: string; href: string }[]
+  /** At most this many archived versions in the menu; the rest through `all`. */
+  menu?: number
+  /** A page listing every version: an "All versions" row in the menu. */
+  all?: string
 }
 
 const none: Item = { title: '', href: '' }

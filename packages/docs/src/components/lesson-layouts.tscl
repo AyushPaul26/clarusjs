@@ -1,4 +1,4 @@
-{{-- A picture of the four lesson layouts (guide/docs-theme): a step's text and code beside each other, or in reading order.
+{{-- A picture of the four lesson layouts (docs-sites/lessons): a step's text and code beside each other, or in reading order.
   Drawn with boxes, so it can't fall behind the theme the way a screenshot would. Static. --}}
 <div class="lesson-layouts">
   <figure class="ll-split">
@@ -36,7 +36,7 @@
 </div>
 
 <style scoped>
-  .lesson-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
+  :scope.lesson-layouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 16px 0; }
   figure { margin: 0; }
   .ll-page { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--rule); border-radius: 8px; min-height: 150px; align-content: start; }
   .ll-split .ll-page { grid-template-columns: 1fr 1fr; }

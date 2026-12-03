@@ -1,15 +1,20 @@
 {{-- Tab (#465): one tab inside <tab-list>; [value] names the <tab-panel> it shows. Selected state comes from <tabs>. --}}
 @context tabs: { id: string; value: string }
-@input value: string
+<script lang="ts">
+  const props = props<{
+    /** Its value: names the <tab-panel> it shows and is what <tabs>' value becomes when it's selected. */
+    value: string
+  }>()
+</script>
 
 <button
   type="button"
   role="tab"
-  [id]="tabs.id + '-tab-' + value"
-  [aria-controls]="tabs.id + '-panel-' + value"
-  [aria-selected]="value === tabs.value ? 'true' : 'false'"
-  [tabindex]="value === tabs.value ? 0 : -1"
-  [data-value]="value"
+  [id]="tabs.id + '-tab-' + props.value"
+  [aria-controls]="tabs.id + '-panel-' + props.value"
+  [aria-selected]="props.value === tabs.value ? 'true' : 'false'"
+  [tabindex]="props.value === tabs.value ? 0 : -1"
+  [data-value]="props.value"
   data-part="tab"
 >
   <slot />

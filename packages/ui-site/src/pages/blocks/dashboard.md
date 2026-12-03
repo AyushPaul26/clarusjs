@@ -44,6 +44,6 @@ layout: "/src/layouts/wide.tscl"
 
 ## Use it
 
-Copy `dashboard.tscl` into `src/pages/`, `dashboard-table.tscl`, `stat-card.tscl` and `data.ts` beside it, and the components under Code into `src/components/ui/`. Put `SIDEBAR_SCRIPT` from `@clarusjs/ui-primitives` in your `<head>` (for example `head.tags` in `vite.config.ts`), so a collapsed sidebar stays collapsed on load. Replace the data in `data.ts` with yours: `stats` for the cards, `visitors` for the chart, `rows` for the table; the table sorts, filters and pages them with [Data table](/components/data-table)'s helpers, which work on any rows.
+Copy `dashboard.tscl` into `src/pages/`, `dashboard-table.tscl`, `stat-card.tscl` and `data.ts` beside it, and the components under Code into `src/components/ui/`. Put `SIDEBAR_SCRIPT` from `@clarusjs/ui-primitives` in your `<head>` (in `transformHead` in `src/head.ts`, as an inline `<script>`; not in `vite.config.ts`, which Node loads without compiling the package's TypeScript), so a collapsed sidebar stays collapsed on load. Replace the data in `data.ts` with yours: `stats` for the cards, `visitors` for the chart, `rows` for the table; the table sorts, filters and pages them with [Data table](/components/data-table)'s helpers, which work on any rows.
 
 <needs name="dashboard" />

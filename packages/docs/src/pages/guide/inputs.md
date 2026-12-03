@@ -2,20 +2,103 @@
 title: "Inputs"
 group: "Templates"
 order: 2
-description: "Typed inputs with @input, defaults, types imported with @import type, and local types with @type and @interface."
+description: "Declare what a component receives with props<T>() in its script: typed, documented, with defaults. Or with @input, without a script."
 ---
 
 # Inputs
 
-<p class="lead"><code>@input</code> declares what a component receives, with a TypeScript type and an optional default.</p>
+<p class="lead">A component declares what it receives in its script, with <code>props&lt;T&gt;()</code>: one input per member of a TypeScript type, with its JSDoc and defaults.</p>
 
-```tscl
+::: code-group
+```tscl [TypeScript]
+<script lang="ts">
+  import type { User } from '../domain/user'
+  const { user, size = 'sm' } = props<{ user: User; size?: 'sm' | 'lg' }>()
+</script>
+
+<p class="{{ size }}">{{ user.name }}</p>
+```
+```tscl [JavaScript]
+<script>
+  /**
+   * @typedef {object} Props
+   * @property {{ name: string }} user - Whose card it is.
+   * @property {'sm' | 'lg'} [size]
+   */
+  /** @type {Props} */
+  const { user, size = 'sm' } = props()
+</script>
+
+<p class="{{ size }}">{{ user.name }}</p>
+```
+```tscl [Without a script]
 @import type { User } from '../domain/user'
 @input user: User
 @input size: 'sm' | 'lg' = 'sm'
 
 <p class="{{ size }}">{{ user.name }}</p>
 ```
+:::
+
+- **By name:** `const { user, size = 'sm' } = props<T>()` declares the inputs and reads them as `user` and `size`. They stay up to date when the parent passes new values: the compiler binds the names. Each name is the prop's own (no renaming, no `...rest`).
+- **Or as one object:** `const props = props<T>(() => ({ size: 'sm' }))` reads them as `props.user` and `props.size`, also always current. The defaults are a function returning them.
+- **Defaults:** only optional members take one, in the pattern or in the callback, not both for one prop. A default for a required prop, or for one that doesn't exist, is an error. An input with a default is optional for the parent.
+- **The type** is written inline or declared in the script, as an `interface` or object type: the compiler reads its members. Its members can use any type, imported ones too (`import type`). The type itself can't be imported, and the error says so.
+
+`clarusjs check` verifies every use of a component, in `.tscl` and Markdown pages, against its inputs.
+
+## Documenting inputs {since=0.20.0}
+
+A `/** … */` comment on a member documents that input, as JSDoc does in TypeScript. Editors show it on hover and in completion, inside the component and wherever it's used, so the people using a component see what a prop is for, not only its type:
+
+```tscl
+<script lang="ts">
+  interface Props {
+    /** The person's name, as shown on the card. */
+    name: string
+    /**
+     * Age in years.
+     * @default 0
+     */
+    age?: number
+  }
+  const { name, age = 0 } = props<Props>()
+</script>
+```
+
+The comment is for editors and `clarusjs check`; it never reaches the page.
+
+## Writing back and sending
+
+A component's script declares the rest of its API the same way, one factory each:
+
+- **`model<T>(default?)`:** a two-way input, written back to the parent: `let open = model<boolean>(() => false)` is bound by a parent with `[(open)]`. See [Forms](./forms.md).
+- **`events<T>()`:** what it sends its parent: `const emit = events<{ pick: string }>()`, then `emit('pick', id)`. See [Events](./events.md).
+- **`context(key)`:** a value a component around it provides. See [Context](./context.md).
+
+## In JavaScript {since=0.21.0}
+
+In a plain `<script>`, the same factories are typed with JSDoc, as checked JavaScript is (the second tab at the top of this page). The type is the `@type` above the statement, written inline or naming a `@typedef` in the script:
+
+```tscl
+<script>
+  /** @typedef {{ name: string, size?: 'sm' | 'lg' }} Props */
+  /** @type {Props} */
+  const props = props(() => ({ size: 'sm' }))
+</script>
+```
+
+- **`@typedef {object}` with `@property` lines** documents each prop: the text after the name (`- Whose card it is.`) is its JSDoc, shown on hover and in API tables. `[name]` makes it optional.
+- **`@typedef {{ … }}`** or an inline `@type {{ … }}` is the shorter form, without a description per prop.
+- **Types from a `.ts` file:** an inline `import()` type (`@property {import('../domain/user').User} user`), or a JSDoc `@import` tag above the declaration: `/** @import { User } from '../domain/user' */`, then `{{ user: User }}`.
+- **Destructured, the pattern names the props:** `const { title, level = 2 } = props()` needs no type at all (they're `any`, and `level` optional).
+- `model()` takes its type the same way (`/** @type {boolean} */` above `let open = model(() => false)`), and `events()` needs one: `/** @type {{ pick: string }} */` above `const emit = events()`.
+
+They're the same inputs, typed the same way: `clarusjs check` reports a wrong type inside the component and from its parents. [`clarusjs migrate`](/reference/cli#clarusjs-migrate) keeps a JavaScript component JavaScript, and writes this form.
+
+## Without a script
+
+A component with no script declares its inputs with `@input` lines at the top of the file, as in the last tab at the top of this page. They're the same inputs: a parent can't tell the two forms apart, and both forms are stable syntax.
 
 An input's type and default can span lines while a bracket is open, and function types keep their `=>`:
 
@@ -28,38 +111,7 @@ An input's type and default can span lines while a bracket is open, and function
 @input format: (n: number) => string = (n) => n.toFixed(2)
 ```
 
-An input with a default is optional. `@import type` brings in types for inputs; it is erased from the compiled output. `clarusjs check` verifies every use of a component, in `.tscl` and Markdown pages, against its inputs.
-
-## In the script: props, model and events {since=0.20.0}
-
-In a `<script lang="ts">`, a component can declare what it receives, what it writes back and what it sends with three factories, one concern each, instead of `@input`, `@model` and `@event`:
-
-```tscl
-<script lang="ts">
-  interface Props {
-    /** The person's name, as shown on the card. */
-    name: string
-    /** Age in years. */
-    age?: number
-  }
-  const props = props<Props>(() => ({ age: 0 }))
-  /** Whether the details show. */
-  let open = model<boolean>(() => false)
-  const emit = events<{ pick: string; close: void }>()
-</script>
-<button (click)="open = !open; emit('pick', props.name)">{{ props.name }} ({{ props.age }})</button>
-```
-
-- **`props<T>(defaults?)`:** one input per member of `T`, with its type and JSDoc. The defaults are a function returning them, and only optional members take one (a default for a required prop, or for one that doesn't exist, is an error). Read them as `props.name`; that stays up to date when the parent passes new values.
-- **Or by name:** `const { name, age = 0 } = props<Props>()` declares the same inputs and reads them as `name` and `age`. They stay up to date too: the compiler binds the names, as it does an `@input`'s. A default in the pattern counts like one from the callback (not both for one prop); each name is the prop's own (no renaming, no `...rest`).
-- **`model<T>(default?)`:** a two-way input, named like the variable (`let open` is the model `open`, bound by a parent with `[(open)]`). Assigning to it updates the parent.
-- **`events<T>()`:** one event per member, `name: Type`, sent with `emit('name', value)`. The variable is `emit`.
-
-The compiler reads `T`'s members, so it is written inline or declared in the script as an interface or object type. An imported type is an error that says so. Each factory is the same declaration its directive makes, so both forms behave the same; `@input`, `@model` and `@event` keep working.
-
-## Documenting inputs {since=0.20.0}
-
-A `/** … */` comment on the line before an `@input` (or `@model`, `@context`, `@type`, `@interface`) documents it, as JSDoc does in TypeScript. Editors show it on hover and in completion, inside the component and wherever it's used, so the people using a component see what a prop is for, not only its type:
+`@import type` brings in types for inputs; it's erased from the compiled output. A `/** … */` comment on the line before an `@input` (or `@model`, `@context`, `@type`, `@interface`) documents it, as on a member above:
 
 ```tscl
 /** The person's name, as shown on the card. */
@@ -71,9 +123,9 @@ A `/** … */` comment on the line before an `@input` (or `@model`, `@context`, 
 @input age: number = 0
 ```
 
-The comment is for editors and `clarusjs check`; it never reaches the page. A `/** … */` with markup after it, rather than a directive, is page text as before.
+A `/** … */` with markup after it, rather than a directive, is page text as before.
 
-## Types in the file
+### Types in the file
 
 A type only this component's inputs need can live in the file, with `@type` and `@interface`, as in TypeScript:
 
@@ -90,4 +142,6 @@ A type only this component's inputs need can live in the file, with `@type` and 
 
 Any TypeScript type works: unions, generics, mapped and conditional types, `infer`. A declaration continues onto the next lines while a bracket is open. Both are erased from the compiled output and checked by `clarusjs check`, with errors at their line.
 
-They are local to the file. Other files see them only through the component's inputs, so they never leak into anyone else's names. A type several files share belongs in a `.ts` file, brought in with `@import type`.
+They are local to the file. Other files see them only through the component's inputs, so they never leak into anyone else's names. A type several files share belongs in a `.ts` file, brought in with `@import type`. (In a script, a `type` or `interface` is local the same way.)
+
+To convert a component from `@input` lines to `props<T>()`, run [`clarusjs migrate`](/reference/cli#clarusjs-migrate).

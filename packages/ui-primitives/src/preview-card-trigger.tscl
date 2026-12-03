@@ -8,6 +8,7 @@
   const { target, href, openDelay = 600, closeDelay = 300 } = props<{
     /** The card's id. */
     target: string
+    /** Where the link goes. */
     href: string
     /** How long the pointer rests on the link before the card opens, in ms. */
     openDelay?: number

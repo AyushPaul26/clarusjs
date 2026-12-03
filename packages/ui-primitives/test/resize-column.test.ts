@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // resizeColumn: a column's resize handle, by pointer or keyboard (after TanStack Table's column resizing).
 import { afterEach, expect, test, vi } from 'vitest'
-import { resizeColumn } from '../src/resize-column.js'
+import { resizeColumn } from '../src/resize-column.ts'
 
 afterEach(() => { document.body.innerHTML = '' })
 function table(dir = 'ltr') {

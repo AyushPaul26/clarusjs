@@ -1,6 +1,6 @@
 {
   "name": "@clarusjs/ui-primitives",
-  "version": "0.3.3",
+  "version": "0.4.1",
   "description": "Accessible behaviours for clarusjs components: roving focus, typeahead, dismiss, transitions, focus return and positioning, as small DOM functions for [use].",
   "type": "module",
   "license": "MIT",
@@ -15,17 +15,16 @@
     "prefix": "ui"
   },
   "exports": {
-    ".": "./src/index.js",
+    ".": "./src/index.ts",
+    "./*.js": "./src/*.ts",
     "./*": "./src/*"
   },
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "types": "node scripts/types.mjs",
-    "prepack": "pnpm types",
     "test": "vitest run",
-    "typecheck": "pnpm types && tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
     "clarusjs": "workspace:^"

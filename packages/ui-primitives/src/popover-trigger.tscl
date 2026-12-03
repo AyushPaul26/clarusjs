@@ -1,4 +1,9 @@
 {{-- Toggles the popover whose id is `target` (popovertarget), and is its anchor: no JavaScript. --}}
-@input target: string
+<script lang="ts">
+  const props = props<{
+    /** The id of the popover it toggles. */
+    target: string
+  }>()
+</script>
 
-<button type="button" [popovertarget]="target" [style]="'anchor-name: --' + target" data-part="trigger"><slot /></button>
+<button type="button" [popovertarget]="props.target" [style]="'anchor-name: --' + props.target" data-part="trigger"><slot /></button>

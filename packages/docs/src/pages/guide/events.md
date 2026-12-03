@@ -2,7 +2,7 @@
 title: "Events"
 group: "Interactivity"
 order: 6
-description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with @event and emit(), and listen to the window or document."
+description: "Handle DOM events in islands with (event), use $event, send events from a component to its parent with events() and emit(), and listen to the window or document."
 ---
 
 # Events
@@ -68,28 +68,70 @@ Events that happen before an island's code has loaded are not lost. A click, key
 
 ## From a child island to its parent
 
-Inputs go down; events go up. A component declares what it sends with `@event`, and sends it from its script with `emit()`. The parent handles it on the component's tag, like an element's event:
+Inputs go down; events go up. A component declares what it sends in its script with `events<T>()`, one event per member of `T`, and sends one with `emit()`. The parent handles it on the component's tag, like an element's event:
 
-```tscl
+::: code-group
+```tscl [TypeScript]
 {{-- star-rating.tscl --}}
+<script lang="ts">
+  const emit = events<{ rate: number; close: void }>()
+  let stars = state(0)
+  function pick(n: number, event: MouseEvent) {
+    if (emit('rate', n, { reason: 'click', event })) stars = n
+  }
+</script>
+<div class="stars">
+  @for (n of [1, 2, 3, 4, 5]; track n) {
+    <button (click)="pick(n, $event)">{{ n <= stars ? '★' : '☆' }}</button>
+  }
+</div>
+
+{{-- the parent island --}}
+<star-rating (rate)="rating = $event" />
+```
+```tscl [JavaScript]
+{{-- star-rating.tscl --}}
+<script>
+  /** @type {{ rate: number, close: void }} */
+  const emit = events()
+  let stars = state(0)
+  function pick(n, event) {
+    if (emit('rate', n, { reason: 'click', event })) stars = n
+  }
+</script>
+<div class="stars">
+  @for (n of [1, 2, 3, 4, 5]; track n) {
+    <button (click)="pick(n, $event)">{{ n <= stars ? '★' : '☆' }}</button>
+  }
+</div>
+
+{{-- the parent island --}}
+<star-rating (rate)="rating = $event" />
+```
+```tscl [Without a script]
+{{-- star-rating.tscl: @event lines, a JavaScript script --}}
 @event rate: number
+@event close
 <script>
   let stars = state(0)
   function pick(n, event) {
     if (emit('rate', n, { reason: 'click', event })) stars = n
   }
 </script>
-@for (n of [1, 2, 3, 4, 5]; track n) {
-  <button (click)="pick(n, $event)">{{ n <= stars ? '★' : '☆' }}</button>
-}
+<div class="stars">
+  @for (n of [1, 2, 3, 4, 5]; track n) {
+    <button (click)="pick(n, $event)">{{ n <= stars ? '★' : '☆' }}</button>
+  }
+</div>
 
 {{-- the parent island --}}
-<starRating (rate)="rating = $event" />
+<star-rating (rate)="rating = $event" />
 ```
+:::
 
-- **`$event` is the value** the child sent (typed by its `@event`), and **`$info`** has the rest: `reason` (why it happened, as the child names it), `event` (the DOM event behind it, if any) and `cancel()`.
+- **`$event` is the value** the child sent (typed by its member in `events<T>()`), and **`$info`** has the rest: `reason` (why it happened, as the child names it), `event` (the DOM event behind it, if any) and `cancel()`.
 - **`$info.cancel()` vetoes it:** the child's `emit()` returns `false`, so the child can skip the change. The parent says no without taking the value over (no two-way binding needed).
-- **`@event close`**, without a type, sends no value: `emit('close')`.
+- **`close: void`** sends no value: `emit('close')`.
 - An event goes to the parent island and stops there. It isn't a DOM event the page sees: a child's `(change)` is never confused with an `<input>`'s inside it.
 - `clarusjs check` checks both sides: the value `emit()` gets, and what the parent does with `$event`. A misspelled `(chnage)` is an error.
 - The parent must be an island (its handler runs in the browser), and the child too (it emits from its script).
@@ -97,26 +139,55 @@ Inputs go down; events go up. A component declares what it sends with `@event`, 
 
 The [forms demo](/guide/forms) uses both: the text fields send `(blur)`, and the languages combobox sends `(change)`, which the form cancels past three languages.
 
+### Without a script
+
+In a JavaScript `<script>`, `events()` is typed with JSDoc: `/** @type {{ rate: number }} */` above it (the second tab). Or declare the events with `@event` lines at the top of the file, and send them with `emit()` (the third tab). They're the same events to the parent. `@event close`, without a type, sends no value.
+
 ## Events on what a component renders
 
-A `(name)` the component doesn't declare with `@event` is the DOM event on what it renders, as in Vue: `(click)` on a button component is a click on its `<button>`, and `$event` is the `MouseEvent`.
+A `(name)` the component doesn't declare as an event is the DOM event on what it renders, as in Vue: `(click)` on a button component is a click on its `<button>`, and `$event` is the `MouseEvent`.
 
 ```tscl
-{{-- components/like-button.tscl: no script, no @event --}}
+{{-- components/like-button.tscl: no script, no events of its own --}}
 <button type="button" class="like"><slot /></button>
 
 {{-- the parent island --}}
-<likeButton (click)="likes++">Like</likeButton>
+<like-button (click)="likes++">Like</like-button>
 ```
 
 <fallthroughDemo />
 
 - **Any DOM event that bubbles:** `(click)`, `(keydown)`, `(input)`… It's heard as it bubbles up from what the component renders, so a click on anything inside counts, content you pass it included. Events that don't bubble never arrive, so `clarusjs check` reports them: use `(focusin)` and `(focusout)` for focus and blur, `(mouseover)` and `(mouseout)` for entering and leaving.
-- **A declared `@event` wins:** a component that declares `@event click` sends its own `click` (with its value); the DOM click on it doesn't also reach you.
-- **Checked:** `clarusjs check` types `$event` as that DOM event and reports a name that is neither an `@event` nor a DOM event (`(clik)`).
+- **A declared event wins:** a component that declares a `click` event sends its own `click` (with its value); the DOM click on it doesn't also reach you.
+- **Checked:** `clarusjs check` types `$event` as that DOM event and reports a name that is neither one of its events nor a DOM event (`(clik)`).
 - The parent must be an island; the component itself needs no script.
 
-For a value the child edits, like a form field, bind it two ways with `@model` instead (see [Forms](./forms.md)). Use both together when the parent needs the value and to hear what happened.
+For a value the child edits, like a form field, bind it two ways with a model instead (`model<T>()`, see [Forms](./forms.md)). Use both together when the parent needs the value and to hear what happened.
+
+## On an element: `[use]`
+
+`[use]="fn"` hands an element to a function once the island attaches, for what a template can't say: focus it, measure it, start a third-party widget on it, or wire a behaviour from [`@clarusjs/ui-primitives`](/guide/ui-primitives).
+
+```tscl
+<script lang="ts">
+  function grow(el: HTMLTextAreaElement) {
+    const fit = () => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' }
+    el.addEventListener('input', fit)
+    fit()
+    return () => el.removeEventListener('input', fit) // when the element goes
+  }
+</script>
+<textarea [use]="grow"></textarea>
+```
+
+- **`fn(element)` runs in the browser,** once, after the island (or the `@if` branch, or the `@for` row) around it is wired, so it can set state the island shows. Not again when state it reads changes. On the server nothing runs: the element renders as written, with a `data-cl-u` marker.
+- **What it returns, a function, runs when the element goes:** its `@if` branch closes, its `@for` row is removed, or the island leaves the page.
+- **Several:** `[use]="[focusReturn, grow]"` runs each, and each one's cleanup.
+- **Typed by the element:** `clarusjs check` types `el` by its tag, so `(el) => el.rows` on a `<p>` is an error.
+- **It makes the component an island,** script or not: the function runs in the browser.
+- **Not in a fill that receives data** from an island's `<slot>` (`@slot('x', { item }) { … }`), as with handlers there ([Slots](/guide/slots)): put the element outside the `@slot`.
+
+All of an island's cleanups, and when each runs, are listed in the [runtime reference](/reference/runtime#when-cleanups-run).
 
 ## The window and the document
 
@@ -135,7 +206,7 @@ To listen beyond the island, for a shortcut or a resize, add the listener in the
 </script>
 ```
 
-The script also runs on the server, where there is no `window`: `browser` (from `clarusjs/runtime`) is true only in the browser. `onDispose` runs when the island is removed, after a navigation for example.
+The script also runs on the server, where there is no `window`: `browser` (from `clarusjs/runtime`) is true only in the browser. `onDispose` runs when the island is removed, after a navigation for example ([when cleanups run](/reference/runtime#when-cleanups-run)).
 
 ## Timers: a live clock
 

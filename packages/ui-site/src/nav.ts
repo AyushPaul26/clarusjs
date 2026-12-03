@@ -9,6 +9,8 @@ export const theme: ThemeConfig = {
   brand: { text: 'clarus', accent: '.js ui', logo: '/logo.svg' },
   siteUrl: 'https://ui.clarusjs.com',
   sections,
+  // A way back to the docs on a wide screen (the drawer has menuLinks)
+  links: [{ label: 'Docs', href: 'https://clarusjs.com' }],
   menuLinks: [
     { label: 'Docs', href: 'https://clarusjs.com' },
   ],

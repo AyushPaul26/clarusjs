@@ -2,7 +2,7 @@
 // #688: a big grid renders only the cells in view (rows and columns); arrow keys, Home/End (Ctrl: the corners) and
 // PageUp/PageDown move focus by cell through all of it (WAI-ARIA grid), scrolling the next cell into view.
 import { afterEach, expect, test } from 'vitest'
-import { virtualGrid, type GridRange } from '../src/virtual-grid.js'
+import { virtualGrid, type GridRange } from '../src/virtual-grid.ts'
 
 afterEach(() => { document.body.innerHTML = '' })
 const viewport = (w: number, h: number) => {

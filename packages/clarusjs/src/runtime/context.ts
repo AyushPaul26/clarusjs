@@ -3,9 +3,24 @@
 /**
  * A context's name, with its value's type (type checking only). Provide with it, `provide(tabs, { value })`, and read
  * with it, `const tabs = context(tabsKey)`; a value of another shape is a type error on either side.
- * @see https://clarusjs.com/guide/context#typed-keys
+ * @see https://clarusjs.com/guide/context
  */
-export type ContextKey<T> = { readonly name: string; /** Islands may read it: its value is written into the page. */ readonly public?: true; /** The value's type, for type checking (never set). */ readonly __clContext?: T }
+export interface ContextKey<T> {
+  readonly name: string
+  /** Islands may read it: its value is written into the page. */
+  readonly public?: true
+  /** The value's type, for type checking (never set). */
+  readonly __clContext?: T
+}
+
+/**
+ * A context key islands may read, from `contextKey(name, { public: true })`: its value is written into the page.
+ * Interfaces, not type aliases or intersections, so editors show both keys by name.
+ * @see https://clarusjs.com/reference/runtime#contextkey
+ */
+export interface PublicContextKey<T> extends ContextKey<T> {
+  readonly public: true
+}
 
 /**
  * A typed context key, to export from a `.ts` module that the providing and the reading components both import.
@@ -20,7 +35,7 @@ export type ContextKey<T> = { readonly name: string; /** Islands may read it: it
  * ```
  * @see https://clarusjs.com/reference/runtime#contextkey
  */
-export function contextKey<T>(name: string, options: { public: true }): ContextKey<T> & { readonly public: true }
+export function contextKey<T>(name: string, options: { public: true }): PublicContextKey<T>
 export function contextKey<T>(name: string, options?: { public?: false }): ContextKey<T>
 export function contextKey<T>(name: string, options?: { public?: boolean }): ContextKey<T> {
   return options?.public === true ? { name, public: true } : { name } // exactly true: a stray "false" isn't consent

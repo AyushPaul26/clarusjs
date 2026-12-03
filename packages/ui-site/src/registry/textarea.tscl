@@ -1,11 +1,17 @@
 {{-- Textarea: a native <textarea>. Every <textarea> attribute you pass (name, placeholder, required, disabled…),
      and id, class, style, aria-* and data-*, land on it. value is its text. --}}
-@input rows: number = 3
-@input value: string = ''
+<script lang="ts">
+  const props = props<{
+    /** How many text lines tall it is. */
+    rows?: number
+    /** Its text. */
+    value?: string
+  }>(() => ({ rows: 3, value: '' }))
+</script>
 
 @extends textarea
 
-<textarea [rows]="rows" data-part="textarea">{{ value }}</textarea>
+<textarea [rows]="props.rows" data-part="textarea">{{ props.value }}</textarea>
 
 <style scoped>
   @layer theme, base, components, utilities;

@@ -1,6 +1,6 @@
 {{-- Navigation menu panel (#683): a popover under the whole <nav-menu> bar (anchored to it, as wide as it), opened by its trigger. --}}
 <script lang="ts">
-  import { navMenuKey } from './nav-menu-key.js'
+  import { navMenuKey } from './nav-menu-key.ts'
   const { id } = props<{
     /** Its trigger's target. */
     id: string

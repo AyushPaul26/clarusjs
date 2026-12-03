@@ -1,14 +1,22 @@
 {{-- Avatar: a round picture of someone, or their initials when there's no picture. alt names them either way. --}}
-@input parts: { image?: Record<string, string | boolean>; fallback?: Record<string, string | boolean> } = {}
-@input src: string = ''
-@input alt: string
-@input fallback: string = ''
+<script lang="ts">
+  const props = props<{
+    /** Attributes (class, style, data-*) for its image and fallback */
+    parts?: { image?: Record<string, string | boolean>; fallback?: Record<string, string | boolean> }
+    /** The picture's URL; without it the fallback shows. */
+    src?: string
+    /** Names the person, for screen readers. */
+    alt: string
+    /** Shown when there's no picture: usually their initials. */
+    fallback?: string
+  }>(() => ({ parts: {}, src: '', fallback: '' }))
+</script>
 
 <span data-part="avatar">
-  @if (src) {
-    <img [...]="parts.image ?? {}" [src]="src" [alt]="alt" data-part="avatar-image" />
+  @if (props.src) {
+    <img [...]="props.parts.image ?? {}" [src]="props.src" [alt]="props.alt" data-part="avatar-image" />
   } @else {
-    <span [...]="parts.fallback ?? {}" role="img" [aria-label]="alt" data-part="avatar-fallback">{{ fallback }}</span>
+    <span [...]="props.parts.fallback ?? {}" role="img" [aria-label]="props.alt" data-part="avatar-fallback">{{ props.fallback }}</span>
   }
 </span>
 

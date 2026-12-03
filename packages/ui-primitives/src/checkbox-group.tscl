@@ -15,7 +15,7 @@
 --}}
 <script lang="ts">
   import { effect } from 'clarusjs/runtime'
-  import { checkboxGroupKey } from './checkbox-group-key.js'
+  import { checkboxGroupKey } from './checkbox-group-key.ts'
   const { name, label, all = '', allValues = [] } = props<{
     /** The checkboxes' name, for forms. */
     name: string

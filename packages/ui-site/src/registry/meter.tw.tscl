@@ -1,21 +1,32 @@
 {{-- Meter, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as meter.tscl.
      Copy it into src/components/ui/ as meter.tscl. --}}
-@input value: number
-@input min: number = 0
-@input max: number = 1
-@input low: number | null = null
-@input high: number | null = null
-@input optimum: number | null = null
-@input label: string = ''
+<script lang="ts">
+  const props = props<{
+    /** The current amount, between min and max. */
+    value: number
+    /** The smallest value on the scale. */
+    min?: number
+    /** The largest value on the scale. */
+    max?: number
+    /** Values below this count as low; null for no low range. */
+    low?: number | null
+    /** Values above this count as high; null for no high range. */
+    high?: number | null
+    /** The best value: it decides whether low or high is the good end; null for none. */
+    optimum?: number | null
+    /** Names the meter for screen readers (aria-label). */
+    label?: string
+  }>(() => ({ min: 0, max: 1, low: null, high: null, optimum: null, label: '' }))
+</script>
 
 <meter
-  [value]="value"
-  [min]="min"
-  [max]="max"
-  [low]="low"
-  [high]="high"
-  [optimum]="optimum"
-  [aria-label]="label || null"
+  [value]="props.value"
+  [min]="props.min"
+  [max]="props.max"
+  [low]="props.low"
+  [high]="props.high"
+  [optimum]="props.optimum"
+  [aria-label]="props.label || null"
   data-part="meter"
   class="w-full h-[8px]"
 ></meter>

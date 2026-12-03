@@ -1,22 +1,32 @@
 {{-- Slider, in Tailwind classes (needs tailwind.css after theme.css): the same inputs and look as slider.tscl.
      Copy it into src/components/ui/ as slider.tscl. --}}
-@input value: number = 50
-@input min: number = 0
-@input max: number = 100
-@input step: number = 1
-@input name: string = ''
-@input disabled: boolean = false
+<script lang="ts">
+  const props = props<{
+    /** The current value. */
+    value?: number
+    /** The smallest value. */
+    min?: number
+    /** The largest value. */
+    max?: number
+    /** The amount the value changes by. */
+    step?: number
+    /** Sends the value with a form, under this name. */
+    name?: string
+    /** Can't be used or focused. */
+    disabled?: boolean
+  }>(() => ({ value: 50, min: 0, max: 100, step: 1, name: '', disabled: false }))
+</script>
 
 @extends input
 
 <input
   type="range"
-  [value]="value"
-  [min]="min"
-  [max]="max"
-  [step]="step"
-  [name]="name || null"
-  [disabled]="disabled"
+  [value]="props.value"
+  [min]="props.min"
+  [max]="props.max"
+  [step]="props.step"
+  [name]="props.name || null"
+  [disabled]="props.disabled"
   data-part="slider"
   class="
     w-full accent-primary

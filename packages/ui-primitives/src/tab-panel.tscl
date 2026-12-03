@@ -3,14 +3,19 @@
   it's the selected one, so nothing jumps when the page loads.
 --}}
 @context tabs: { id: string; value: string }
-@input value: string
+<script lang="ts">
+  const props = props<{
+    /** The value of the <tab> it belongs to; it shows while that tab is selected. */
+    value: string
+  }>()
+</script>
 
 <div
   role="tabpanel"
-  [id]="tabs.id + '-panel-' + value"
-  [aria-labelledby]="tabs.id + '-tab-' + value"
+  [id]="tabs.id + '-panel-' + props.value"
+  [aria-labelledby]="tabs.id + '-tab-' + props.value"
   tabindex="0"
-  [hidden]="value !== tabs.value"
+  [hidden]="props.value !== tabs.value"
   data-part="panel"
 >
   <slot />

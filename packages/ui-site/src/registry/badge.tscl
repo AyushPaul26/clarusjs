@@ -1,7 +1,12 @@
 {{-- Badge: a short label in a <span>, in six variants. --}}
-@input variant: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning' = 'default'
+<script lang="ts">
+  const props = props<{
+    /** Its look: default, secondary, outline, destructive, success or warning. */
+    variant?: 'default' | 'secondary' | 'outline' | 'destructive' | 'success' | 'warning'
+  }>(() => ({ variant: 'default' }))
+</script>
 
-<span data-part="badge" [data-variant]="variant"><slot /></span>
+<span data-part="badge" [data-variant]="props.variant"><slot /></span>
 
 <style scoped>
   @layer theme, base, components, utilities;

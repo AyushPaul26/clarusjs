@@ -2,7 +2,7 @@
 // #686: swipe gestures. The element follows the pointer along its axis (only in allowed directions); released past the
 // threshold, or fast, it's swiped (onSwipe with the direction); short of it, it goes back.
 import { afterEach, expect, test, vi } from 'vitest'
-import { swipe, swipeToClose } from '../src/swipe.js'
+import { swipe, swipeToClose } from '../src/swipe.ts'
 
 afterEach(() => { document.body.innerHTML = '' })
 const box = (width = 200, height = 100) => {

@@ -1,12 +1,16 @@
 {{-- The site's layout without the sidebar, as wide as the screen allows: tool pages (/theme) and blocks. --}}
 @import siteLayout from '~/layouts/site.tscl'
-@import type { Heading } from '@clarusjs/theme-docs/nav.ts'
-@input title: string
-@input path: string = '/'
-@input description: string = 'Styled clarusjs components to copy into your project.'
-@input headings: Heading[] = []
+<script lang="ts">
+  import type { Heading } from '@clarusjs/theme-docs/nav.ts'
+  const props = props<{
+    title: string
+    path?: string
+    description?: string
+    headings?: Heading[]
+  }>(() => ({ path: '/', description: 'Styled clarusjs components to copy into your project.', headings: [] }))
+</script>
 
-<siteLayout [title]="title" [path]="path" [description]="description" [headings]="headings" [app]="true">
+<siteLayout [title]="props.title" [path]="props.path" [description]="props.description" [headings]="props.headings" [app]="true">
   <div class="wide-page">
     <div class="wide-inner"><slot /></div>
   </div>

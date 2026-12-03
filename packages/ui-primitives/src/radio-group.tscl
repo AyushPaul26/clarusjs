@@ -9,14 +9,19 @@
     <radio value="m" label="Medium" />
   </radio-group>
 --}}
-@input name: string
-@input label: string
-@model value: string = ''
-@event change: string
 
-<script>
+<script lang="ts">
   import { effect } from 'clarusjs/runtime'
-  provide('radio', { name, value })
+  const props = props<{
+    /** Sends the value with a form, under this name; its radios share it. */
+    name: string
+    /** Names the group for screen readers (its legend). */
+    label: string
+  }>()
+  /** The selected radio's value, bound two ways with [(value)]. */
+  let value = model<string>(() => '')
+  const emit = events<{ change: string }>()
+  provide('radio', { name: props.name, value })
   // The radios are the page's server HTML: kept in step with value here, and their changes go through (change).
   function wire(el) {
     const own = (node) => node.closest('[data-part="radio-group"]') === el
@@ -48,6 +53,6 @@
 </script>
 
 <fieldset data-part="radio-group" [use]="wire">
-  <legend data-part="legend">{{ label }}</legend>
+  <legend data-part="legend">{{ props.label }}</legend>
   <slot />
 </fieldset>

@@ -92,3 +92,31 @@ test('untrack() reads without subscribing', async () => {
   a.set(1)
   expect(runs).toBe(2)
 })
+
+test('#720: an effect\'s returned cleanup runs before each re-run and when it stops, untracked', () => {
+  const n = state(1)
+  const other = state(0)
+  const log: string[] = []
+  const stop = effect(() => {
+    const v = n.get()
+    log.push(`run ${v}`)
+    return () => { log.push(`clean ${v}`); other.get() } // reads in a cleanup don't subscribe the effect
+  })
+  n.set(2)
+  expect(log).toEqual(['run 1', 'clean 1', 'run 2'])
+  other.set(1) // not a dependency: nothing happens
+  expect(log).toEqual(['run 1', 'clean 1', 'run 2'])
+  stop()
+  expect(log).toEqual(['run 1', 'clean 1', 'run 2', 'clean 2'])
+  n.set(3) // stopped
+  expect(log).toHaveLength(4)
+})
+
+test('#720: an effect that returns nothing (or a non-function) is as before', () => {
+  const n = state(1)
+  const seen: number[] = []
+  const stop = effect(() => { seen.push(n.get()) })
+  n.set(2)
+  stop()
+  expect(seen).toEqual([1, 2])
+})

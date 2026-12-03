@@ -9,18 +9,22 @@
 
   Headless: data-part="toolbar".
 --}}
-@input field: string
-@input label: string = 'Formatting'
 
-<script>
+<script lang="ts">
   import { effect, untrack } from 'clarusjs/runtime'
   import { onEditor } from '@clarusjs/editor/registry'
   import { toolbar } from '@clarusjs/editor/toolbar'
+  const props = props<{
+    /** The id of the <editor-field> its buttons act on. */
+    field: string
+    /** Names the toolbar for screen readers. */
+    label?: string
+  }>(() => ({ label: 'Formatting' }))
   // wired to the field [field] names, again whenever a parent changes it
   function wire(el) {
     let off
     const stop = effect(() => {
-      const id = field
+      const id = props.field
       off?.()
       off = untrack(() => onEditor(id, (_editor, fieldEl) => toolbar(el, { editor: fieldEl })))
     })
@@ -31,4 +35,4 @@
   }
 </script>
 
-<div data-part="toolbar" role="toolbar" [aria-label]="label" [use]="wire"><slot /></div>
+<div data-part="toolbar" role="toolbar" [aria-label]="props.label" [use]="wire"><slot /></div>

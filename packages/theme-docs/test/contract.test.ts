@@ -17,7 +17,7 @@ test("LayoutInputs is layout.tscl's inputs: the same names, optional where the l
   expect(Object.fromEntries(inputs.map((i) => [i.name, i.default === undefined]))).toEqual(all)
 })
 
-const guide = readFileSync(resolve(import.meta.dirname, '../../docs/src/pages/guide/writing-a-theme.md'), 'utf8')
+const guide = readFileSync(resolve(import.meta.dirname, '../../docs/src/pages/docs-sites/writing-a-theme.md'), 'utf8')
 /** The code block that starts with this file's {{-- path --}} comment. */
 const block = (path: string) => {
   const found = [...guide.matchAll(/```tscl\n\{\{-- ([^ ]+) --\}\}\n([\s\S]*?)```/g)].find((m) => m[1] === path)
