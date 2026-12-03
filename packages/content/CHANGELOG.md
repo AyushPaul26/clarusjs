@@ -1,5 +1,18 @@
 # @clarusjs/content
 
+## 0.10.0
+
+### Minor Changes
+
+- [#761](https://github.com/forinda/clarusjs/pull/761) [`be7ba9e`](https://github.com/forinda/clarusjs/commit/be7ba9ea9f83f89bc84c4848899f2bdeba7191cd) Thanks [@forinda](https://github.com/forinda)! - Highlighted code is a third smaller. Text in the block's own colour has no span of its own (the `<pre>` sets the same `--shiki-light`/`--shiki-dark`, and they inherit), and neighbouring tokens of one colour share a span. On a site of lessons with their projects' code, pages went from 4.5 to 2.9 MB, and they build faster.
+
+  `@clarusjs/theme-docs` needs no change. If your own CSS colours code with `.shiki span { color: var(--shiki-light) }`, it already works: `.line` is a span too, and the text inherits its colour. A rule that colours only token spans (`.shiki .line span`) should colour the lines as well: `.shiki .line, .shiki .line span { color: var(--shiki-light) }`.
+
+### Patch Changes
+
+- Updated dependencies [[`2f274c6`](https://github.com/forinda/clarusjs/commit/2f274c642223c82b7da417cc2a7ef930e0fdcb1b), [`f6e1dd2`](https://github.com/forinda/clarusjs/commit/f6e1dd29ea2c64f506b5ca5037a683ed3c76de5a)]:
+  - clarusjs@0.23.0
+
 ## 0.9.2
 
 ### Patch Changes

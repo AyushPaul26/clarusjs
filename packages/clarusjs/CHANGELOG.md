@@ -1,5 +1,19 @@
 # clarusjs
 
+## 0.23.0
+
+### Minor Changes
+
+- [#758](https://github.com/forinda/clarusjs/pull/758) [`f6e1dd2`](https://github.com/forinda/clarusjs/commit/f6e1dd29ea2c64f506b5ca5037a683ed3c76de5a) Thanks [@forinda](https://github.com/forinda)! - Faster builds of large sites, and a build that says what it's doing. A 188-page Markdown course (each lesson a few MB of highlighted code) built in 4m 39s, three minutes of it before Vite printed anything; it now builds in 1m 27s.
+
+  - Each file is parsed and checked for state once per source text. Vite's builder resolves the config again for each environment, so the plugin's config hook runs three times in one build, and each run parsed and client-compiled every page again: one page was parsed 32 times.
+  - The template parser takes plain text in runs instead of a character at a time, and matches tag and attribute names in place: about half the time on a page of highlighted code, and a quarter off each compile.
+  - Progress while it builds: reading components, finding islands, compiling pages and prerendering report their progress once they take over a second (one line rewritten in place on a terminal, a line every tenth or every 5 seconds in CI logs), and how long they took. `vite build` ends with one line: the pages built, the total time, and how it split between reading, the client and server builds, prerendering and the checks. Quick phases say nothing, and `logLevel` is respected.
+
+### Patch Changes
+
+- [#761](https://github.com/forinda/clarusjs/pull/761) [`2f274c6`](https://github.com/forinda/clarusjs/commit/2f274c642223c82b7da417cc2a7ef930e0fdcb1b) Thanks [@forinda](https://github.com/forinda)! - Large Markdown sites build faster again. Each page is converted once per `vite build`, though Vite loads the config again for each environment (a new plugin and a new page source each time): one site converted every page three times. A page without a `<script>` is no longer compiled just to learn whether it's an island; its parse says so (only a `@model` input makes one).
+
 ## 0.22.0
 
 ### Minor Changes
