@@ -119,10 +119,14 @@ test('the clarusjs command is built, with a shebang', () => {
 // 738,487 B (1.2 KB past 720 KB).
 // 220 KB tarball, 780 KB unpacked: clarusjs migrate (the codemod and its command, as source and built) takes it to
 // 215,800 B (0.7 KB past 210 KB) and 770,264 B (12 KB past 740 KB).
-test('size budget: the published package stays small (tarball 220 KB, unpacked 780 KB)', () => {
+// 225 KB tarball, 790 KB unpacked: main is at 224,884 / 796,031 B (396 B and 2.7 KB of room); faster builds of large
+// sites with progress while they build (per-source caches of each file's parse and stateful check, the parser's
+// plain-text runs, the progress reporter, an async prerender that reports each route) add 2,325 / 7,457 B, past both.
+// Measured on a 188-page Markdown site: 4m 39s to 1m 27s, and no more three silent minutes before Vite's first line.
+test('size budget: the published package stays small (tarball 225 KB, unpacked 790 KB)', () => {
   const [info] = JSON.parse(execSync('npm pack --dry-run --json --ignore-scripts', { cwd: pkgDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }))
-  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(220 * 1024)
-  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(780 * 1024)
+  expect(info.size, `tarball ${info.size} B`).toBeLessThanOrEqual(225 * 1024)
+  expect(info.unpackedSize, `unpacked ${info.unpackedSize} B`).toBeLessThanOrEqual(790 * 1024)
 }, 30_000) // npm pack takes over 5 s when every package's tests run at once
 
 test('#197: sideEffects lists only the browser scripts that start work when loaded (bundlers drop the rest when unused)', () => {
