@@ -47,6 +47,23 @@ test('build: each page is parsed and checked for state once per source, though t
   expect(parses.get('pages/a.note')).toBeLessThanOrEqual(3)
 }, 60_000)
 
+test('build: a project reached through another name for its folder (a symlink; on Windows backslashes or a short name) still parses each page once per use', async () => {
+  const real = mkdtempSync(resolve(tmpdir(), 'clarus-build-work-real-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(real, path, '..'), { recursive: true }); writeFileSync(resolve(real, path), text) }
+  w('src/pages/a.note', 'Page a.')
+  w('src/pages/b.note', 'Page b.')
+  mkdirSync(resolve(real, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(real, 'node_modules/clarusjs'), 'junction')
+  const root = `${real}-link`
+  symlinkSync(real, root, 'junction')
+  const note: Source = { extension: '.note', toTscl: (code) => `<p>${code.trim()}</p>\n` }
+  vi.mocked(parse).mockClear()
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ sources: [note] })] })).buildApp()
+  // the disk walk names the page by the link, Vite by the real path: one file, one cached parse
+  const parses = vi.mocked(parse).mock.calls.filter(([, file]) => (file ?? '').replace(/\\/g, '/').endsWith('/src/pages/a.note'))
+  expect(parses.length).toBeLessThanOrEqual(3)
+}, 60_000)
+
 test('build: a page is converted once, though Vite loads the config again (a new plugin, a new source) for each environment', async () => {
   const root = mkdtempSync(resolve(tmpdir(), 'clarus-build-convert-'))
   const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
