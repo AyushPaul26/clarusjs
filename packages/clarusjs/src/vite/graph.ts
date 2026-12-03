@@ -2,14 +2,15 @@
 // they import, and their loaders. The dev server links and the build bundles from it.
 import { existsSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
-import { parse } from '../compiler/parse.ts'
 import { autoImport, type ComponentNames } from '../compiler/components.ts'
+import { compile } from '../compiler/index.ts'
+import { parse } from '../compiler/parse.ts'
 import { resolvePackage } from './build.ts'
 import type { RouteParts } from './manifest.ts'
 import { resolveAlias, type Alias } from './aliases.ts'
 import { modeFor, routeMatches, type ModeTable } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
-import { real } from './shared.ts'
+import { iconsFor, real } from './shared.ts'
 
 /** How the plugin finds and reads component files: .tscl, plus the extensions of its page sources. */
 export type Files = {
@@ -21,12 +22,37 @@ export type Files = {
   /** The automatic component names (#458), for compile(); undefined when off. */
   names(root: string): ComponentNames | undefined
   read(file: string, root: string): string
-  /** Every component of the app: those under src/, and every .tscl their @imports reach, in packages too. */
-  components(root: string): string[]
+  /** Every component of the app: those under src/, and every .tscl their @imports reach, in packages too. `onRead` hears of each file as it is read (a build's progress). */
+  components(root: string, onRead?: (file: string) => void): string[]
 }
 
-/** Each file's parse for the page graph, by its source (and the component names auto-imports read). */
-const parsedForGraph = new Map<string, { text: string; names: string; parsed: ReturnType<typeof parse> }>()
+// What the plugin learns from each file, kept per source text for the life of the process. Vite's builder resolves the
+// config again for each environment (the config hook runs three times in one build), and the page graph, reachable
+// components, layouts and the stateful check all read every page: a large page was parsed 32 times in one build.
+// ponytail: unbounded, one entry per file (its latest text).
+const parses = new Map<string, { text: string; key: string; parsed: ReturnType<typeof parse> }>()
+const states = new Map<string, { text: string; key: string; stateful: boolean }>()
+
+/** A file's parse (shared, read only), with automatic imports when `names` is given. */
+export function parseFile(file: string, text: string, names: ComponentNames | undefined): ReturnType<typeof parse> {
+  const key = JSON.stringify(names ?? null) // a new object on each call: compared by content
+  const known = parses.get(file)
+  if (known?.text === text && known.key === key) return known.parsed
+  const parsed = parse(text, file)
+  if (names) autoImport(parsed, names, file, text)
+  parses.set(file, { text, key, parsed })
+  return parsed
+}
+
+/** Whether a component is an island, from one client compile per source and options. */
+export function isStateful(file: string, text: string, layouts: string[] | undefined, components: ComponentNames | undefined): boolean {
+  const key = JSON.stringify([layouts ?? null, components ?? null])
+  const known = states.get(file)
+  if (known?.text === text && known.key === key) return known.stateful
+  const { stateful } = compile(text, { file, target: 'client', icon: iconsFor(file), layouts, components })
+  states.set(file, { text, key, stateful })
+  return stateful
+}
 
 /**
  * Each page's stylesheets (absolute paths), from its own `@import './x.css'` and its components', transitively.
@@ -35,21 +61,13 @@ const parsedForGraph = new Map<string, { text: string; names: string; parsed: Re
 export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Map<string, { css: string[]; components: string[] }> {
   const deps = new Map<string, { css: string[]; components: string[] }>()
   const names = files.names(root)
-  const namesKey = JSON.stringify(names ?? null) // a new object each call: compared by content
   const read = (file: string) => {
     if (!deps.has(file)) {
       let parsed
       try {
-        const text = files.read(file, root)
         // Parsed once per source: the dev server rebuilds this graph after edits (#728), and most files didn't change.
-        const known = parsedForGraph.get(file)
-        if (known?.text === text && known.names === namesKey) parsed = known.parsed
-        else {
-          parsed = parse(text, file)
-          // Components used by their tag (automatic imports, libraries too) are the page's as well.
-          if (names) autoImport(parsed, names, file, text)
-          parsedForGraph.set(file, { text, names: namesKey, parsed })
-        }
+        // Components used by their tag (automatic imports, libraries too) are the page's as well.
+        parsed = parseFile(file, files.read(file, root), names)
       } catch { parsed = null } // errors surface on compile
       // Relative to the file, or root-relative ('/src/layouts/docs.tscl', as Vite resolves it).
       const near = (from: string) => {
@@ -91,7 +109,7 @@ export function pageGraph(root: string, files: Files, aliases: Alias[] = []): Ma
 export function pageLayouts(root: string, file: string, files: Files): string[] {
   const layouts = files.layouts(file, root) ?? []
   try {
-    return layouts.length && parse(files.read(file, root), file).layout === 'none' ? [] : layouts
+    return layouts.length && parseFile(file, files.read(file, root), files.names(root)).layout === 'none' ? [] : layouts
   } catch {
     return layouts // compile reports it
   }

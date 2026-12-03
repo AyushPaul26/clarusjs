@@ -8,7 +8,7 @@
 //   preview.ts       vite preview, as a static host serves  output.ts     sitemap markers, compression, --watch
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { relative, resolve, sep } from 'node:path'
-import { isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
+import { createLogger, isFileLoadingAllowed, loadEnv, normalizePath, type Plugin, type UserConfig } from 'vite'
 import { compile, ClarusError } from '../compiler/index.ts'
 import { parse } from '../compiler/parse.ts'
 import { COMPONENT_DIRS, componentIndex } from '../compiler/components.ts'
@@ -22,8 +22,9 @@ import { projectAliases, type Alias } from './aliases.ts'
 import { checkModes } from '../server/modes.ts'
 import { isPageFile, routeFromFile } from '../server/handler.ts'
 import { ENTRY, LOADER_ENTRY, ROUTER_ENTRY, NAV_ENTRY, STYLES_ENTRY, STYLES_FILE, CHUNK_TOKEN, CLIENT_OUT, SERVER_OUT, clientUrlFor, entryName, here, iconsFor, pluginsOf, real, renderEntry, scopeFor, sourceName } from './shared.ts'
-import { clientPages, componentLoaderOf, layoutsFor, pageGraph, type Files } from './graph.ts'
+import { clientPages, componentLoaderOf, isStateful, layoutsFor, pageGraph, type Files } from './graph.ts'
 import { componentCss, STYLE_SUFFIX, writeStyles } from './styles.ts'
+import { progress, type Progress, type ProgressOptions } from './output.ts'
 import { serverEntry } from './server-entry.ts'
 import { hotUpdate, styleEdits } from './hmr.ts'
 import { buildApp } from './build-app.ts'
@@ -74,6 +75,10 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
   // Components other plugins name (api.clarusComponents(root)): a docs theme's replacement for one of its parts, which
   // no page imports by path. Found like those under src/, so their styles and islands are built. Set in config.
   let extra: (appRoot: string) => string[] = () => []
+  // How long the config hook's first run took to read every component, for the build's closing line.
+  let readMs = 0
+  // The server build's pages, counted as they compile (vite build).
+  let compiling: Progress | undefined
   // A source's output per file (markdown → .tscl is the slow part of a big site): the page graph, layouts, reachable
   // components, styles and the transform all read a page, so it's converted once, and again when its text or a file it
   // included (addDependency) changes.
@@ -100,7 +105,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     // ponytail: the folders are listed on every compile (cheap next to compiling); cache per build if it shows up.
     // The names are also written to .clarusjs/components.json, for the editor.
     names: (root) => componentNames(root, options.components),
-    components: (appRoot) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => files.read(file, appRoot), extensions, aliases, files.names(appRoot)),
+    components: (appRoot, onRead) => reachableComponents(appRoot, [...files.find(resolve(appRoot, 'src')), ...extra(appRoot).filter((f) => existsSync(f))], (file) => { onRead?.(file); return files.read(file, appRoot) }, extensions, aliases, files.names(appRoot)),
     read: (file, appRoot) => {
       const code = readFileSync(file, 'utf8')
       const src = sources.find((x) => file.endsWith(x.extension))
@@ -185,8 +190,15 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (options.env && !env.isPreview) writeEnvTypes(projectRoot, options.env)
       // Packages that ship components are bundled for server rendering: Node can't load a .tscl file itself.
       const shipping = new Set<string>()
+      // What a long first read is doing (a large Markdown site: minutes, before Vite prints anything). The config is
+      // resolved again for each environment; those runs read from the caches, in no time, and say nothing.
+      const say: ProgressOptions = { logger: createLogger(userConfig.logLevel, { customLogger: userConfig.customLogger, allowClearScreen: false }), ...(userConfig.logLevel && userConfig.logLevel !== 'info' ? { tty: false } : {}) }
+      const started = performance.now()
       if (!env.isPreview) {
-        for (const file of files.components(resolve(userConfig.root ?? process.cwd()))) {
+        const reading = progress('reading components', 0, say)
+        const listed = files.components(projectRoot, (file) => reading.tick(relative(projectRoot, file).split(sep).join('/')))
+        reading.done(`${listed.length} files`)
+        for (const file of listed) {
           const name = packageOfFile(file)
           if (name) shipping.add(name)
         }
@@ -220,9 +232,13 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
       if (options.fragments) add(NAV_ENTRY, here('../runtime/fragments'))
       if (writeStyles(appRoot, files)) add(STYLES_ENTRY, resolve(appRoot, STYLES_FILE))
       const components = files.components(appRoot)
+      const finding = progress('finding islands', components.length, say)
+      let islands = 0
       for (const file of components) {
-        if (compile(files.read(file, appRoot), { file, target: 'client', icon: iconsFor(file), layouts: files.layouts(file, appRoot), components: files.names(appRoot) }).stateful) add(entryName(appRoot, file), file)
+        if (isStateful(file, files.read(file, appRoot), files.layouts(file, appRoot), files.names(appRoot))) { add(entryName(appRoot, file), file); islands++ }
+        finding.tick(relative(appRoot, file).split(sep).join('/'))
       }
+      finding.done(`${islands} of ${components.length} components`)
       // Client routes: each page's render function for the browser (the router was added above).
       // Stylesheets imported by pages and components: each goes through Vite's CSS pipeline as its own entry.
       for (const sheet of new Set([...pageGraph(appRoot, files, aliases).values()].flatMap((p) => p.css))) {
@@ -230,6 +246,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         add(`css/${sourceName(appRoot, sheet).replace(/\.css$/, '')}`, sheet)
       }
       for (const file of client.values()) add(renderEntry(entryName(appRoot, file)), `${file}?render`)
+      readMs ||= performance.now() - started // the first run: the one that read everything
       config.builder = {}
       config.environments = {
         // Island chunks are loaded with import() and must keep their `attach` export.
@@ -279,7 +296,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
     },
     // Order matters: the server build needs the client's hashed URLs, and prerendering needs the server build (build-app.ts).
     async buildApp(builder) {
-      await buildApp(builder, options, files)
+      await buildApp(builder, options, files, readMs)
     },
     // order 'pre': before Vite resolves the relative import itself.
     resolveId: { order: 'pre', handler(id, importer) {
@@ -350,7 +367,7 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
         const clientUrl = urls
           ? urls.get(entryName(root, file)) ?? urls.get(relative(root, file).split(sep).join('/')) ?? urls.get(real(file))
           : command === 'build' ? `${CHUNK_TOKEN}[${entryName(root, file)}]__` : clientUrlFor(root, file)
-        if (urls && !clientUrl && compile(code, { file, target: 'client', icon: iconsFor(file), layouts: files.layouts(file, root), components: files.names(root) }).stateful) {
+        if (urls && !clientUrl && isStateful(file, code, files.layouts(file, root), files.names(root))) {
           this.error(`${file}: stateful component is not under src/, so it has no client chunk`)
         }
         // Imports that aren't relative or root paths must resolve (an alias, a package): otherwise a located error at
@@ -379,12 +396,21 @@ export default function clarusjs(options: ClarusOptions = {}): Plugin {
           const out = compile(code, { file, target, clientUrl, renderImports, scope: scopeFor(root, file), collapseWhitespace, loader, hot, icon: iconsFor(file), layouts, components: files.names(root), base: /^https?:\/\//.test(base) ? '/' : base })
           // Every component compiles for the server once: warnings from there, so each is said once.
           if (consumer === 'server' && !renderQuery) for (const w of out.warnings) this.warn(w.message)
+          // Vite draws its own line on a terminal while it transforms: ours only in CI logs, and the phase's summary.
+          if (command === 'build' && consumer === 'server' && !renderQuery && rel.startsWith('src/pages/') && isPageFile(`/${rel}`)) {
+            (compiling ??= progress('compiling pages', files.pages(root).length, { logger: this.environment.logger, live: false })).tick(rel)
+          }
           return { code: out.code, map: null, moduleType: 'js' }
         } catch (err) {
           if (err instanceof ClarusError) this.error(err.message)
           throw err
         }
       },
+    },
+    buildEnd() {
+      if (this.environment.config.consumer !== 'server' || !compiling) return
+      compiling.done()
+      compiling = undefined
     },
     // The built site is static files, served as a host serves them (preview.ts).
     configurePreviewServer(server) {
