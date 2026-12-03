@@ -243,6 +243,18 @@ test('security: prerender never writes outside the output folder', async () => {
   expect(existsSync(resolve(dir, 'escape'))).toBe(false)
 })
 
+test('prerender reports each route as it is written (a long build shows its progress)', async () => {
+  const { prerender } = await import('../src/vite/build.ts')
+  const dir = mkdtempSync(resolve(tmpdir(), 'clarusjs-progress-'))
+  const entry = resolve(dir, 'server.mjs')
+  writeFileSync(entry, `export default { routes: [], async paths() { return ['/', '/a', '/b/c'] }, async fetch() { return new Response('x') } }`)
+  const seen: [number, number, string][] = []
+  const { routes } = await prerender(entry, resolve(dir, 'out'), resolve(dir, 'm.json'), undefined, (done, total, route) => seen.push([done, total, route]))
+  expect(routes).toEqual(['/', '/a', '/b/c'])
+  expect(seen).toEqual([[1, 3, '/'], [2, 3, '/a'], [3, 3, '/b/c']])
+  expect(readFileSync(resolve(dir, 'out/b/c/index.html'), 'utf8')).toBe('x')
+})
+
 test('#22: the built server exports render(), which renders any view by name', async () => {
   const { pathToFileURL } = await import('node:url')
   const server = await import(`${pathToFileURL(resolve(root, 'dist/server/index.mjs')).href}?t=${Date.now()}`)

@@ -1,0 +1,46 @@
+// A large Markdown site (198 pages, each a few MB of highlighted code) spent three minutes before Vite printed
+// anything: Vite's builder resolves the config again for each environment, so the plugin's config hook ran three
+// times, and each run parsed and client-compiled every page again (reachable components, layouts, the stateful
+// check). One page was parsed 32 times in one build. Each file's parse and its stateful check are done once per
+// source text, however many times the config is resolved.
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+import { createBuilder } from 'vite'
+import { expect, test, vi } from 'vitest'
+import { compile } from '../../src/compiler/index.ts'
+import { parse } from '../../src/compiler/parse.ts'
+
+vi.mock('../../src/compiler/index.ts', async (original) => {
+  const m = await original<typeof import('../../src/compiler/index.ts')>()
+  return { ...m, compile: vi.fn(m.compile) }
+})
+vi.mock('../../src/compiler/parse.ts', async (original) => {
+  const m = await original<typeof import('../../src/compiler/parse.ts')>()
+  return { ...m, parse: vi.fn(m.parse) }
+})
+import clarusjs, { type Source } from '../../src/vite/plugin.ts'
+
+test('build: each page is parsed and checked for state once per source, though the config hook runs per environment', async () => {
+  const root = mkdtempSync(resolve(tmpdir(), 'clarus-build-work-'))
+  const w = (path: string, text: string) => { mkdirSync(resolve(root, path, '..'), { recursive: true }); writeFileSync(resolve(root, path), text) }
+  const note: Source = { extension: '.note', toTscl: (code) => `<p>${code.trim()}</p>\n` }
+  for (const n of ['a', 'b', 'c']) w(`src/pages/${n}.note`, `Page ${n}.`)
+  w('src/pages/+layout.tscl', '<main><slot /></main>\n')
+  w('src/components/counter.tscl', '<script lang="ts">\nlet n = state(0)\n</script>\n<button (click)="n++">{{ n }}</button>\n')
+  w('src/pages/index.tscl', '@import Counter from "../components/counter.tscl"\n<Counter />\n')
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  vi.mocked(parse).mockClear()
+  vi.mocked(compile).mockClear()
+  await (await createBuilder({ root, configFile: false, logLevel: 'silent', plugins: [clarusjs({ sources: [note] })] })).buildApp()
+  const name = (file: string) => file.replace(/\\/g, '/').split('/src/')[1]
+  const count = (calls: string[]) => calls.reduce((m, f) => m.set(f, (m.get(f) ?? 0) + 1), new Map<string, number>())
+  // Client compiles: the stateful check, once per page (writeStyles skips files without a <style>).
+  const client = count(vi.mocked(compile).mock.calls.filter(([, o]) => o.target === 'client').map(([, o]) => name(o.file)!))
+  expect(client.get('pages/a.note')).toBe(1)
+  // Parses: one shared by the page graph, reachable components and layouts; the stateful check's compile; the
+  // transform's import check and its server compile.
+  const parses = count(vi.mocked(parse).mock.calls.map(([, file]) => name(file ?? '')!))
+  expect(parses.get('pages/a.note')).toBeLessThanOrEqual(4)
+}, 60_000)

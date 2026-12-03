@@ -1,5 +1,5 @@
-// The built output: what the sitemap reads from built pages, precompressed copies, and rebuilding on changes
-// (vite build --watch).
+// The built output: what the sitemap reads from built pages, precompressed copies, rebuilding on changes
+// (vite build --watch), and the progress a long build reports.
 import { existsSync, readdirSync, readFileSync, watch as watchFs, writeFileSync } from 'node:fs'
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
 import { resolve } from 'node:path'
@@ -65,3 +65,64 @@ export function watchApp(builder: { config: { root: string; logger: { info(m: st
   }
 }
 
+// What a long build is doing while it does it (a large site sat silent for three minutes before Vite's first line).
+// A phase says nothing for its first second, so small builds stay quiet. Then, on a terminal, one line rewritten in
+// place; in CI logs, a line at each tenth or every 5 seconds. At the end, the line is cleared and the time given.
+const QUIET_MS = 1000
+const REDRAW_MS = 100
+const CI_EVERY_MS = 5000
+
+// tty: rewrite one line (default: stdout is a terminal, CI unset). live: false when another writer (Vite) owns it.
+export type ProgressOptions = { logger: { info(message: string): void }; tty?: boolean; live?: boolean; now?: () => number; write?: (text: string) => void }
+// tick(item): one more done. done(summary): the phase is over; returns how long it took (ms).
+export type Progress = { tick(item?: string): void; done(summary?: string): number }
+
+/** '350ms', '4.2s', '1m 4s'. */
+export function duration(ms: number): string {
+  if (ms < 1000) return `${Math.round(ms)}ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
+  return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`
+}
+
+/** A phase of `total` items (0: not known) called `label`. */
+export function progress(label: string, total: number, options: ProgressOptions): Progress {
+  const now = options.now ?? (() => performance.now())
+  const tty = options.tty ?? (!!process.stdout.isTTY && !process.env.CI)
+  const live = options.live ?? true
+  const write = options.write ?? ((text: string) => { process.stdout.write(text) })
+  const start = now()
+  let count = 0
+  let drawn = false
+  let lastDraw = -Infinity
+  let lastLine = -Infinity
+  let lastTenth = -1
+  // total 0: not known up front (a walk finding files as it goes): the count alone
+  const line = (item?: string) => `clarusjs ▸ ${label} ${count}${total > 0 ? `/${total}` : ''}${item ? ` ${item}` : ''}`
+  return {
+    tick(item) {
+      count++
+      const t = now()
+      if (t - start < QUIET_MS) return
+      if (tty) {
+        if (!live || t - lastDraw < REDRAW_MS) return
+        const columns = process.stdout.columns || 100
+        write(`\r\x1b[2K${line(item).slice(0, columns - 1)}`)
+        drawn = true
+        lastDraw = t
+        return
+      }
+      const tenth = total > 0 ? Math.floor((count * 10) / total) : 0
+      if (lastLine === -Infinity || tenth > lastTenth || t - lastLine >= CI_EVERY_MS) {
+        options.logger.info(line(item))
+        lastLine = t
+        lastTenth = tenth
+      }
+    },
+    done(summary) {
+      const took = now() - start
+      if (drawn) write('\r\x1b[2K')
+      if (took >= QUIET_MS) options.logger.info(`clarusjs ✓ ${label}${summary ? `: ${summary}` : ` ${count}`} in ${duration(took)}`)
+      return took
+    },
+  }
+}
