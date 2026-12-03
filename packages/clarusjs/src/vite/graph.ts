@@ -32,25 +32,32 @@ export type Files = {
 // ponytail: unbounded, one entry per file (its latest text).
 const parses = new Map<string, { text: string; key: string; parsed: ReturnType<typeof parse> }>()
 const states = new Map<string, { text: string; key: string; stateful: boolean }>()
+// One entry per file, however it's named: the disk walk keeps the project's path as given (a symlink, a Windows short
+// name, backslashes) while Vite's ids are real forward-slash paths.
+const id = (file: string) => real(file).replace(/\\/g, '/')
 
 /** A file's parse (shared, read only), with automatic imports when `names` is given. */
 export function parseFile(file: string, text: string, names: ComponentNames | undefined): ReturnType<typeof parse> {
   const key = JSON.stringify(names ?? null) // a new object on each call: compared by content
-  const known = parses.get(file)
+  const known = parses.get(id(file))
   if (known?.text === text && known.key === key) return known.parsed
   const parsed = parse(text, file)
   if (names) autoImport(parsed, names, file, text)
-  parses.set(file, { text, key, parsed })
+  parses.set(id(file), { text, key, parsed })
   return parsed
 }
 
 /** Whether a component is an island, from one client compile per source and options. */
 export function isStateful(file: string, text: string, layouts: string[] | undefined, components: ComponentNames | undefined): boolean {
+  // Without a <script>, only a @model input makes an island (isIsland in compiler/ir.ts; a page's layouts don't change
+  // it): the parse says so without a compile. Every Markdown page is one, and compiling them was a tenth of a build.
+  const parsed = parseFile(file, text, components)
+  if (!parsed.script) return parsed.inputs.some((i) => i.model)
   const key = JSON.stringify([layouts ?? null, components ?? null])
-  const known = states.get(file)
+  const known = states.get(id(file))
   if (known?.text === text && known.key === key) return known.stateful
   const { stateful } = compile(text, { file, target: 'client', icon: iconsFor(file), layouts, components })
-  states.set(file, { text, key, stateful })
+  states.set(id(file), { text, key, stateful })
   return stateful
 }
 
