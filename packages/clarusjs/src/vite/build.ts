@@ -1,11 +1,11 @@
 // Build-time helpers for the Vite plugin: find components, and prerender every route to static HTML.
 import { resolveAlias, type Alias } from './aliases.ts'
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { readdirSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
-import { parse } from '../compiler/parse.ts'
-import { autoImport, type ComponentNames } from '../compiler/components.ts'
+import type { ComponentNames } from '../compiler/components.ts'
+import { parseFile } from './graph.ts'
 
 /** Absolute paths of every component file under `srcDir` (`.tscl`, or any page source extension given). */
 export function findClarusFiles(srcDir: string, extensions: string[] = ['.tscl']): string[] {
@@ -37,11 +37,12 @@ export function routeToFile(route: string): string {
 /**
  * Call the built handler for every route (or only `only`) and write the HTML into `outDir`. Any failure fails the
  * build. Runs in a fresh Node process so a rebuilt server bundle is never served from a module cache. Returns the
- * routes rendered and those that read the route manifest (readManifest() from `manifestFile`).
+ * routes rendered and those that read the route manifest (readManifest() from `manifestFile`). `onRoute` hears of
+ * each route as it is written (how many so far, of how many), for a build's progress.
  */
-export async function prerender(serverEntry: string, outDir: string, manifestFile: string, only?: string[]): Promise<{ routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }> {
+export async function prerender(serverEntry: string, outDir: string, manifestFile: string, only?: string[], onRoute?: (done: number, total: number, route: string) => void): Promise<{ routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }> {
   const script = `
-    import { mkdirSync, writeFileSync } from 'node:fs'
+    import { mkdirSync, writeFileSync, writeSync } from 'node:fs'
     import { dirname, resolve, sep } from 'node:path'
     import { pathToFileURL } from 'node:url'
     const routeToFile = ${routeToFile.toString()}
@@ -56,6 +57,7 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
     }
     const readers = []
     const loaded = []
+    let written = 0
     for (const route of routes) {
       globalThis.__clManifestRead = false
       globalThis.__clLoaderRan = false
@@ -78,6 +80,8 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
       }
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, await response.text())
+      // Progress, on its own pipe (fd 3): stdout carries the result, stderr the error.
+      writeSync(3, JSON.stringify([++written, routes.length, route]) + '\\n')
       if (globalThis.__clManifestRead) readers.push(route)
       if (globalThis.__clLoaderRan) loaded.push(route)
     }
@@ -87,9 +91,20 @@ export async function prerender(serverEntry: string, outDir: string, manifestFil
   `
   const args = ['--input-type=module', '-e', script, serverEntry, outDir, ...(only ? [JSON.stringify(only)] : [])]
   const env = { ...process.env, CLARUS_MANIFEST: manifestFile }
-  const result = spawnSync(process.execPath, args, { encoding: 'utf8', env })
-  if (result.status !== 0) throw new Error(result.stderr.trim() || `prerender failed (exit ${result.status})`)
-  return JSON.parse(result.stdout) as { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }
+  const child = spawn(process.execPath, args, { env, stdio: ['ignore', 'pipe', 'pipe', 'pipe'] })
+  let stdout = ''
+  let stderr = ''
+  let pending = ''
+  child.stdout!.setEncoding('utf8').on('data', (d: string) => { stdout += d })
+  child.stderr!.setEncoding('utf8').on('data', (d: string) => { stderr += d })
+  ;(child.stdio[3] as NodeJS.ReadableStream).setEncoding('utf8').on('data', (d: string) => {
+    const lines = (pending + d).split('\n')
+    pending = lines.pop()!
+    for (const l of lines) if (l) { const [n, total, route] = JSON.parse(l) as [number, number, string]; onRoute?.(n, total, route) }
+  })
+  const status = await new Promise<number | null>((done, fail) => { child.on('error', fail); child.on('close', done) })
+  if (status !== 0) throw new Error(stderr.trim() || `prerender failed (exit ${status})`)
+  return JSON.parse(stdout) as { routes: string[]; readers: string[]; loaded: string[]; server: { route: string; loader: boolean; cookies?: boolean }[] }
 }
 
 /** The package a file belongs to, from its last node_modules segment (pnpm: node_modules/.pnpm/x@1/node_modules/x/…). @internal */
@@ -124,10 +139,7 @@ export function reachableComponents(root: string, start: string[], read: (file: 
     let imports: { from: string }[]
     // With the automatic imports (#458, libraries too): a component used only by its tag is reachable as well.
     try {
-      const text = read(file)
-      const parsed = parse(text, file)
-      if (names) autoImport(parsed, names, file, text)
-      imports = parsed.imports
+      imports = parseFile(file, read(file), names).imports
     } catch { continue } // compile errors are reported elsewhere
     for (const { from } of imports) {
       const spec = from.replace(/\?.*$/, '')

@@ -18,11 +18,14 @@ import { baseClashes, publicFiles } from './base-clash.ts'
 import { gitDates, sitemapFiles } from './sitemap.ts'
 import { routeParts, type Files } from './graph.ts'
 import type { ClarusOptions } from './options.ts'
-import { lastmodTime, metaAttr, precompress, watchApp } from './output.ts'
+import { duration, lastmodTime, metaAttr, precompress, progress, watchApp } from './output.ts'
 import { CLIENT_OUT, SERVER_OUT } from './shared.ts'
 
-/** The plugin's buildApp: the whole build, in order (the server build needs the client's hashed URLs, prerendering the server build). */
-export async function buildApp(builder: ViteBuilder, options: ClarusOptions, files: Files): Promise<void> {
+/**
+ * The plugin's buildApp: the whole build, in order (the server build needs the client's hashed URLs, prerendering the
+ * server build). `readMs`: how long the config hook took to read the components, for the closing line.
+ */
+export async function buildApp(builder: ViteBuilder, options: ClarusOptions, files: Files, readMs = 0): Promise<void> {
   const { client, ssr } = builder.environments
   if (!client || !ssr) return
   // vite build --watch: Vite's own per-environment watchers would rebuild client and server separately, in any
@@ -30,17 +33,27 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
   const watching = !!client.config.build.watch
   if (watching) client.config.build.watch = ssr.config.build.watch = null
   const once = async () => {
+    const logger = builder.config.logger
+    // On a terminal only when Vite logs everything (a quieter logLevel: our lines go through its logger, or not at all).
+    const say = { logger, ...(builder.config.logLevel !== 'info' ? { tty: false } : {}) }
+    let mark = performance.now()
+    const lap = () => { const t = performance.now(); const ms = t - mark; mark = t; return ms }
     // Before anything is built: an old path must not be a page.
     if (options.headers) checkHeaders(options.headers)
     checkRedirects(options.redirects ?? {}, files.pages(builder.config.root).map((f) => routeFromFile(`/${relative(builder.config.root, f).split(sep).join('/')}`)))
     await builder.build(client)
+    const clientMs = lap()
     await builder.build(ssr)
+    const serverMs = lap()
     const entry = resolve(builder.config.root, SERVER_OUT, 'index.mjs')
     const out = resolve(builder.config.root, CLIENT_OUT)
     const dist = dirname(out)
     const manifestFile = resolve(dist, 'clarusjs-manifest.json')
     rmSync(manifestFile, { force: true }) // a page reading the manifest must never see the previous build's
-    const { routes, readers, loaded, server } = await prerender(entry, out, manifestFile)
+    let rendering: ReturnType<typeof progress> | undefined
+    const onRoute = (_: number, total: number, route: string) => (rendering ??= progress('prerendering', total, say)).tick(route)
+    const { routes, readers, loaded, server } = await prerender(entry, out, manifestFile, undefined, onRoute)
+    rendering?.done()
     const parts = routeParts(builder.config.root, files)
     writeManifest(dist, routes, builder.config.base, loaded, server, parts)
     // Pages that read the manifest saw none on the first pass: render them again now that it exists.
@@ -48,6 +61,7 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
       await prerender(entry, out, manifestFile, readers)
       writeManifest(dist, routes, builder.config.base, loaded, server, parts)
     }
+    const prerenderMs = lap()
     // Links between pages and to anchors, checked against what was written.
     const pageRoutes = routes.filter((r) => !/\/(__data\.json|index\.frag\.html)$/.test(r))
     const clientRoutes = pageRoutes.filter((r) => routes.includes(r === '/' ? '/__data.json' : `${r}/__data.json`))
@@ -195,6 +209,13 @@ export async function buildApp(builder: ViteBuilder, options: ClarusOptions, fil
     // (https://cdn.example/docs/) is served at /docs/.
     if (options.adapter === 'vercel') writeVercelOutput(builder.config.root, out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
     if (options.adapter === 'cloudflare') writeCloudflareWorker(out, dirname(entry), server.map((s) => s.route), basePath(builder.config.base), options.fragments === true)
+    // Where the time went: a slow build shows which phase to look at. Reading happens in the config hook, before
+    // Vite's first line (once per process: a watch rebuild reads from the caches).
+    const checksMs = lap()
+    const phases: [string, number][] = [['reading', readMs], ['client', clientMs], ['server', serverMs], ['prerender', prerenderMs], ['checks', checksMs]]
+    const pages = pageRoutes.length - (options.redirects ? Object.keys(options.redirects).length : 0)
+    logger.info(`clarusjs ✓ built ${pages} page${pages === 1 ? '' : 's'} in ${duration(phases.reduce((a, [, ms]) => a + ms, 0))} — ${phases.map(([name, ms]) => `${name} ${duration(ms)}`).join(' · ')}`)
+    readMs = 0
   }
   await once()
   if (watching) watchApp(builder, once)
