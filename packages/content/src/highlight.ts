@@ -96,12 +96,24 @@ function language(hl: HighlighterCore, id: string): string | undefined {
   }
 }
 
+// Text in the block's own colour needs no span: the <pre> sets the same --shiki-light/--shiki-dark, and the theme's
+// `.shiki span { color: var(--shiki-light) }` reads them through .line, by inheritance. A site of lessons with their
+// projects' code was 90% highlight markup, a third of it these spans.
+const own = `--shiki-light:${light.fg ?? light.colors['editor.foreground']};--shiki-dark:${githubDark.fg ?? githubDark.colors!['editor.foreground']}`.toLowerCase()
+const plainText: ShikiTransformer = {
+  name: 'clarusjs:plain-text',
+  line(line) {
+    line.children = line.children.flatMap((c) => (c.type === 'element' && c.tagName === 'span' && String(c.properties.style ?? '').toLowerCase() === own ? c.children : [c]))
+  },
+}
+
 const transformers: ShikiTransformer[] = [
   transformerNotationDiff(),
   transformerNotationFocus(),
   transformerNotationHighlight(),
   transformerNotationErrorLevel(),
   transformerMetaHighlight(),
+  plainText, // last: the notation transformers read the tokens as Shiki made them
 ]
 
 
@@ -117,6 +129,7 @@ export function highlight(code: string, lang: string, meta: string): string {
       themes: { light: 'github-light-default', dark: 'github-dark-default' },
       defaultColor: false, // colours only as --shiki-light/--shiki-dark: the page's theme picks one with CSS
       meta: { __raw: meta },
+      mergeSameStyleTokens: true, // neighbouring tokens of one colour in one span
       transformers,
     })
     done.set(key, html)

@@ -13,6 +13,26 @@ test('a fenced block is highlighted with light and dark colours as CSS variables
   expect(out).not.toMatch(/style="color:/)
 })
 
+// A site of lessons with their projects' code was 90% highlight markup (4.6 MB pages): each token its own span with both
+// colours, even text in the block's own colour, which the <pre> already gives it (.shiki span reads --shiki-light, and
+// custom properties inherit).
+const zig = '```zig\nconst std = @import("std");\npub fn main() !void {\n    const list = [_]u8{ 1, 2, 3 };\n    std.debug.print("{d}\\n", .{list.len});\n}\n```\n'
+
+test('text in the block\'s own colour has no span: it takes the colour from the <pre>', () => {
+  const out = md(zig)
+  const pre = /<pre[^>]*style="--shiki-light:(#\w+);--shiki-dark:(#\w+)/.exec(out)!
+  const own = new RegExp(`<span style="--shiki-light:${pre[1]};--shiki-dark:${pre[2]}">`, 'i')
+  expect(out).not.toMatch(own)
+  // the text is all there
+  const text = out.replace(/<[^>]+>/g, '')
+  for (const part of ['const std = ', '@import', 'pub fn main() !void', 'std.debug.print(', 'list.len']) expect(text.replace(/&#64;/g, '@')).toContain(part)
+})
+
+test('neighbouring tokens of one colour share a span', () => {
+  const spans = [...md(zig).matchAll(/<span style="([^"]+)">[^<]*<\/span>(?=<span style="([^"]+)">)/g)]
+  expect(spans.filter(([, a, b]) => a === b)).toEqual([])
+})
+
 test('tscl blocks are highlighted as templates, and stay static text that compiles', () => {
   const out = md('```tscl\n@if (on) { <b [x]="y">{{ n }}</b> }\n```\n')
   expect(out).toContain('<div class="code-block language-tscl">')
