@@ -1,5 +1,12 @@
 # @clarusjs/content
 
+## 0.10.1
+
+### Patch Changes
+
+- Updated dependencies [[`fec76cd`](https://github.com/forinda/clarusjs/commit/fec76cd39b4d16d30a8233176c334fd332257f03), [`45db6ea`](https://github.com/forinda/clarusjs/commit/45db6eadd5dc91083f66e79865ad171ef89971cb), [`8324156`](https://github.com/forinda/clarusjs/commit/8324156a346fd56ecb859cdf5b677ca311d087dd), [`7e77f3d`](https://github.com/forinda/clarusjs/commit/7e77f3dd9609a2ba454358abc152a4a67ae1c1f5), [`1423675`](https://github.com/forinda/clarusjs/commit/14236752401fdcd02c03a6f90cd4555fbee628f9), [`b374eae`](https://github.com/forinda/clarusjs/commit/b374eae779d3b469a01dc76d0d527d95578ba69d), [`ebd929a`](https://github.com/forinda/clarusjs/commit/ebd929a75e1a057f009a42394a52faf48e85c6dd), [`eb51dc5`](https://github.com/forinda/clarusjs/commit/eb51dc5eda9b2ece947e70c225c593732f89b6c7)]:
+  - clarusjs@0.24.0
+
 ## 0.10.0
 
 ### Minor Changes
