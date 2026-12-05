@@ -391,3 +391,12 @@ test('factory-shadow: the documented forms, and a name the script never calls as
   // A script it can't parse is left alone (the compiler reports it).
   expect(lint('<script>\n  import { model } from \'./x\'\n  let a = (\n</script>\n<p></p>\n', file).filter((m) => m.rule === 'factory-shadow')).toEqual([])
 })
+
+test('factory-shadow: an import is judged by its local name (renamed, default and namespace imports)', () => {
+  const source = (imp: string) => `<script lang="ts">\n  ${imp}\n  let value = model<string>(() => '')\n</script>\n<p>{{ value }}</p>\n`
+  const found = (imp: string) => lint(source(imp), file).filter((m) => m.rule === 'factory-shadow').map((m) => `${m.line}:${m.column}`)
+  expect(found("import { model as modelX } from './x.ts'")).toEqual([]) // renamed away: model() is the factory, nothing hidden
+  expect(found("import { store as model } from './x.ts'")).toEqual(['2:21']) // renamed to model
+  expect(found("import model from './x.ts'")).toEqual(['2:10'])
+  expect(found("import * as model from './x.ts'")).toEqual(['2:15'])
+})
