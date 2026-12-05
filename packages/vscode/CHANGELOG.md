@@ -3,6 +3,7 @@
 ## Unreleased
 
 - New lint rule `factory-shadow`: a script's own `props`, `model`, `events` or `context` (an import, a function) is an error when the script also calls that name as a factory, which the compiler always reads as the factory.
+- With TypeScript 7.1, hovering where a script declares a component's API shows its type and doc: `const props = props<T>()`, the names of `const { label } = props<T>()`, `const emit = events<T>()` and each event in `events<{ … }>()`. Only their uses hovered before.
 - `(a ?? []) as T[]`, `(a) satisfies T` and `<T>(a)` in a `<script lang="ts">` no longer show "script: Unexpected token" on the next line.
 - Hovering a component's tag, or picking it from completion, shows its description: the `{{-- … --}}` comment its file opens with, as a JSDoc describes a function. Its props, two-way bindings and events follow as before.
 - Components used by name without an `@import` (your own in `src/components/`, and libraries' such as `<ui-field>`) are no longer checked as HTML elements: `<ui-field [(value)]="…">` no longer shows "an element binds two ways only with [(value)] (input, select, textarea) or [(checked)]". `clarusjs check` and the build were already right.

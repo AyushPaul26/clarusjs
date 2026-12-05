@@ -14,10 +14,10 @@ import { StripError } from './strip-types.ts'
 type N = { type: string; start: number; end: number; [k: string]: any }
 const TS = Parser.extend(tsPlugin() as never)
 
-export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
-export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number }
+export type FactoryInput = { name: string; type: string; nameStart: number; typeStart: number; /** Destructured, const { name } = props<T>(): where the pattern names it. */ bindingStart?: number; default?: string; /** The default as written (TypeScript), for type checking. */ defaultTs?: string; defaultStart?: number; model?: true; optional?: true; doc?: string; start: number }
+export type FactoryEvent = { name: string; type: string; nameStart: number; typeStart: number; start: number; doc?: string }
 export type FactoryContext = Omit<FactoryInput, 'model'> & { key?: string }
-export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[] }; blank: [number, number][]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[] }
+export type Factories = { inputs: FactoryInput[]; events: FactoryEvent[]; contexts: FactoryContext[]; props?: { name: string; keys: string[]; nameStart: number }; /** Where const emit = events<T>() names emit. */ emitStart?: number; blank: [number, number][]; /** The names their arguments use at runtime (a key, a default's import): not type members. */ refs: string[] }
 
 /** The names an expression reads (not property names, object keys, or what's inside a type). */
 function identifiers(n: N | null | undefined): string[] {
@@ -197,12 +197,14 @@ export function factories(code: string, js: string = code, options: { js?: boole
       }
       // the pattern's names, each a prop by its own name, with an optional default (= value)
       const bound = new Map<string, N | undefined>()
+      const bindings = new Map<string, number>() // where the pattern names each
       for (const p of (pattern?.properties ?? []) as N[]) {
         if (p.type === 'RestElement') fail('props(): a ...rest element isn\'t supported: name each prop, or read props.name from const props = props<T>()', p.start)
         const local = p.value.type === 'AssignmentPattern' ? p.value.left : p.value
         if (p.computed || p.key.type !== 'Identifier' || local.type !== 'Identifier' || local.name !== p.key.name) fail(`props(): a prop is read by its own name; renaming it (${code.slice(p.start, p.end)}) isn't supported`, p.start)
         if (p.value.type === 'AssignmentPattern' && given.has(p.key.name)) fail(`props(): "${p.key.name}" has a default twice (in the pattern and in the callback): keep one`, p.value.right.start)
         bound.set(p.key.name, p.value.type === 'AssignmentPattern' ? p.value.right : undefined)
+        bindings.set(p.key.name, local.start)
       }
       // In the pattern's order (a default may read an earlier name, as in JavaScript), then the type's other members
       const order = [...bound.keys()]
@@ -222,10 +224,10 @@ export function factories(code: string, js: string = code, options: { js?: boole
         if (value && !m.optional) fail(`props(): "${decl.name}" is required, so it takes no default (make it optional: ${decl.name}?:)`, value.start)
         given.delete(decl.name)
         const doc = m.jsdoc ? m.doc : docBefore(m.start)
-        out.inputs.push({ ...decl, start: m.start, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })
+        out.inputs.push({ ...decl, ...(bindings.has(decl.name) ? { bindingStart: bindings.get(decl.name)! } : {}), start: m.start, ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : m.optional ? { optional: true as const } : {}), ...(doc ? { doc } : {}) })
       }
       for (const [name, value] of given) fail(`props(): "${name}" isn't a prop`, value.start)
-      if (!pattern) out.props = { name: d.id.name, keys: [...keys] }
+      if (!pattern) out.props = { name: d.id.name, keys: [...keys], nameStart: d.id.start }
     } else if (kind === 'model') {
       if (stmt.kind !== 'let' || d.id.type !== 'Identifier') fail('model(): let name = model<Type>(() => default); the variable is the model, written to update the parent', stmt.start)
       const value = returned(call.arguments[0], 'model()')
@@ -247,7 +249,8 @@ export function factories(code: string, js: string = code, options: { js?: boole
       out.contexts.push({ name: d.id.name, nameStart: d.id.start, type: keyed ? `__cl_ContextOf<typeof ${code.slice(first.start, first.end)}>` : t ? typeText(t) : 'any', typeStart: keyed ? first.start : t?.start ?? d.id.start, start: stmt.start, ...(keyed ? { key: code.slice(first.start, first.end) } : {}), ...(value ? { default: js.slice(value.start, value.end).trim(), defaultTs: code.slice(value.start, value.end), defaultStart: value.start } : {}), ...(doc ? { doc } : {}) })
     } else {
       if (d.id.type !== 'Identifier' || d.id.name !== 'emit') fail('events(): const emit = events<{ name: Type }>(), then emit(\'name\', value)', d.id.start)
-      for (const m of members(t, 'events', stmt.start)) out.events.push({ ...named(m, 'events'), start: m.start })
+      out.emitStart = d.id.start
+      for (const m of members(t, 'events', stmt.start)) { const doc = m.jsdoc ? m.doc : docBefore(m.start); out.events.push({ ...named(m, 'events'), start: m.start, ...(doc ? { doc } : {}) }) }
     }
   }
   return out

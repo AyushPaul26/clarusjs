@@ -35,6 +35,28 @@ function add(item: Item) { total += item.qty }
 <button (click)="add(items[0]!)">{{ total }} {{ wrong }}</button>
 @for (item of items; track item.name) {<p>{{ item.name }} {{ item.qtty }}</p>}
 `,
+  // A component's API declared in the script form: the declarations hover like any variable.
+  'src/card.tscl': `<script lang="ts">
+const props = props<{
+  /** The card's heading. */
+  title: string
+}>()
+const emit = events<{
+  /** Sent when it's closed. */
+  close: number
+}>()
+</script>
+<h2 (click)="emit('close', 1)">{{ props.title }}</h2>
+`,
+  'src/chip.tscl': `<script lang="ts">
+const { label, size = 'sm' } = props<{
+  /** What the chip says. */
+  label: string
+  size?: 'sm' | 'lg'
+}>()
+</script>
+<span [class]="size">{{ label }}</span>
+`,
 }
 
 type Message = { id?: number; method?: string; params?: any; result?: any; error?: any }
@@ -150,4 +172,16 @@ test('<script lang="ts">: errors in the script and the template, hover through i
   expect(await hover('src/ts.tscl', 'add')).toBe('function add(item: Item): void')
   expect(await hover('src/ts.tscl', 'item.name', 1)).toBe('const item: Item') // the @for row, in a hole
   expect(await tokens('src/ts.tscl')).toEqual(expect.arrayContaining(['Item:interface', 'qty:property', 'items:variable', 'add:function', 'item:parameter', 'total:variable']))
+}, 60_000)
+
+test('the script form\'s declarations hover: const props = props<T>(), destructured props, emit and its events', async () => {
+  expect(await errors('src/card.tscl')).toEqual([])
+  expect(await hover('src/card.tscl', 'props')).toMatch(/^const props: .*title: string/) // const props = …
+  expect(await hover('src/card.tscl', 'emit')).toMatch(/^const emit: /)
+  expect(await hover('src/card.tscl', 'close:')).toMatch(/close: number\s*Sent when it's closed\.$/) // the event's member
+  expect(await hover('src/chip.tscl', 'label')).toMatch(/^const label: string\s*What the chip says\.$/) // { label, … }
+  expect(await hover('src/chip.tscl', 'size')).toMatch(/^const size: ("sm" \| "lg"|"lg" \| "sm")$/)
+  // As before: the type's members, and uses in the template
+  expect(await hover('src/chip.tscl', 'label', 1)).toMatch(/label: string/)
+  expect(await hover('src/card.tscl', 'props.title')).toMatch(/^const props: /)
 }, 60_000)
