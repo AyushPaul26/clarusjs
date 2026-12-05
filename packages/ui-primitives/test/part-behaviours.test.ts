@@ -510,3 +510,26 @@ test('#691 form errors: a link focuses its field', async () => {
   ;(document.querySelector('[data-part="form-errors"] a') as HTMLElement).click()
   expect(document.activeElement?.id).toBe('acct-email')
 })
+
+test('#771 toast: unfilled slots (only slot markers in each template) use the default design without a warning', async () => {
+  const { toast, clearToasts } = await import('../src/toast.ts')
+  clearToasts()
+  const { attach } = await client('toast-region')
+  const templates = (fill: Record<string, string> = {}) => ['toast', 'success', 'error', 'info', 'warning']
+    .map((t) => `<template data-type="${t}"><!--[s-->${fill[t] ?? ''}<!--]s--></template>`).join('')
+  const region = (fill?: Record<string, string>) => `<cl-island c="toast-region"><section aria-label="Notifications" data-part="toast-region" data-cl-u="0">${templates(fill)}<div aria-live="polite" data-part="toast-list"></div></section></cl-island>`
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  document.body.innerHTML = region()
+  attach(document.querySelector('cl-island')!, {})
+  toast('Saved', { type: 'success' })
+  toast('Note')
+  expect(shown()).toEqual(['Saved', 'Note'])
+  expect(warn).not.toHaveBeenCalled()
+  // A template with two roots is still a mistake worth a warning.
+  clearToasts()
+  document.body.innerHTML = region({ error: '<p>a</p><p>b</p>' })
+  attach(document.querySelector('cl-island')!, {})
+  toast('Failed', { type: 'error' })
+  expect(warn).toHaveBeenCalledWith(expect.stringMatching(/the error template needs one root element/))
+  warn.mockRestore()
+})

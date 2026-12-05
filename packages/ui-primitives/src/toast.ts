@@ -1,4 +1,4 @@
-// Toasts: short messages any island can send with toast('Saved'); <toast-region> (once, in the layout) shows them.
+// Toasts: short messages any island can send with toast('Saved'); <ui-toast-region> (once, in the layout) shows them.
 // The list lives on globalThis, so every island's copy of this module shares it however the bundle is split.
 
 /** A button in a toast. */
