@@ -29,18 +29,18 @@
 
   let text = state('')
 
-  function add(raw) {
+  function add(raw: string) {
     const value = raw.trim()
     text = ''
     if (!value || values.includes(value)) return
     if (!emit('change', { value, added: true }, { reason: 'add' })) return
     values = [...values, value]
   }
-  function remove(value, event) {
+  function remove(value: string, event: Event) {
     if (!emit('change', { value, added: false }, { reason: 'remove', event })) return
     values = values.filter((v) => v !== value)
   }
-  function key(event) {
+  function key(event: KeyboardEvent) {
     if (event.key === 'Enter' || event.key === ',') {
       event.preventDefault()
       add(text)
@@ -49,9 +49,9 @@
     }
   }
   // A comma typed or pasted in: everything before it becomes chips.
-  function type(next) {
+  function type(next: string) {
     const parts = next.split(',')
-    const rest = parts.pop()
+    const rest = parts.pop() ?? ''
     for (const p of parts) add(p)
     text = rest
   }

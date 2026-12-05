@@ -57,8 +57,8 @@
   const emit = events<{ change: { value: string; label: string; selected: boolean }; search: { term: string; signal: AbortSignal; respond: (options: Option[] | Promise<Option[]>) => void } }>()
   let query = state('')
   let term = state('') // the search sent to src: the query, 200 ms after the last key
-  let known = state({}) // labels of remote options picked, by value (the next search may not list them)
-  let timer
+  let known = state<Record<string, string>>({}) // labels of remote options picked, by value (the next search may not list them)
+  let timer: ReturnType<typeof setTimeout> | undefined
   let open = state(false)
   let active = state(0)
   // What's chosen, as a list in both modes.
@@ -83,12 +83,12 @@
   )
   // The options matching what's typed (by label, ignoring case), or the server's.
   const shown = derived(() => {
-    const answer = remote.value // read first, always: the first (search) answer arrives after this runs
+    const answer: Option[] | undefined = remote.value // read first, always: the first (search) answer arrives after this runs
     if (remotely()) return answer ?? []
     const q = query.trim().toLowerCase()
     return q ? props.options.filter((o) => o.label.toLowerCase().includes(q)) : props.options
   })
-  const labelOf = (v) => known[v] ?? props.options.find((o) => o.value === v)?.label ?? v
+  const labelOf = (v: string) => known[v] ?? props.options.find((o) => o.value === v)?.label ?? v
   const status = derived(() => {
     if (!open) return ''
     const { loading, error } = remote
@@ -104,7 +104,7 @@
       shown.findIndex((o) => chosen.includes(o.value)),
     )
   }
-  function pick(option, event) {
+  function pick(option: Option, event: Event) {
     const selected = !(props.multiple && chosen.includes(option.value))
     if (
       !emit(
@@ -124,18 +124,18 @@
     query = ''
     term = ''
   }
-  function remove(v, event) {
+  function remove(v: string, event: Event) {
     if (!emit('change', { value: v, label: labelOf(v), selected: false }, { reason: 'remove', event })) return
     values = chosen.filter((x) => x !== v)
   }
-  function type(text) {
+  function type(text: string) {
     query = text
     open = true
     active = 0
     clearTimeout(timer)
     timer = setTimeout(() => (term = text), remotely() ? 200 : 0)
   }
-  function key(event) {
+  function key(event: KeyboardEvent) {
     const last = shown.length - 1
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
@@ -156,8 +156,8 @@
     }
   }
   // Closes when focus leaves the whole combobox (a click outside, Tab away).
-  function leave(event) {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
+  function leave(event: FocusEvent) {
+    if (!(event.currentTarget as Element).contains(event.relatedTarget as Node | null)) {
       open = false
       query = ''
     }

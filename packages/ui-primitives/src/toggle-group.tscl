@@ -23,22 +23,22 @@
   /** The pressed toggles' values (multiple), bound two ways with [(values)]. */
   let values = model<string[]>(() => [])
   provide('toggleGroup', { type: props.type, value, values })
-  const isOn = (v) => (props.type === 'multiple' ? values.includes(v) : value === v)
-  function wire(el) {
-    const own = (node) => node.closest('[data-part="toggle-group"]') === el
-    const click = (event) => {
-      const item = event.target.closest('[data-part="toggle-item"]')
-      if (!item || !own(item) || item.disabled) return
-      const v = item.dataset.value
+  const isOn = (v: string) => (props.type === 'multiple' ? values.includes(v) : value === v)
+  function wire(el: HTMLElement) {
+    const own = (node: Element) => node.closest('[data-part="toggle-group"]') === el
+    const click = (event: MouseEvent) => {
+      const item = (event.target as Element).closest<HTMLButtonElement>('[data-part="toggle-item"]')
+      const v = item?.dataset.value
+      if (!item || !own(item) || item.disabled || v === undefined) return
       if (props.type === 'multiple') values = values.includes(v) ? values.filter((x) => x !== v) : [...values, v]
       else if (value !== v) value = v
     }
     el.addEventListener('click', click)
     const stopKeys = rovingFocus(el, { items: '[data-part="toggle-item"]' })
     const stopSync = effect(() => {
-      for (const item of el.querySelectorAll('[data-part="toggle-item"]')) {
+      for (const item of el.querySelectorAll<HTMLElement>('[data-part="toggle-item"]')) {
         if (!own(item)) continue
-        const on = isOn(item.dataset.value)
+        const on = isOn(item.dataset.value ?? '')
         item.setAttribute('aria-pressed', String(on))
         item.dataset.state = on ? 'on' : 'off'
       }

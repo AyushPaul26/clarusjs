@@ -224,3 +224,17 @@ test('#670: a component declaring its API in <script lang="ts"> (props(), model(
   // Optional without a default (props<{ note?: string }>()): still optional
   expect((at(`${chip}<chip [no§te]="'x'" />\n`, hover)?.contents as { value: string }).value).toContain('note?: string')
 })
+
+test('a component\'s description (the {{-- --}} comment its file opens with) shows on hover and in tag completion', async () => {
+  const { root, project, at } = await setup()
+  writeFileSync(resolve(root, 'src/components/signup.tscl'), '{{--\n  Sign-up form. Checks the fields as they are left,\n  and signs the new customer in.\n--}}\n\n<form></form>\n{{-- not a description: below the content --}}\n')
+  await project.load()
+  const imp = "@import signup from '../components/signup.tscl'\n"
+  const shown = (at(`${imp}<sig§nup />\n`, hover)?.contents as { value: string }).value
+  expect(shown).toContain('Sign-up form. Checks the fields as they are left,\nand signs the new customer in.')
+  expect(shown).not.toContain('not a description')
+  const item = at(`${imp}<sig§`, completions).items.find((i) => i.label === 'signup')
+  expect((item?.documentation as { value: string } | undefined)?.value).toContain('Sign-up form.')
+  // No description: as before.
+  expect((at(`${IMPORT}<ca§rd />\n`, hover)?.contents as { value: string }).value.startsWith('Component from')).toBe(true)
+})
