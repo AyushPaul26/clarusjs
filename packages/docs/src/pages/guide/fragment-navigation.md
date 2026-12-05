@@ -38,6 +38,12 @@ An element marked `data-cl-persist="key"` is kept across swaps: the one already 
 <span data-cl-persist="theme"><themeToggle /></span>
 ```
 
+It can go on a component's tag too. On an island, it marks the island itself, so it moves with its wiring; on a component without JavaScript, it lands on the root element.
+
+```tscl
+<ui-toast-region data-cl-persist="toasts" />
+```
+
 ::: tip
 This site uses fragment navigation. Change the theme, then follow a link in the sidebar: the page changes without a reload, and the theme toggle is the same element it was.
 :::

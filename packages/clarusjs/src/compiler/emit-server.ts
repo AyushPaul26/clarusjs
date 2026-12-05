@@ -55,12 +55,14 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   if (ir.props) out += `  const ${ir.props.name} = { ${ir.props.keys.join(', ')} }\n` // props<T>(): read as props.name
   out += `  const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""\n`
   // What the parent passed as attributes (#463), for the root element.
-  if (html.includes('__cl_attrs')) out += `  const __cl_attrs = __cl_passed(__cl_props, ${JSON.stringify(ir.inputs.map((i) => i.name))}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''})\n`
+  // An island's data-cl-persist goes on its <cl-island> instead (#783): a swap keeps the island whole, wiring and all.
+  const notPassed = [...ir.inputs.map((i) => i.name), ...(ir.stateful ? ['data-cl-persist'] : [])]
+  if (html.includes('__cl_attrs')) out += `  const __cl_attrs = __cl_passed(__cl_props, ${JSON.stringify(notPassed)}${ir.extends ? `, ${JSON.stringify(ir.extends)}` : ''})\n`
   out += contextLines(ir, '__cl_opts?.cx')
   if (ir.script) out += indentScript(rewriteServer(ir.script))
   if (ir.server) out += indentScript(ir.server.body)
   out += ir.stateful
-    ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths)\n`
+    ? `  return __cl_island(${JSON.stringify(ir.name)}, ${JSON.stringify(clientUrl)}, ${props}, ${html}, ${stateArg(ir)}, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"])\n`
     : `  return ${html}\n`
   return out + '}\n'
 }

@@ -691,6 +691,17 @@ test('#768: a TypeScript package whose command isn\'t named tsc (TypeScript 6 as
   expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/pages/index.tscl:2 TS2339'])
 }, 30_000) // a tsc process: slow on Windows runners
 
+test('#769: under noUnusedParameters, a handler that doesn\'t read $event, $values or $info is not an error', () => {
+  const root = project({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, noUnusedParameters: true, noUnusedLocals: true, noEmit: true, target: 'ES2023', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, skipLibCheck: true } }),
+    'src/components/click-counter.tscl': '<script lang="ts">\n  const emit = events<{ bump: number }>()\n  let count = state(0)\n</script>\n\n<div><button (click)="count++; emit(\'bump\', count)">{{ count }}</button>\n<form (submit.prevent)="count = 0"><button>Reset</button></form></div>\n',
+    'src/pages/index.tscl': '<script lang="ts">\n  let total = state(0)\n</script>\n\n<click-counter (bump)="total++" />\n<p>{{ total }}</p>\n',
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code} ${d.message}`)).toEqual([])
+}, 30_000) // tsc processes: slow on Windows runners
+
 test('#767: a component whose script only declares props is not an island: its <script server> child checks clean', () => {
   const root = project({
     'src/components/site-shell.tscl': '<script lang="ts">\n  const { path = \'/\' } = props<{ path?: string }>()\n</script>\n\n<main><p>{{ path }}</p><slot /><site-footer /></main>\n',
