@@ -684,3 +684,14 @@ test('#734: a JavaScript component types its props from a .ts file: an inline im
     expect(check({ root: project({ ...files, 'src/pages/index.tscl': `<user-card [user]="{ name: 1 }" />\n` }), typescript }).diagnostics).toEqual([expect.objectContaining({ file: 'src/pages/index.tscl', line: 1 })])
   }
 })
+
+test('#769: under noUnusedParameters, a handler that doesn\'t read $event, $values or $info is not an error', () => {
+  const root = project({
+    'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, noUnusedParameters: true, noUnusedLocals: true, noEmit: true, target: 'ES2023', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, skipLibCheck: true } }),
+    'src/components/click-counter.tscl': '<script lang="ts">\n  const emit = events<{ bump: number }>()\n  let count = state(0)\n</script>\n\n<div><button (click)="count++; emit(\'bump\', count)">{{ count }}</button>\n<form (submit.prevent)="count = 0"><button>Reset</button></form></div>\n',
+    'src/pages/index.tscl': '<script lang="ts">\n  let total = state(0)\n</script>\n\n<click-counter (bump)="total++" />\n<p>{{ total }}</p>\n',
+  })
+  mkdirSync(resolve(root, 'node_modules'))
+  symlinkSync(resolve(import.meta.dirname, '../..'), resolve(root, 'node_modules/clarusjs'), 'junction')
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code} ${d.message}`)).toEqual([])
+}, 30_000) // tsc processes: slow on Windows runners

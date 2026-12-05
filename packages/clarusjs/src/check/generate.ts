@@ -516,7 +516,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             guarded()
             emit('{ ')
             copy(a.expr, at(a.expr, attrValueStart(a)))
-            emit(' } __cl_use($info) });\n')
+            emit(' } __cl_use([$event, $info]) });\n') // used, for noUnusedParameters: a handler may read neither (#769)
           }
           const outer = owner
           owner = node.tag // its @slot fills are typed by its slots
@@ -576,7 +576,7 @@ export function generateTs(source: string, file: string, options: { loader?: str
             guarded()
             emit('{ ')
             copy(a.expr, at(a.expr, attrValueStart(a)))
-            emit(' } });\n')
+            emit(' } __cl_use([$event, $values]) });\n') // used, for noUnusedParameters: a handler may read neither (#769)
           }
         }
         node.children.forEach(visit)
