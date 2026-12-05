@@ -59,3 +59,29 @@ test('review: index.frag.html is a page path when no page owns it as a fragment;
   const bad = createHandler({ '/src/pages/blog/[slug].tscl': echo }, { data: { '/src/pages/blog/[slug].load.ts': async () => ({ entries: () => [{ slug: 'index.frag.html' }] }) } })
   await expect(bad.paths()).rejects.toThrow(/entries\(\) gave "index.frag.html" for "slug"/)
 })
+
+test('#774: a fragment request reaches load(), guards and the render with the page\'s path, not index.frag.html', async () => {
+  const seen: Record<string, string> = {}
+  const h = createHandler(
+    {
+      '/src/pages/vendor/index.tscl': async () => ({
+        render: (_props: unknown, _slots: unknown, opts?: { route: { path: string } }) => { seen.render = opts!.route.path; return doc('<h1>Vendor</h1>') },
+      }),
+      '/src/pages/index.tscl': async () => ({ render: (_p: unknown, _s: unknown, opts?: { route: { path: string } }) => { seen.home = opts!.route.path; return doc('<h1>Home</h1>') } }),
+    },
+    {
+      fragments: true,
+      modes: { '/*': 'server' },
+      data: { '/src/pages/vendor/index.load.ts': async () => ({ load: ({ request }: any) => { seen.load = new URL(request.url).pathname + new URL(request.url).search; return {} } }) },
+      guards: { '/src/pages/+guard.ts': async () => ({ guard: ({ url, request }: any) => { seen.guard = url.pathname; seen.cookie = request.headers.get('cookie') } }) },
+    },
+  )
+  const res = await h.fetch(new Request('http://x/vendor/index.frag.html?tab=2', { headers: { cookie: 'user=ada' } }))
+  expect(await res.text()).toBe('<title>T</title><body><h1>Vendor</h1></body>')
+  expect(seen).toEqual({ guard: '/vendor', cookie: 'user=ada', load: '/vendor?tab=2', render: '/vendor' })
+  await h.fetch(new Request('http://x/index.frag.html'))
+  expect(seen.home).toBe('/')
+  // The page itself: the same path.
+  await h.fetch(new Request('http://x/vendor'))
+  expect(seen.render).toBe('/vendor')
+})
