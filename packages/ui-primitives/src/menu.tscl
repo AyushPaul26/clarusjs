@@ -24,25 +24,25 @@
   const emit = events<{ select: string }>()
   provide('menu', { id: props.id })
   // The trigger, list and items are the page's server HTML: wired here, this menu's only (not a menu nested in it).
-  function wire(el) {
-    const own = (node) => node.closest('[data-part="menu"]') === el
-    const list = [...el.querySelectorAll('[role="menu"]')].find(own)
+  function wire(el: HTMLElement) {
+    const own = (node: Element) => node.closest('[data-part="menu"]') === el
+    const list = [...el.querySelectorAll<HTMLElement>('[role="menu"]')].find(own)
     const trigger = [...el.querySelectorAll('[aria-haspopup="menu"]')].find(own)
     if (!list) return
     // Its own items (each names its menu), not those of a menu nested in its list.
     const items = `[role="menuitem"][data-menu="${CSS.escape(props.id)}"]:not([aria-disabled="true"])`
     // Keys typed in a nested menu are that menu's: typeahead here doesn't move focus for them.
     let nested = false
-    const mark = (event) => (nested = !own(event.target))
-    const toggle = (event) => {
+    const mark = (event: Event) => (nested = !own(event.target as Element))
+    const toggle = (event: ToggleEvent) => {
       const open = event.newState === 'open'
       trigger?.setAttribute('aria-expanded', String(open))
-      if (open) list.querySelector(items)?.focus()
+      if (open) list.querySelector<HTMLElement>(items)?.focus()
     }
-    const click = (event) => {
-      const item = event.target.closest('[role="menuitem"]')
+    const click = (event: MouseEvent) => {
+      const item = (event.target as Element).closest<HTMLElement>('[role="menuitem"]')
       if (!item || !own(item) || item.getAttribute('aria-disabled') === 'true') return
-      if (emit('select', item.dataset.value, { reason: 'select', event })) list.hidePopover()
+      if (emit('select', item.dataset.value ?? '', { reason: 'select', event })) list.hidePopover()
     }
     list.addEventListener('toggle', toggle)
     list.addEventListener('click', click)

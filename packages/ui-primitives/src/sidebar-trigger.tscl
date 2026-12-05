@@ -10,15 +10,15 @@
     target: string
   }>()
   const WIDE = '(min-width: 768px)'
-  let self // the button, from wire (events are delegated to the island, so currentTarget isn't it)
-  function toggle(event) {
+  let self: HTMLElement | undefined // the button, from wire (events are delegated to the island, so currentTarget isn't it)
+  function toggle(event: Event) {
     const nav = document.getElementById(props.target)
     if (!(nav instanceof HTMLElement) || !matchMedia(WIDE).matches) return // a phone: the popover toggles itself
     event.preventDefault()
     const next = toggleSidebar(nav)
     self?.setAttribute('aria-expanded', String(next === 'open'))
   }
-  function wire(button) {
+  function wire(button: HTMLElement) {
     self = button
     const nav = document.getElementById(props.target)
     if (!(nav instanceof HTMLElement)) return
