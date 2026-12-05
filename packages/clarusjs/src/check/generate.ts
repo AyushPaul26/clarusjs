@@ -202,7 +202,13 @@ export function generateTs(source: string, file: string, options: { loader?: str
   emit(`export type DomEvents = ${fragment ? 'never' : '__cl_Bubbling'}\n`)
   emit('export interface Events {\n')
   for (const e of parsed.events) {
-    emit(`  ${JSON.stringify(e.name)}: `)
+    if (e.doc) emit(`  ${e.doc}\n`) // its doc: hovers show it
+    // The name as written, where it can be (an identifier): it hovers in events<{ name: T }>()
+    if (/^[A-Za-z_$][\w$]*$/.test(e.name)) {
+      emit('  ')
+      copy(e.name, e.nameStart)
+      emit(': ')
+    } else emit(`  ${JSON.stringify(e.name)}: `)
     if (e.type === 'void') emit('void')
     else copy(e.type, e.typeStart)
     emit('\n')
@@ -214,7 +220,12 @@ export function generateTs(source: string, file: string, options: { loader?: str
   if (parsed.contexts.length) emit('declare function __cl_context<T>(fallback?: () => T): T\n')
   if (parsed.contexts.some((c) => c.key)) emit('declare function __cl_publicKey(key: { readonly public: true }): void\n')
   if (parsed.contexts.some((c) => c.key)) emit('type __cl_ContextOf<K> = K extends { readonly __clContext?: infer T } ? T : unknown\n')
-  if (parsed.events.length) emit('declare const emit: <K extends keyof Events>(name: K, ...args: Events[K] extends void ? [value?: undefined, info?: { reason?: string; event?: Event }] : [value: Events[K], info?: { reason?: string; event?: Event }]) => boolean\n')
+  if (parsed.events.length) {
+    emit('declare const ')
+    if (parsed.emitStart !== undefined) copy('emit', parsed.emitStart) // hovers where it's declared, const emit = events<T>()
+    else emit('emit')
+  }
+  if (parsed.events.length) emit(': <K extends keyof Events>(name: K, ...args: Events[K] extends void ? [value?: undefined, info?: { reason?: string; event?: Event }] : [value: Events[K], info?: { reason?: string; event?: Event }]) => boolean\n')
   let loaderSpan: [number, number] | undefined
   if (options.loader) {
     // Params and defaults fill the rest, so load() may return any subset of the inputs, each with the right type.
@@ -247,6 +258,11 @@ export function generateTs(source: string, file: string, options: { loader?: str
     list.forEach((input, i) => {
       if (i) emit(', ')
       copy(input.name, input.nameStart)
+      // const { name } = props<T>(): name: name, the key at its member, the variable where the pattern names it (each hovers)
+      if (input.bindingStart !== undefined) {
+        emit(': ')
+        copy(input.name, input.bindingStart)
+      }
       if (input.default !== undefined && input.defaultStart !== undefined) {
         emit(' = ')
         copy(input.defaultTs ?? input.default, input.defaultStart) // as written: TypeScript checks it
@@ -261,7 +277,9 @@ export function generateTs(source: string, file: string, options: { loader?: str
     const defaulted = parsed.inputs.filter((i) => parsed.props!.keys.includes(i.name) && i.default !== undefined).map((i) => JSON.stringify(i.name))
     const keys = parsed.props.keys.map((k) => JSON.stringify(k)).join(' | ') || 'never'
     const d = defaulted.join(' | ') || 'never'
-    emit(`  const ${parsed.props.name}: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
+    emit('  const ')
+    copy(parsed.props.name, parsed.props.nameStart) // hovers where it's declared, const props = props<T>()
+    emit(`: __cl_Readonly<Omit<Pick<Inputs, ${keys}>, ${d}> & Required<Pick<Inputs, ${d}>>> = __cl_props as any\n  __cl_use(${parsed.props.name})\n`)
   }
   // @context (#465): typed like an input, read from the components around this one.
   // An island reads context only through a public key (its value is written into the page): a type error at the key.
