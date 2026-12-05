@@ -685,6 +685,12 @@ test('#734: a JavaScript component types its props from a .ts file: an inline im
   }
 })
 
+test('#768: a TypeScript package whose command isn\'t named tsc (TypeScript 6 as `typescript6`, bin tsc6) still checks', () => {
+  const root = project({ 'src/pages/index.tscl': '@input n: number\n<p>{{ n.foo }}</p>\n' })
+  const result = check({ root, typescript: resolve(import.meta.dirname, '../../node_modules/typescript6') })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/pages/index.tscl:2 TS2339'])
+}, 30_000) // a tsc process: slow on Windows runners
+
 test('#767: a component whose script only declares props is not an island: its <script server> child checks clean', () => {
   const root = project({
     'src/components/site-shell.tscl': '<script lang="ts">\n  const { path = \'/\' } = props<{ path?: string }>()\n</script>\n\n<main><p>{{ path }}</p><slot /><site-footer /></main>\n',

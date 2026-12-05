@@ -411,6 +411,9 @@ export function createHandler(
           wantsFrag = true
         }
       }
+      // The page's own request, for its guards, load() and components: a fragment's address is how it travels, not where
+      // the page is (#774). Method, headers and cookies are the visitor's.
+      const pageRequest = wantsFrag ? new Request(pageUrl(request.url), request) : request
       const head = request.method === 'HEAD'
       const plain = () => new Response(head ? null : 'Not Found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } })
       // An unknown page gets src/pages/404.tscl (when there is one) with status 404; data and fragment requests don't.
@@ -468,7 +471,7 @@ export function createHandler(
       // The 500 page is told its status, whether a failure shows it or it is visited (or prerendered) at /500.
       // The folders' guards (#457), before load(): for a client route, when its data is asked for.
       try {
-        const stop = await guarded(found.route.file, modeFor(found.route.path, modes) !== 'server', { params: found.params, locals, request, cookies })
+        const stop = await guarded(found.route.file, modeFor(found.route.path, modes) !== 'server', { params: found.params, locals, request: pageRequest, cookies })
         if (stop) return stop
       } catch (err) {
         return fail((err as Error).message, err)
@@ -481,7 +484,7 @@ export function createHandler(
         try {
           // A route that isn't 'server' is built once for everyone: its load() can't use a visitor's cookies or headers.
           const once = modeFor(found.route.path, modes) !== 'server'
-          loaded = await mod.load({ params: found.params, locals, ...(once ? builtOnce(found.route.path, request) : { request, cookies }) })
+          loaded = await mod.load({ params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest) : { request: pageRequest, cookies }) })
         } catch (err) {
           return fail(`${dataFile}: load() failed: ${(err as Error)?.message ?? err}`, err)
         }
@@ -501,7 +504,7 @@ export function createHandler(
       let componentData = new Map<string, object>()
       if (componentFiles.length) {
         const once = mode !== 'server'
-        const context = { params: found.params, locals, ...(once ? builtOnce(found.route.path, request) : { request, cookies }) }
+        const context = { params: found.params, locals, ...(once ? builtOnce(found.route.path, pageRequest) : { request: pageRequest, cookies }) }
         try {
           componentData = new Map(await Promise.all(componentFiles.map(async (file) => {
             const name = file.replace(/^\//, '')
@@ -527,7 +530,7 @@ export function createHandler(
         // Awaited: a page or a component in it may await in its <script server> (#430). Component loaders' data is
         // this render's, even while it waits (see loaded() in runtime/server.ts).
         // The route goes to the page's folder and config layouts (#456): their path and params.
-        html = await loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: pathname, params: found.params } }))
+        html = await loadedStore.run(componentData, () => module.render(props, undefined, { route: { path: wantsFrag ? pagePath(pathname, true) : pathname, params: found.params } }))
       } catch (err) {
         return fail(`${found.route.file}: render failed: ${(err as Error)?.message ?? err}`, err)
       }
@@ -569,6 +572,13 @@ export function createHandler(
 function pagePath(pathname: string, fragment: boolean): string {
   const path = fragment ? pathname.slice(0, -FRAG.length) : pathname
   return path.replace(/(.)\/+$/, '$1') || '/'
+}
+
+/** A fragment request's URL as its page's: without /index.frag.html (the query kept). */
+function pageUrl(url: string): URL {
+  const page = new URL(url)
+  page.pathname = page.pathname.slice(0, -FRAG.length).replace(/(.)\/+$/, '$1') || '/'
+  return page
 }
 
 function failure(message: string): Response {

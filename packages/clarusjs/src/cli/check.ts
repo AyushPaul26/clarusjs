@@ -70,6 +70,17 @@ function typescriptDir(root: string, override?: string): string {
   return dirname(createRequire(resolve(root, 'package.json')).resolve('typescript/package.json'))
 }
 
+/**
+ * The TypeScript package's compiler command: `tsc`, or the one other `tsc…` it declares (TypeScript 6 installed as
+ * `typescript6` names it `tsc6`, #768).
+ */
+function tscOf(tsDir: string): string {
+  const bin: string | Record<string, string> | undefined = JSON.parse(readFileSync(resolve(tsDir, 'package.json'), 'utf8')).bin
+  const path = typeof bin === 'string' ? bin : bin?.tsc ?? Object.entries(bin ?? {}).find(([name]) => /^tsc\d*$/.test(name))?.[1]
+  if (!path) throw new Error(`clarusjs check: the TypeScript package at ${tsDir} has no tsc command (its package.json bin: ${JSON.stringify(bin)})`)
+  return resolve(tsDir, path)
+}
+
 /** A page source, as the Vite plugin's `sources` option takes it (Markdown from @clarusjs/content, …). */
 export type CheckSource = { extension: string; toTscl(code: string, file: string, context: { route: string; root: string; addDependency(file: string): void }): string }
 
@@ -273,8 +284,7 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   writeFileSync(configPath, JSON.stringify(config, null, 2))
 
   const tsDir = typescriptDir(root, options.typescript)
-  const bin = JSON.parse(readFileSync(resolve(tsDir, 'package.json'), 'utf8')).bin
-  const tsc = resolve(tsDir, typeof bin === 'string' ? bin : bin.tsc)
+  const tsc = tscOf(tsDir)
   const run = spawnSync(process.execPath, [tsc, '-p', configPath, '--pretty', 'false'], { cwd: root, encoding: 'utf8' })
 
   for (const line of `${run.stdout}\n${run.stderr}`.split('\n')) {
