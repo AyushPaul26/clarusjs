@@ -10,7 +10,9 @@ export function diagnosticsFor(project: Project, path: string, text: string): Di
   const { compile, parse, ClarusError, lint } = project.compiler
   try {
     // Warnings: things that compile but likely aren't meant. (A project's older clarusjs has none.)
-    const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path) }).warnings ?? []).map((w) => diagnostic(w, 2))
+    // Components used by name (#458, and libraries'): without their names, <ui-field [(value)]> is checked as an HTML
+    // element, an error the build and `clarusjs check` don't give.
+    const warnings = (compile(text, { file: path, target: 'client', icon: (name) => resolveIcon(name, path), components: project.componentNames() }).warnings ?? []).map((w) => diagnostic(w, 2))
     // Lint (#304), once the template compiles: the built-in rules at their default levels.
     // ponytail: the editor doesn't read the Vite config (its `lint` levels, `lintRules`); `clarusjs check` does.
     // Upgrade path: the trusted project's levels and rules, loaded as check loads them.
