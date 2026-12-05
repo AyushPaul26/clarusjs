@@ -4,14 +4,14 @@
 
 import { ClarusError } from './errors.ts'
 import { awaitLists, importNames, kebabOf, parse, rootNodes, type Attr, type ParsedFile, type TemplateNode } from './parse.ts'
-import { scriptNames } from './script.ts'
+import { scriptDeclarations, scriptNames } from './script.ts'
 import { tokenizer } from 'acorn'
 
 /**
  * The built-in rules' names.
  * @see https://clarusjs.com/guide/lint#rules
  */
-export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'server-env-in-browser'
+export type LintRule = 'unused-input' | 'unused-import' | 'img-alt' | 'label-field' | 'accessible-name' | 'one-root' | 'for-shadow' | 'factory-shadow' | 'server-env-in-browser'
 /**
  * Each rule's level, built-in or a project's, keyed by rule name.
  * @see https://clarusjs.com/guide/lint#warnings-and-errors
@@ -349,6 +349,24 @@ export const lintRules: LintRuleDef[] = [
     },
   },
   {
+    // props()/model()/events()/context() are read by name: a script's own `model` (an import, a function) doesn't
+    // change that, so the call is still the factory and the script's name is never what it calls.
+    name: 'factory-shadow',
+    check({ parsed, report }) {
+      const script = parsed.script
+      if (!script?.factories?.length) return
+      const source = script.ts ?? script.code
+      const called = new Set(script.factories.map(([s, e]) => /=\s*(props|model|events|context)\s*[<(]/.exec(source.slice(s, e))?.[1]).filter(Boolean))
+      let declared: ReturnType<typeof scriptDeclarations>
+      try { declared = scriptDeclarations(script.code) } catch { return } // the compiler reports it
+      const KIND = { import: 'an import', function: 'a function', class: 'a class', variable: 'a variable' }
+      const how = { import: (n: string) => `import { ${n} as other }`, function: () => 'function other()', class: () => 'class Other', variable: () => 'const other' }
+      for (const d of declared) {
+        if (called.has(d.name)) report(script.start + d.start, `the script's ${d.name} (${KIND[d.kind]}) hides the factory: ${d.name}(…) here is still the factory, so the ${d.kind === 'import' ? 'import' : d.kind} is never what it calls. Rename it (${how[d.kind](d.name)})`)
+      }
+    },
+  },
+  {
     name: 'img-alt',
     check({ elements, report }) {
       for (const el of elements) if (el.tag === 'img' && !has(el, 'alt')) report(el.start, '<img> without alt: describe the image, or use alt="" when it is decoration')
@@ -424,7 +442,8 @@ export function lint(source: string, file: string, config: LintConfig = {}, extr
     out.push({ rule, severity, message, file, line, column, start, ...(fix ? { fix } : {}) })
   }
   for (const rule of [...lintRules, ...extra]) {
-    const level = config[rule.name] ?? (rule.name === 'server-env-in-browser' ? 'error' : 'warn')
+    // Code that doesn't do what it says is an error by default: the rest are warnings.
+    const level = config[rule.name] ?? (rule.name === 'server-env-in-browser' || rule.name === 'factory-shadow' ? 'error' : 'warn')
     if (level === 'off') continue
     try {
       rule.check({ ...base, report: (start, message, fix) => add(rule.name, level === 'error' ? 'error' : 'warning', start, message, fix) })

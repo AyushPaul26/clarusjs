@@ -356,3 +356,47 @@ test('review (#753): scoped-root counts interpolated and toggled classes inside,
   expect(unknown.length).toBe(1)
   expect(unknown[0]!.fix).toBeUndefined()
 })
+
+test('factory-shadow: a script name that hides a factory it calls (the compiler reads the call as the factory)', () => {
+  const source = `<script lang="ts">
+  import { model } from './store.ts'
+  import { context as ctx } from './ctx.ts'
+  function events(): void {}
+  const { props } = { props: 1 }
+  const p = props<{ a: string }>()
+  let value = model<string>(() => '')
+  const emit = events<{ go: number }>()
+</script>
+<p (click)="emit('go', 1)">{{ p.a }} {{ value }} {{ ctx }}</p>
+`
+  const found = lint(source, file).filter((m) => m.rule === 'factory-shadow')
+  expect(found.map((m) => `${m.line}:${m.column} ${m.severity}`)).toEqual(['2:12 error', '4:12 error', '5:11 error'])
+  expect(found[0]!.message).toBe("the script's model (an import) hides the factory: model(…) here is still the factory, so the import is never what it calls. Rename it (import { model as other })")
+  expect(found[1]!.message).toContain("the script's events (a function)")
+  expect(found[2]!.message).toContain("the script's props (a variable)")
+  // ctx (renamed from context) hides nothing, and the script calls no context()
+})
+
+test('factory-shadow: the documented forms, and a name the script never calls as a factory, are fine', () => {
+  const documented = `<script lang="ts">
+  const props = props<{ title: string }>()
+  const emit = events<{ close: void }>()
+  let open = model<boolean>(() => false)
+</script>
+<h2 (click)="emit('close'); open = !open">{{ props.title }}</h2>
+`
+  expect(lint(documented, file).filter((m) => m.rule === 'factory-shadow')).toEqual([])
+  // A name like a factory the script doesn't call: nothing's hidden.
+  expect(lint('<script>\n  const context = { a: 1 }\n</script>\n<p>{{ context.a }}</p>\n', file).filter((m) => m.rule === 'factory-shadow')).toEqual([])
+  // A script it can't parse is left alone (the compiler reports it).
+  expect(lint('<script>\n  import { model } from \'./x\'\n  let a = (\n</script>\n<p></p>\n', file).filter((m) => m.rule === 'factory-shadow')).toEqual([])
+})
+
+test('factory-shadow: an import is judged by its local name (renamed, default and namespace imports)', () => {
+  const source = (imp: string) => `<script lang="ts">\n  ${imp}\n  let value = model<string>(() => '')\n</script>\n<p>{{ value }}</p>\n`
+  const found = (imp: string) => lint(source(imp), file).filter((m) => m.rule === 'factory-shadow').map((m) => `${m.line}:${m.column}`)
+  expect(found("import { model as modelX } from './x.ts'")).toEqual([]) // renamed away: model() is the factory, nothing hidden
+  expect(found("import { store as model } from './x.ts'")).toEqual(['2:21']) // renamed to model
+  expect(found("import model from './x.ts'")).toEqual(['2:10'])
+  expect(found("import * as model from './x.ts'")).toEqual(['2:15'])
+})

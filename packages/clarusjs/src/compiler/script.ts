@@ -233,6 +233,26 @@ export function usesRuntime(code: string, imports: readonly string[], name: stri
 }
 
 /** Names declared at the top level of <script>: variables, functions, classes. */
+/** The names a script declares at its top level, each with where and how (for linters). */
+export function scriptDeclarations(code: string): { name: string; start: number; kind: 'import' | 'function' | 'class' | 'variable' }[] {
+  const out: { name: string; start: number; kind: 'import' | 'function' | 'class' | 'variable' }[] = []
+  const pattern = (p: N | null | undefined): void => {
+    if (!p) return
+    if (p.type === 'Identifier') out.push({ name: p.name, start: p.start, kind: 'variable' })
+    else if (p.type === 'ObjectPattern') for (const prop of p.properties as N[]) pattern(prop.type === 'RestElement' ? prop.argument : prop.value)
+    else if (p.type === 'ArrayPattern') for (const el of p.elements as (N | null)[]) pattern(el)
+    else if (p.type === 'AssignmentPattern') pattern(p.left)
+    else if (p.type === 'RestElement') pattern(p.argument)
+  }
+  for (const stmt of parseScript(code).body as N[]) {
+    const decl = stmt.type === 'ExportNamedDeclaration' && stmt.declaration ? (stmt.declaration as N) : stmt
+    if (decl.type === 'VariableDeclaration') for (const d of decl.declarations as N[]) pattern(d.id)
+    else if ((decl.type === 'FunctionDeclaration' || decl.type === 'ClassDeclaration') && decl.id) out.push({ name: decl.id.name, start: decl.id.start, kind: decl.type === 'FunctionDeclaration' ? 'function' : 'class' })
+    else if (decl.type === 'ImportDeclaration') for (const spec of decl.specifiers as N[]) out.push({ name: spec.local.name, start: spec.local.start, kind: 'import' })
+  }
+  return out
+}
+
 export function scriptNames(code: string): Set<string> {
   const names = new Set<string>()
   for (const stmt of parseScript(code).body as N[]) {
