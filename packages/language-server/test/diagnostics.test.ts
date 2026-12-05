@@ -67,3 +67,17 @@ test('a lint finding with a fix is a quick fix: one-root wraps the top level in 
   expect(edit).toEqual({ range: { start: { line: 0, character: 0 }, end: { line: 1, character: 8 } }, newText: '<fragment>\n<h1>a</h1>\n<p>b</p>\n</fragment>' })
   expect(quickFixes(project, file, '<p>a</p>\n', { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } })).toEqual([])
 })
+
+test('components used by name (own, and from libraries via components.json) are components: [(value)] binds their model', async () => {
+  const { project, file } = await setup()
+  const root = resolve(file, '../..')
+  mkdirSync(resolve(root, 'src/components'), { recursive: true })
+  writeFileSync(resolve(root, 'src/components/text-field.tscl'), '<script lang="ts">\n  let value = model<string>(() => \'\')\n</script>\n<input [(value)]="value" />\n')
+  mkdirSync(resolve(root, '.clarusjs'), { recursive: true })
+  writeFileSync(resolve(root, '.clarusjs/components.json'), JSON.stringify({ dirs: ['src/components'], names: { 'ui-field': '@clarusjs/ui-primitives/field.tscl' } }))
+  await project.load()
+  const page = '<script lang="ts">\n  let name = state(\'\')\n  let email = state(\'\')\n</script>\n<div>\n  <text-field [(value)]="name" />\n  <ui-field [(value)]="email" />\n</div>\n'
+  expect(diagnosticsFor(project, file, page).map((d) => d.message)).toEqual([])
+  // An HTML element still can't: the rule stays for what really is one.
+  expect(diagnosticsFor(project, file, '<script lang="ts">\n  let v = state(\'\')\n</script>\n<div [(value)]="v"></div>\n').map((d) => d.message)).toEqual([expect.stringMatching(/^\[\(value\)\] on <div>/)])
+})

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Hovering a component's tag, or picking it from completion, shows its description: the `{{-- … --}}` comment its file opens with, as a JSDoc describes a function. Its props, two-way bindings and events follow as before.
+- Components used by name without an `@import` (your own in `src/components/`, and libraries' such as `<ui-field>`) are no longer checked as HTML elements: `<ui-field [(value)]="…">` no longer shows "an element binds two ways only with [(value)] (input, select, textarea) or [(checked)]". `clarusjs check` and the build were already right.
 - A `<style scoped>` rule for a class only the component's top-level element has (`.card {}`) is flagged (`scoped-root`): it matches nothing, since scoped styles are `@scope` and `.card` there is below the root. The quick fix writes `:scope.card`.
 - Large components and Markdown pages (a page of highlighted code) are parsed about twice as fast, so their diagnostics come back sooner after an edit.
 - With `noUnusedParameters` in the project's tsconfig, an event handler that doesn't read `$event` (or `$values`, `$info`) is no longer flagged as "declared but its value is never read" (with TypeScript 7.1's content mapper).
