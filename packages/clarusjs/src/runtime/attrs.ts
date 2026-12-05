@@ -206,7 +206,8 @@ const PASSED = /^(id|role|tabindex|hidden|lang|dir|style|(data|aria)-[\w:.-]+)$/
 export function passed(props: Record<string, unknown>, inputs: readonly string[], element: readonly string[] = []): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   // Never clarusjs's own markers (data-cl-e, data-cl-u, data-cl-path…): passed data must not spoof the runtime's wiring.
+  // data-cl-persist is the author's (#783): kept across fragment swaps, it wires nothing.
   // element: an @extends component's element attributes (button's disabled, form…), passed through as well.
-  for (const k in props) if ((PASSED.test(k) || element.includes(k.toLowerCase())) && !/^data-cl-/i.test(k) && !inputs.includes(k)) out[k] = props[k]
+  for (const k in props) if ((PASSED.test(k) || element.includes(k.toLowerCase())) && !/^data-cl-(?!persist$)/i.test(k) && !inputs.includes(k)) out[k] = props[k]
   return out
 }

@@ -79,3 +79,18 @@ test('a top-level @if / @else with one element in each branch: the passed attrib
   const maybe = await render("@input on: boolean = false\n@if (on) { <i>x</i> }\n", "@import child from './child.tscl'\n<child [on]=\"true\" data-x=\"1\" />\n")
   expect(maybe).not.toContain('data-x')
 })
+
+test('#783: data-cl-persist on a component tag: on a static root as written, on an island\'s <cl-island> (kept whole across swaps)', async () => {
+  const page = "@import child from './child.tscl'\n<child data-x=\"1\" data-cl-persist=\"toasts\" />\n"
+  const plain = await render('<section data-part="region"></section>\n', page)
+  expect(tag(plain, 'section')).toContain('data-cl-persist="toasts"')
+  expect(tag(plain, 'section')).toContain('data-x="1"')
+  // An island: the wrapper carries it, so a swap keeps the island and its wiring; its root inside doesn't.
+  const island = await render('<script>\n  let n = state(0)\n</script>\n<section data-part="region"><button (click)="n++">{{ n }}</button></section>\n', page)
+  expect(tag(island, 'cl-island')).toContain('data-cl-persist="toasts"')
+  expect(tag(island, 'section')).not.toContain('data-cl-persist')
+  expect(tag(island, 'section')).toContain('data-x="1"')
+  // Other data-cl- names stay reserved: passed data can't spoof the runtime's wiring.
+  const spoof = await render('<section></section>\n', "@import child from './child.tscl'\n<child data-cl-e=\"0\" data-cl-u=\"1\" />\n")
+  expect(tag(spoof, 'section')).not.toMatch(/data-cl-[eu]=/)
+})

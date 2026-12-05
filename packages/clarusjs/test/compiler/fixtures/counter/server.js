@@ -4,9 +4,9 @@ export function render(__cl_props = {}, __cl_slots, __cl_opts) {
   for (const __cl_k in __cl_slots) if (![].includes(__cl_k)) throw new Error(__cl_k === "default" ? "[clarusjs] <counter> has no <slot /> for the content passed to it" : "[clarusjs] <counter> has no slot \"" + __cl_k + '"')
   const { start = 0 } = __cl_props
   const __cl_class = __cl_opts?.class ? " " + __cl_opts.class : ""
-  const __cl_attrs = __cl_passed(__cl_props, ["start"])
+  const __cl_attrs = __cl_passed(__cl_props, ["start","data-cl-persist"])
   let count = (start)
   const double = (() => count * 2)()
   function add() { count++ }
-  return __cl_island("counter", "/src/components/counter.tscl?import", { start, ...(__cl_opts?.class && { __cl_class: __cl_opts.class }) }, "<button" + __cl_passedHtml(__cl_attrs, ["style","class"]) + __cl_attrHtml("style", (__cl_attrs.style)) + __cl_attrHtml("class", ["cl-c-counter-1f2448z", (__cl_class)].join("")) + " data-cl-e=\"0\">Clicked " + "<!--[0-->" + __cl_escape(count) + "<!--]-->" + " times (double: " + "<!--[1-->" + __cl_escape(double) + "<!--]-->" + ")</button>", { count }, __cl_opts?.attach, __cl_opts?.paths)
+  return __cl_island("counter", "/src/components/counter.tscl?import", { start, ...(__cl_opts?.class && { __cl_class: __cl_opts.class }) }, "<button" + __cl_passedHtml(__cl_attrs, ["style","class"]) + __cl_attrHtml("style", (__cl_attrs.style)) + __cl_attrHtml("class", ["cl-c-counter-1f2448z", (__cl_class)].join("")) + " data-cl-e=\"0\">Clicked " + "<!--[0-->" + __cl_escape(count) + "<!--]-->" + " times (double: " + "<!--[1-->" + __cl_escape(double) + "<!--]-->" + ")</button>", { count }, __cl_opts?.attach, __cl_opts?.paths, __cl_props["data-cl-persist"])
 }
