@@ -684,3 +684,9 @@ test('#734: a JavaScript component types its props from a .ts file: an inline im
     expect(check({ root: project({ ...files, 'src/pages/index.tscl': `<user-card [user]="{ name: 1 }" />\n` }), typescript }).diagnostics).toEqual([expect.objectContaining({ file: 'src/pages/index.tscl', line: 1 })])
   }
 })
+
+test('#768: a TypeScript package whose command isn\'t named tsc (TypeScript 6 as `typescript6`, bin tsc6) still checks', () => {
+  const root = project({ 'src/pages/index.tscl': '@input n: number\n<p>{{ n.foo }}</p>\n' })
+  const result = check({ root, typescript: resolve(import.meta.dirname, '../../node_modules/typescript6') })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/pages/index.tscl:2 TS2339'])
+}, 30_000) // a tsc process: slow on Windows runners
