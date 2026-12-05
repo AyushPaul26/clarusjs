@@ -6,7 +6,7 @@
   announce new messages without moving focus. Each message stays its duration (paused while hovered or focused);
   Escape or a swipe sideways dismisses one; an action runs and dismisses.
 
-  <toast-region />   …   import { toast } from '@clarusjs/ui-primitives'; toast('Saved')
+  <ui-toast-region />   …   import { toast } from '@clarusjs/ui-primitives'; toast('Saved')
   [label] names the region ("Notifications"): give a second region on a page its own.
 --}}
 
@@ -42,8 +42,10 @@
     // A toast's markup: its kind's template, else the general one, else the default (icon, message, action, close).
     // A template has one root element, which becomes the toast; one with none or several is ignored.
     const usable = (tpl) => {
-      if (!(tpl instanceof HTMLTemplateElement) || !tpl.content.childNodes.length) return false
+      if (!(tpl instanceof HTMLTemplateElement)) return false
       const loose = [...tpl.content.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())
+      // An unfilled slot leaves only its markers (comments): empty, so the default design, without a warning (#771).
+      if (!tpl.content.childElementCount && !loose) return false
       if (tpl.content.childElementCount === 1 && !loose) return true
       console.warn(
         `[ui-primitives] <toast-region>: the ${tpl.dataset.type} template needs one root element; using the default`,

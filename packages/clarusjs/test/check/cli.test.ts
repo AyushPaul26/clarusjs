@@ -685,6 +685,12 @@ test('#734: a JavaScript component types its props from a .ts file: an inline im
   }
 })
 
+test('#768: a TypeScript package whose command isn\'t named tsc (TypeScript 6 as `typescript6`, bin tsc6) still checks', () => {
+  const root = project({ 'src/pages/index.tscl': '@input n: number\n<p>{{ n.foo }}</p>\n' })
+  const result = check({ root, typescript: resolve(import.meta.dirname, '../../node_modules/typescript6') })
+  expect(result.diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/pages/index.tscl:2 TS2339'])
+}, 30_000) // a tsc process: slow on Windows runners
+
 test('#769: under noUnusedParameters, a handler that doesn\'t read $event, $values or $info is not an error', () => {
   const root = project({
     'tsconfig.json': JSON.stringify({ compilerOptions: { strict: true, noUnusedParameters: true, noUnusedLocals: true, noEmit: true, target: 'ES2023', module: 'ESNext', moduleResolution: 'Bundler', allowImportingTsExtensions: true, skipLibCheck: true } }),
