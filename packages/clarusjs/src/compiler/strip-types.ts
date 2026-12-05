@@ -50,7 +50,7 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
     for (let i = from; i < code.length;) {
       if (/\s/.test(code[i]!) || skip.includes(code[i]!)) i++
       else if (code.startsWith('/*', i)) { const e = code.indexOf('*/', i + 2); i = e === -1 ? code.length : e + 2 }
-      else if (code.startsWith('//', i)) { const n = code.indexOf('\n', i); i = n === -1 ? code.length : n }
+      else if (code.startsWith('//', i)) { const n = code.slice(i).search(/[\n\r\u2028\u2029]/); i = n === -1 ? code.length : i + n } // any line terminator ends it
       else return i
     }
     return code.length
@@ -96,7 +96,7 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
     // A node's range leaves out its parentheses: (a ?? []) as T is blanked from `as`, <T>(a) up to its `>`.
     if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') blank(past(node.expression.end, ')'), node.end)
     else if (node.type === 'TSNonNullExpression') blank(node.end - 1, node.end)
-    else if (node.type === 'TSTypeAssertion') blank(node.start, past(node.typeAnnotation.end, '') + 1)
+    else if (node.type === 'TSTypeAssertion') { const gt = past(node.typeAnnotation.end, ''); blank(node.start, code[gt] === '>' ? gt + 1 : node.typeAnnotation.end) }
     // `a?: T` and `let x!: T`: the ? and ! go too (the annotation goes below).
     if ((node.type === 'Identifier' && node.optional) || (node.type === 'VariableDeclarator' && node.definite)) {
       const at = node.type === 'Identifier' ? node.start + node.name.length : node.id.start + (node.id.name?.length ?? 0)
