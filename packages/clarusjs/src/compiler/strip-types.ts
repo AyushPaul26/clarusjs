@@ -45,16 +45,21 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
   }
   const out = code.split('')
   const blank = (from: number, to: number) => { for (let i = from; i < to; i++) if (out[i] !== '\n') out[i] = ' ' }
+  // The first position from `from` that isn't whitespace, a comment or one of `skip`.
+  const past = (from: number, skip: string) => {
+    for (let i = from; i < code.length;) {
+      if (/\s/.test(code[i]!) || skip.includes(code[i]!)) i++
+      else if (code.startsWith('/*', i)) { const e = code.indexOf('*/', i + 2); i = e === -1 ? code.length : e + 2 }
+      else if (code.startsWith('//', i)) { const n = code.slice(i).search(/[\n\r\u2028\u2029]/); i = n === -1 ? code.length : i + n } // any line terminator ends it
+      else return i
+    }
+    return code.length
+  }
   const typeImports: { text: string; start: number }[] = []
   // The comma after `from`, past whitespace and comments (/* … */, // …); -1 when something else comes first.
   const commaAfter = (from: number) => {
-    for (let i = from; i < code.length;) {
-      if (/\s/.test(code[i]!)) i++
-      else if (code.startsWith('/*', i)) { const e = code.indexOf('*/', i + 2); i = e === -1 ? code.length : e + 2 }
-      else if (code.startsWith('//', i)) { const n = code.indexOf('\n', i); i = n === -1 ? code.length : n }
-      else return code[i] === ',' ? i : -1
-    }
-    return -1
+    const i = past(from, '')
+    return code[i] === ',' ? i : -1
   }
   // Specifiers removed with a comma each: the one after them, or for the last one, the one before (still JavaScript).
   const blankSpecifiers = (specs: N[], all: N[]) => {
@@ -88,9 +93,10 @@ export function stripTypes(code: string): { code: string; typeImports: { text: s
     }
     // export { type A, a }: the type specifiers go, with their commas
     if (node.type === 'ExportNamedDeclaration' && node.specifiers?.length) blankSpecifiers((node.specifiers as N[]).filter((s) => s.exportKind === 'type'), node.specifiers)
-    if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') blank(node.expression.end, node.end)
+    // A node's range leaves out its parentheses: (a ?? []) as T is blanked from `as`, <T>(a) up to its `>`.
+    if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') blank(past(node.expression.end, ')'), node.end)
     else if (node.type === 'TSNonNullExpression') blank(node.end - 1, node.end)
-    else if (node.type === 'TSTypeAssertion') blank(node.start, node.expression.start)
+    else if (node.type === 'TSTypeAssertion') { const gt = past(node.typeAnnotation.end, ''); blank(node.start, code[gt] === '>' ? gt + 1 : node.typeAnnotation.end) }
     // `a?: T` and `let x!: T`: the ? and ! go too (the annotation goes below).
     if ((node.type === 'Identifier' && node.optional) || (node.type === 'VariableDeclarator' && node.definite)) {
       const at = node.type === 'Identifier' ? node.start + node.name.length : node.id.start + (node.id.name?.length ?? 0)
