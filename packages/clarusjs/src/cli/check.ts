@@ -9,6 +9,7 @@ import { ClarusError } from '../compiler/errors.ts'
 import { compile } from '../compiler/index.ts'
 import { applyFixes, lint, type LintConfig, type LintRuleDef } from '../compiler/lint.ts'
 import { checkIcons } from '../compiler/icon.ts'
+import { isIsland } from '../compiler/ir.ts'
 import { parse } from '../compiler/parse.ts'
 import { resolveIcon } from '../icons.ts'
 import { generateTs, routesDeclaration, toSourceOffset, viewsDeclaration, type Mapping } from '../check/generate.ts'
@@ -91,11 +92,12 @@ export function check(options: { root: string; typescript?: string; sources?: Ch
   const views: { file: string; source: string }[] = []
   const fixed: string[] = []
   // Children of islands render in the browser too: the build compiles them as render modules (?render), which can't
-  // hold a <script server>. They are what an island (a <script> or a @model input) reaches, the island itself aside.
+  // hold a <script server>. They are what an island reaches, the island itself aside. An island as the compiler decides
+  // it (isIsland): a script that only declares (imports, types, props()) is not one, and ships nothing (#767).
   const readRaw = (p: string) => readFileSync(p, 'utf8')
   const islands = pageFiles.filter((p) => {
     if (!p.endsWith('.tscl')) return false
-    try { const parsed = parse(readRaw(p), p); return !!parsed.script || parsed.inputs.some((i) => i.model) } catch { return false }
+    try { const source = readRaw(p); return isIsland(parse(source, p), p, source) } catch { return false }
   })
   const inIslands = new Set<string>()
   for (const island of islands) {

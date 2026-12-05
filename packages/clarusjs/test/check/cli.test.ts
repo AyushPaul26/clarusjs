@@ -684,3 +684,16 @@ test('#734: a JavaScript component types its props from a .ts file: an inline im
     expect(check({ root: project({ ...files, 'src/pages/index.tscl': `<user-card [user]="{ name: 1 }" />\n` }), typescript }).diagnostics).toEqual([expect.objectContaining({ file: 'src/pages/index.tscl', line: 1 })])
   }
 })
+
+test('#767: a component whose script only declares props is not an island: its <script server> child checks clean', () => {
+  const root = project({
+    'src/components/site-shell.tscl': '<script lang="ts">\n  const { path = \'/\' } = props<{ path?: string }>()\n</script>\n\n<main><p>{{ path }}</p><slot /><site-footer /></main>\n',
+    'src/components/site-footer.tscl': '<script server lang="ts">\n  const year = new Date().getFullYear()\n</script>\n\n<footer>© {{ year }}</footer>\n',
+    'src/pages/index.tscl': '<site-shell path="/"><h1>Home</h1></site-shell>\n',
+  })
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.message}`)).toEqual([])
+  // Under a real island it still renders in the browser, and the error stays.
+  writeFileSync(resolve(root, 'src/components/site-shell.tscl'), '<script lang="ts">\n  let open = state(false)\n</script>\n\n<main><button (click)="open = !open">{{ open }}</button><site-footer /></main>\n')
+  writeFileSync(resolve(root, 'src/pages/index.tscl'), '<site-shell />\n')
+  expect(check({ root, typescript }).diagnostics.map((d) => `${d.file}:${d.line} ${d.code}`)).toEqual(['src/components/site-footer.tscl:1 clarus'])
+}, 30_000) // tsc processes: slow on Windows runners
