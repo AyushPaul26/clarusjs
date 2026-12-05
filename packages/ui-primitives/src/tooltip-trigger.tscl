@@ -10,11 +10,11 @@
     target: string
   }>()
 
-  function wire(el) {
+  function wire(el: HTMLElement) {
     if ('interestForElement' in el) return // the browser does it
     const tip = () => document.getElementById(props.target)
-    let timer
-    const later = (fn, ms) => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const later = (fn: () => void, ms: number) => {
       clearTimeout(timer)
       timer = setTimeout(fn, ms)
     }
@@ -30,11 +30,11 @@
     const enter = () => later(open, 300)
     // Focus keeps it open: leaving with the pointer closes it only when the trigger isn't focused.
     const leave = () => document.activeElement === el || later(close, 100)
-    const key = (event) => {
-      if (event.key === 'Escape') close()
+    const key = (event: Event) => {
+      if ((event as KeyboardEvent).key === 'Escape') close()
     }
     const t = tip()
-    const on = [
+    const on: [HTMLElement | null, string, EventListener][] = [
       [el, 'pointerenter', enter],
       [el, 'pointerleave', leave],
       [el, 'focus', open],

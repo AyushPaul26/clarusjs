@@ -23,16 +23,16 @@
   const emit = events<{ change: string }>()
   provide('radio', { name: props.name, value })
   // The radios are the page's server HTML: kept in step with value here, and their changes go through (change).
-  function wire(el) {
-    const own = (node) => node.closest('[data-part="radio-group"]') === el
-    const change = (event) => {
-      const input = event.target
+  function wire(el: HTMLFieldSetElement) {
+    const own = (node: Element) => node.closest('[data-part="radio-group"]') === el
+    const change = (event: Event) => {
+      const input = event.target as HTMLInputElement
       if (input.type !== 'radio' || !own(input)) return
       if (emit('change', input.value, { reason: 'select', event })) value = input.value
       else sync(value) // cancelled: the previous one is checked again
     }
-    const sync = (selected) => {
-      for (const input of el.querySelectorAll('input[type="radio"]')) {
+    const sync = (selected: string) => {
+      for (const input of el.querySelectorAll<HTMLInputElement>('input[type="radio"]')) {
         if (!own(input)) continue
         input.checked = input.value === selected
         input.closest('[data-part="radio"]')?.toggleAttribute('data-checked', input.checked)
@@ -40,7 +40,7 @@
     }
     // A form reset checks the radios it started with, without a change event: value says which one is checked. Heard
     // on the document, so it follows the group into another form (a fragment swap can keep it in a new one).
-    const reset = (event) => event.target === el.form && setTimeout(() => sync(value))
+    const reset = (event: Event) => event.target === el.form && setTimeout(() => sync(value))
     el.addEventListener('change', change)
     document.addEventListener('reset', reset)
     const stop = effect(() => sync(value))

@@ -13,6 +13,7 @@
 <script lang="ts">
   import { dismissToast, subscribeToasts, toasts } from '@clarusjs/ui-primitives'
   import { swipe } from './swipe.ts'
+  import type { Toast } from './toast.ts'
   const props = props<{
     /** Names the region for screen readers; give a second region on a page its own. */
     label?: string
@@ -24,7 +25,7 @@
     info: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20M12 16v-4M12 8h.01',
     warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   }
-  function svg(type) {
+  function svg(type: keyof typeof PATHS) {
     const ns = 'http://www.w3.org/2000/svg'
     const root = document.createElementNS(ns, 'svg')
     root.setAttribute('viewBox', '0 0 24 24')
@@ -38,10 +39,10 @@
     root.append(path)
     return root
   }
-  function wire(el) {
+  function wire(el: HTMLElement) {
     // A toast's markup: its kind's template, else the general one, else the default (icon, message, action, close).
     // A template has one root element, which becomes the toast; one with none or several is ignored.
-    const usable = (tpl) => {
+    const usable = (tpl: Element | null): tpl is HTMLTemplateElement => {
       if (!(tpl instanceof HTMLTemplateElement)) return false
       const loose = [...tpl.content.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())
       // An unfilled slot leaves only its markers (comments): empty, so the default design, without a warning (#771).
@@ -52,17 +53,17 @@
       )
       return false
     }
-    const template = (type) => {
+    const template = (type?: string) => {
       const own = type && el.querySelector(`template[data-type="${type}"]`)
       if (own && usable(own)) return own
       const general = el.querySelector('template[data-type="toast"]')
       return general && usable(general) ? general : null
     }
-    const piece = (t) => {
+    const piece = (t: Toast) => {
       const chosen = template(t.type)
       const root = chosen?.content.firstElementChild?.cloneNode(true)
       if (root instanceof HTMLElement) return root
-      const make = (tag, part, text = '') => {
+      const make = (tag: string, part: string, text = '') => {
         const node = document.createElement(tag)
         node.dataset.part = part
         if (text) node.textContent = text
@@ -77,10 +78,10 @@
       box.append(make('span', 'toast-icon'), make('p', 'toast-message'), action, close)
       return box
     }
-    const list = el.querySelector('[data-part="toast-list"]')
-    const timers = new Map()
-    let origin // where focus was before it came into the list, to go back to
-    const start = (t, item) => {
+    const list = el.querySelector<HTMLElement>('[data-part="toast-list"]')! // in the template below
+    const timers = new Map<number, ReturnType<typeof setTimeout>>()
+    let origin: HTMLElement | undefined // where focus was before it came into the list, to go back to
+    const start = (t: Toast, item: HTMLElement) => {
       clearTimeout(timers.get(t.id))
       if (!Number.isFinite(t.duration)) return
       timers.set(
@@ -90,13 +91,13 @@
       item.dataset.timing = ''
     }
     // Dismissing the focused toast moves focus to the next one, or back where it came from.
-    const leave = (id, item) => {
+    const leave = (id: number, item: HTMLElement) => {
       const next = item.nextElementSibling ?? item.previousElementSibling
       const focused = item.contains(document.activeElement)
       dismissToast(id)
       if (focused) (next instanceof HTMLElement && next.isConnected ? next : origin)?.focus()
     }
-    const pause = (id, item) => {
+    const pause = (id: number, item: HTMLElement) => {
       clearTimeout(timers.get(id))
       delete item.dataset.timing
     }
@@ -108,7 +109,7 @@
         return stop()
       }
       const now = toasts()
-      for (const item of [...list.children]) {
+      for (const item of [...list.children] as HTMLElement[]) {
         if (!now.some((t) => String(t.id) === item.dataset.id)) {
           clearTimeout(timers.get(Number(item.dataset.id)))
           item.remove()

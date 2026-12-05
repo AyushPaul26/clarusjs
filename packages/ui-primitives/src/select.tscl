@@ -25,8 +25,8 @@
   let value = model<string>(() => '')
   const emit = events<{ change: string }>()
 
-  function changed(event) {
-    emit('change', event.target.value, { reason: 'select', event })
+  function changed(event: Event) {
+    emit('change', (event.target as HTMLSelectElement).value, { reason: 'select', event })
   }
 </script>
 
