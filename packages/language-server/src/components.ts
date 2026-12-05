@@ -33,6 +33,21 @@ function interfaceOf(project: Project, imp: Import): Info | undefined {
   }
 }
 
+/**
+ * A component's description: the `{{-- … --}}` comment its file opens with (before any other content), without the
+ * markers and its common indentation, as a JSDoc describes a function.
+ */
+function descriptionOf(project: Project, imp: Import): string | undefined {
+  if (!imp.target || !project.componentAt(imp.target)) return undefined
+  const m = /^\s*\{\{--([\s\S]*?)--\}\}/.exec(project.textOf(imp.target) ?? '')
+  if (!m) return undefined
+  const lines = m[1]!.split('\n')
+  while (lines.length && !lines[0]!.trim()) lines.shift()
+  while (lines.length && !lines.at(-1)!.trim()) lines.pop()
+  const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)![0].length))
+  return lines.map((l) => l.slice(indent).trimEnd()).join('\n').trim() || undefined
+}
+
 const importNamed = (project: Project, path: string, name: string) => project.importsOf(path).find((i) => namesImport(name, i.name))
 
 export function completions(project: Project, path: string, text: string, offset: number): CompletionList {
@@ -43,7 +58,7 @@ export function completions(project: Project, path: string, text: string, offset
     return list(DIRECTIVES.filter((d) => d.startsWith(ctx.prefix)).map((d) => ({ label: d, kind: Kind.Keyword, textEdit: { range: range(ctx.start), newText: d } })))
   }
   if (ctx.kind === 'tag-name') {
-    return list(project.importsOf(path).filter((i) => i.name.startsWith(ctx.prefix)).map((i) => ({ label: i.name, kind: Kind.Class, detail: `Component from ${i.specifier}`, textEdit: { range: range(ctx.start, offset + /^[\w:.-]*/.exec(text.slice(offset))![0].length), newText: i.name } }))) // the whole name, typed in its middle
+    return list(project.importsOf(path).filter((i) => i.name.startsWith(ctx.prefix)).map((i) => ({ label: i.name, kind: Kind.Class, detail: `Component from ${i.specifier}`, ...withDescription(project, i), textEdit: { range: range(ctx.start, offset + /^[\w:.-]*/.exec(text.slice(offset))![0].length), newText: i.name } }))) // the whole name, typed in its middle
   }
   if (ctx.kind === 'attr-name') {
     const imp = importNamed(project, path, ctx.tag)
@@ -97,13 +112,20 @@ export function hover(project: Project, path: string, text: string, offset: numb
   const info = interfaceOf(project, imp)
   const lines = info?.inputs.map((i) => `${i.name}${i.optional ? '?' : ''}: ${i.type}`) ?? []
   const models = info?.inputs.filter((i) => i.model).map((i) => `\`[(${i.name})]\``) ?? []
+  const description = descriptionOf(project, imp)
   const value = [
+    ...(description ? [description] : []),
     `Component from \`${imp.specifier}\``,
     ...(lines.length ? ['```ts\n' + lines.join('\n') + '\n```'] : info ? ['No inputs.'] : []),
     ...(models.length ? [`Two-way: ${models.join(', ')}`] : []),
     ...(info?.events.length ? [`Events: ${info.events.map((e) => `\`(${e})\``).join(', ')}`] : []),
   ].join('\n\n')
   return { contents: { kind: 'markdown', value }, range: { start: positionAt(text, tag.start), end: positionAt(text, tag.end) } }
+}
+
+const withDescription = (project: Project, imp: Import): { documentation?: { kind: 'markdown'; value: string } } => {
+  const value = descriptionOf(project, imp)
+  return value ? { documentation: { kind: 'markdown', value } } : {}
 }
 
 export function definition(project: Project, path: string, text: string, offset: number): LocationLink[] | undefined {
