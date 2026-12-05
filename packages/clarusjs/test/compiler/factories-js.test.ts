@@ -34,7 +34,7 @@ test('JSDoc types them: @typedef {object} with @property lines (each one\'s desc
     ['open', 'boolean', 'false', true, '/** Whether the details show. */'],
   ])
   expect(p.events.map((e) => [e.name, e.type])).toEqual([['pick', 'string'], ['close', 'void']])
-  expect(p.props).toEqual({ name: 'props', keys: ['name', 'age', 'tags'] })
+  expect(p.props).toEqual({ name: 'props', keys: ['name', 'age', 'tags'], nameStart: card.indexOf('props = props') }) // where it's declared, for hovers
   expect(p.script!.code).not.toMatch(/= (props|model|events)\(/) // the statements are spaces
 })
 
