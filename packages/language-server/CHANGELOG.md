@@ -1,5 +1,15 @@
 # @clarusjs/language-server
 
+## 0.8.0
+
+### Minor Changes
+
+- [#793](https://github.com/forinda/clarusjs/pull/793) [`141f79a`](https://github.com/forinda/clarusjs/commit/141f79ad878c2b2a8c985ed1678099236942a77a) Thanks [@forinda](https://github.com/forinda)! - A component's description shows when you hover its tag and in tag completion: the `{{-- … --}}` comment its file opens with (before any other content), without its markers and common indentation. A component with props showed only where it came from and its props; one without showed "No inputs." and nothing else.
+
+### Patch Changes
+
+- [#792](https://github.com/forinda/clarusjs/pull/792) [`94f1795`](https://github.com/forinda/clarusjs/commit/94f1795ff506034cf0547693e904513cc7a28533) Thanks [@forinda](https://github.com/forinda)! - The editor's template diagnostics know the components used by name without an `@import`: the app's own in `src/components/` and `src/layouts/`, and libraries' from `.clarusjs/components.json`. Without them, `<ui-field [(value)]="…">` was checked as an HTML element and showed "[(value)] on <ui-field>: an element binds two ways only with [(value)] (input, select, textarea) or [(checked)]", an error `clarusjs check` and the build don't give.
+
 ## 0.7.2
 
 ### Patch Changes

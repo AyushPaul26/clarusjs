@@ -1,5 +1,27 @@
 # clarusjs
 
+## 0.24.0
+
+### Minor Changes
+
+- [#797](https://github.com/forinda/clarusjs/pull/797) [`1423675`](https://github.com/forinda/clarusjs/commit/14236752401fdcd02c03a6f90cd4555fbee628f9) Thanks [@forinda](https://github.com/forinda)! - New lint rule `factory-shadow` (an error by default): a script that declares its own `props`, `model`, `events` or `context` (`import { model } from './store.ts'`, `function events()`) and also calls that name as a factory. The compiler reads `model(…)` as the factory by name, so the script's own `model` was silently never what the call used. `const props = props<T>()` is unaffected.
+
+### Patch Changes
+
+- [#786](https://github.com/forinda/clarusjs/pull/786) [`fec76cd`](https://github.com/forinda/clarusjs/commit/fec76cd39b4d16d30a8233176c334fd332257f03) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` decides what is an island as the compiler does. A component whose `<script>` only declares (imports, types, `props()`) ships no JavaScript and isn't one, so a `<script server>` component it renders, such as a footer in a layout, no longer fails `check` with "<script server> runs on the server only, and this component renders in the browser" while `vite build` succeeds. Under a real island the error stays.
+
+- [#785](https://github.com/forinda/clarusjs/pull/785) [`45db6ea`](https://github.com/forinda/clarusjs/commit/45db6eadd5dc91083f66e79865ad171ef89971cb) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` works with a TypeScript package whose compiler command isn't named `tsc`, such as TypeScript 6 installed as `typescript: npm:@typescript/typescript6` (its command is `tsc6`). It crashed with `TypeError: The "paths[1]" argument must be of type string`; a package with no compiler command at all now gets an error saying so.
+
+- [#787](https://github.com/forinda/clarusjs/pull/787) [`8324156`](https://github.com/forinda/clarusjs/commit/8324156a346fd56ecb859cdf5b677ca311d087dd) Thanks [@forinda](https://github.com/forinda)! - `clarusjs check` and the TypeScript content mapper no longer report `TS6133: '$event' is declared but its value is never read` (or `$values`, `$info`) on every event handler that doesn't read them, when the project's tsconfig sets `noUnusedParameters`, as Vite's TypeScript templates do.
+
+- [#788](https://github.com/forinda/clarusjs/pull/788) [`7e77f3d`](https://github.com/forinda/clarusjs/commit/7e77f3dd9609a2ba454358abc152a4a67ae1c1f5) Thanks [@forinda](https://github.com/forinda)! - With `fragments: true`, a fragment request (`/vendor/index.frag.html`) reaches page code as the page: `load()`, component loaders and guards get a request whose URL is `/vendor` (the query, method, headers and cookies kept), and layouts and the page get `/vendor` as their path. A header marking the current link from `path` kept the mark only on full loads, and a guard's `redirect('/sign-in?next=' + url.pathname)` named the fragment.
+
+- [#796](https://github.com/forinda/clarusjs/pull/796) [`b374eae`](https://github.com/forinda/clarusjs/commit/b374eae779d3b469a01dc76d0d527d95578ba69d) Thanks [@forinda](https://github.com/forinda)! - In the editor (TypeScript 7.1's content mapper), a component's API hovers where the script declares it: the variable of `const props = props<T>()`, each name of `const { label, size } = props<T>()`, `emit` in `const emit = events<T>()`, and each event in `events<{ change: T }>()` (with its doc). Only their uses hovered before (`props.title`, `{{ label }}`), and `props<T>`'s members.
+
+- [#790](https://github.com/forinda/clarusjs/pull/790) [`ebd929a`](https://github.com/forinda/clarusjs/commit/ebd929a75e1a057f009a42394a52faf48e85c6dd) Thanks [@forinda](https://github.com/forinda)! - `data-cl-persist` written on a component's tag is kept, so fragment navigation keeps it across swaps: `<ui-toast-region data-cl-persist="toasts" />` keeps its toasts. On an island it goes on the `<cl-island>`, so the island moves whole, with its wiring; on a component without JavaScript, on its root element. It was dropped with the reserved `data-cl-` names, silently; those still are.
+
+- [#795](https://github.com/forinda/clarusjs/pull/795) [`eb51dc5`](https://github.com/forinda/clarusjs/commit/eb51dc5eda9b2ece947e70c225c593732f89b6c7) Thanks [@forinda](https://github.com/forinda)! - In `<script lang="ts">`, a cast or check of a parenthesized expression compiles: `(a ?? []) as T[]`, `(a) satisfies T` and `<T>(a)` lost a parenthesis when their types were stripped, and the script failed with "script: Unexpected token" on the next line.
+
 ## 0.23.1
 
 ### Patch Changes
