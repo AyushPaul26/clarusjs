@@ -186,7 +186,7 @@ test('#800: an iframe src may take values after a static same-origin path, each 
   const src = '@input slug: string\n@input mode: string = "draft"\n<iframe title="Preview" src="/stores/{{ slug }}?preview={{ mode }}"></iframe>'
   expect(await render(src, { slug: 'acme' })).toBe('<iframe title="Preview" src="/stores/acme?preview=draft"></iframe>')
   // A value can't leave the path: no other origin (//host), no other segment, no scheme
-  expect(await render('@input s: string\n<iframe src="/{{ s }}"></iframe>', { s: '/evil.example/x' })).toBe('<iframe src="/%2Fevil.example%2Fx"></iframe>')
+  expect(await render('@input s: string\n<iframe src="/p/{{ s }}"></iframe>', { s: '/evil.example/x' })).toBe('<iframe src="/p/%2Fevil.example%2Fx"></iframe>')
   expect(await render(src, { slug: '../admin', mode: 'x&y=1' })).toBe('<iframe title="Preview" src="/stores/..%2Fadmin?preview=x%26y%3D1"></iframe>')
   // <frame> alike
   expect(await render('@input s: string\n<frame src="/f/{{ s }}"></frame>', { s: 'a b' })).toBe('<frame src="/f/a%20b"></frame>')
@@ -200,7 +200,9 @@ test('#800: in an island, the frame follows its values, encoded the same way', a
 })
 
 test('#800: still static only: [src], a value first, another origin or scheme, and \\ after the first /', () => {
-  for (const marked of ['<iframe §[src]="\'/stores/\' + u"></iframe>', '<iframe §src="{{ u }}/x"></iframe>', '<iframe §src="//{{ u }}"></iframe>', '<iframe §src="/\\{{ u }}"></iframe>', '<iframe §src="https://x.example/{{ u }}"></iframe>', '<iframe §src="stores/{{ u }}"></iframe>']) {
+  for (const marked of ['<iframe §[src]="\'/stores/\' + u"></iframe>', '<iframe §src="{{ u }}/x"></iframe>', '<iframe §src="//{{ u }}"></iframe>', '<iframe §src="/\\{{ u }}"></iframe>', '<iframe §src="https://x.example/{{ u }}"></iframe>', '<iframe §src="stores/{{ u }}"></iframe>',
+    // a value right after the first /: an empty one would leave //… (another site) with what follows
+    '<iframe §src="/{{ u }}"></iframe>', '<iframe §src="/{{ u }}/{{ u }}"></iframe>']) {
     const tag = marked.replace('§', '')
     const message = compileError(`@input u: string\n${tag}`).message
     expect(message, tag).toMatch(new RegExp(`^x\\.tscl:2:${marked.indexOf('§') + 1} .*static`))
@@ -211,4 +213,16 @@ test('#800: still static only: [src], a value first, another origin or scheme, a
   for (const attr of ['sandbox', 'allow', 'referrerpolicy']) {
     expect(compileError(`@input u: string\n<iframe src="/a" ${attr}="/{{ u }}"></iframe>`).message, attr).toMatch(/^x\.tscl:2:18 .*static/)
   }
+})
+
+test('#800: attaching an island leaves an attribute the server already wrote as it is (an iframe would reload)', async () => {
+  const sets: string[] = []
+  const original = Element.prototype.setAttribute
+  Element.prototype.setAttribute = function (name: string, value: string) { sets.push(name); return original.call(this, name, value) }
+  try {
+    await mount('<script>let page = "holes"</script>\n<iframe src="/guide/{{ page }}" (load)="page = page"></iframe><img [alt]="page">')
+  } finally {
+    Element.prototype.setAttribute = original
+  }
+  expect(sets).toEqual([])
 })

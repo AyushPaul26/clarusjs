@@ -101,6 +101,34 @@ export function navigationState<T = unknown>(): T | undefined {
   return (entry ? entry.getState() : history.state) as T | undefined
 }
 
+let owner = 0 // the latest navigate(): it sets and clears the loader's focus flag
+
+/**
+ * Notes where focus is, for focus: false: returns a function that puts it back after the navigation. The browser resets
+ * focus once it ends (its focusReset, 'after-transition'), and a swap may have replaced the element (a page re-rendered,
+ * the field not data-cl-persist): then its counterpart in the new page, by id, else by tag and name, the same one of
+ * those. The caret too, and without scrolling, as the position was kept. Nothing when focus moved on meanwhile.
+ */
+function refocus(): (() => void) | null {
+  const el = document.activeElement as HTMLInputElement | null
+  if (!el || el == document.body) return null
+  const name = el.getAttribute('name')
+  const key = el.id ? `#${CSS.escape(el.id)}` : name && `${el.localName}[name="${CSS.escape(name)}"]`
+  const nth = key ? [...document.querySelectorAll(key)].indexOf(el) : -1
+  const start = el.selectionStart
+  const end = el.selectionEnd
+  return () => {
+    const now = document.activeElement
+    if (now && now != document.body && now != el) return
+    const next = (el.isConnected ? el : key && document.querySelectorAll<HTMLInputElement>(key)[nth]) || null
+    if (!next) return
+    next.focus({ preventScroll: true })
+    try {
+      if (start != null && end != null) next.setSelectionRange(start, end)
+    } catch {} // a field without a caret (type=email, number)
+  }
+}
+
 /**
  * Go to `to`, as a link click would: the page's navigator swaps or renders it. Resolves once the new page is shown,
  * and also when the navigation is cancelled or a newer one replaces it (so check `currentUrl` when it matters);
@@ -121,18 +149,22 @@ export async function navigate(to: string | URL, options: { replace?: boolean; s
   if (typeof to === 'string') to = addBase(siteBase(), to) // a path without the site's base, as everywhere
   if (!navigation) return options.replace ? location.replace(String(to)) : location.assign(String(to))
   const scroll = options.scroll ?? true
+  const keep = (options.focus ?? scroll) === false
   // focus: false (#802): the loader leaves focus where it is and announces nothing after this navigation's swap. Set
   // here, not in the navigator, whose script every page with fragments loads (its size budget): a link click never
-  // sets it, and it clears when this navigation ends (done, replaced or failed).
+  // sets it. The latest navigation owns it: one it replaced (typing on) doesn't clear it when it ends.
   const stay = globalThis as { __clStay?: boolean }
-  stay.__clStay = (options.focus ?? scroll) === false
+  const own = ++owner
+  stay.__clStay = keep
+  const back = keep ? refocus() : null
   try {
     // scroll: false reaches the navigator (navigate.ts) as info: it keeps the scroll position for this navigation.
     await navigation.navigate(String(to), { history: options.replace ? 'replace' : 'auto', state: options.state, info: { scroll } }).finished
+    back?.()
   } catch (err) {
     if ((err as Error).name != 'AbortError') throw err
   } finally {
-    stay.__clStay = false
+    if (owner == own) stay.__clStay = false
   }
 }
 

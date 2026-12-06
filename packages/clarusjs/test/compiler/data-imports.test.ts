@@ -63,3 +63,20 @@ test('#801: inline type specifiers in @import { … } are left out of the module
   const island = compile(`@import { type Nav, nav } from './nav.js'\n<script>let i = state(0)</script>\n<b (click)="i++">{{ nav[i].title }}</b>`, { file: 'x.tscl', target: 'client' }).code
   expect(island).toContain(`import { nav } from './nav.js'`)
 })
+
+test('#801 review: only inline type modifiers go; a value named type, quoted names and an empty import stay', async () => {
+  const server = (clause: string, from = './nav.js') => compile(`@import ${clause} from '${from}'\n<p>x</p>`, { file: 'x.tscl', target: 'server' }).code
+  // { type as T }: the value named type, renamed (not a modifier)
+  expect(server('{ type as T }')).toContain(`import { type as T } from './nav.js'`)
+  // { type as as B }: the type named as, renamed; { type as }: the type named as. Both go.
+  expect(server('{ type as as B, site }')).toContain(`import { site } from './nav.js'`)
+  expect(server('{ type as, site }')).toContain(`import { site } from './nav.js'`)
+  // A quoted export name with a comma is kept as written
+  expect(server('{ "a,b" as label }')).toContain(`import { "a,b" as label } from './nav.js'`)
+  expect(server('{ "a,b" as label, type Nav }')).toContain(`import { "a,b" as label } from './nav.js'`)
+  // @import {} runs the module for its side effects: kept
+  expect(server('{}', './register.js')).toContain(`import {} from './register.js'`)
+  // The names a value import brings in, for the template's scope: T, not type
+  const { render } = await importCode(compile(`@import { type as T } from './nav.js'\n<p>{{ T }}</p>`, { file: 'x.tscl', target: 'server' }).code, 'data-801b', { './nav.js': 'export const type = "kind"\n' })
+  expect(render()).toBe('<p>kind</p>')
+})

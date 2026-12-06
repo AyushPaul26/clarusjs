@@ -98,6 +98,8 @@ setSearch({ q }, { focus: true })              // a search page that does want t
 navigate('/inbox?selected=42', { focus: false }) // stays on the list item, though the page scrolls to the top
 ```
 
+When the swap replaced the focused field (the page re-rendered it), its counterpart in the new page gets focus, with the caret where it was: the same `id`, or else the same tag and `name`.
+
 Without the Navigation API, page loads are the browser's own, and it does the same.
 
 ## History state {since=0.17.0}

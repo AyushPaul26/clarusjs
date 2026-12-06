@@ -561,8 +561,9 @@ export function attr(ctx: Ctx, index: number, name: string, fn: () => unknown, t
       return
     }
     const v = attrValue(name, raw, tag)
+    // Unchanged (at attach, as the server wrote it): not written again, which would reload an iframe or an image.
     if (v === null) el.removeAttribute(name)
-    else el.setAttribute(name, v === true ? '' : v)
+    else if (el.getAttribute(name) !== (v === true ? '' : v)) el.setAttribute(name, v === true ? '' : v)
     // A form field shows its property once someone has typed or clicked in it, not the attribute: set both.
     if (name === 'value' && 'value' in el && !typed) {
       const field = el as HTMLInputElement

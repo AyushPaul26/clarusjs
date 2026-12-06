@@ -105,13 +105,19 @@ Some attributes load a whole page, plugin, stylesheet or base URL into yours, so
 - `sandbox`, `allow` and `referrerpolicy` on `<iframe>`, so data can't loosen what an iframe may do;
 - `href` on `<link>`, unless its `rel` is static and loads nothing: `<link rel="canonical" href="{{ url }}">` is fine.
 
-One exception {since=0.25.0}: an `<iframe>` or `<frame>` may show **a page of your own site** whose path depends on data, written as a path with values after it. Each value is URL-encoded, so it stays inside its segment or query value: it can't point the frame at another site, a scheme or another part of the path.
+One exception {since=0.25.0}: an `<iframe>` or `<frame>` may show **a page of your own site** whose path depends on data, written as a path with values after it. Each value is URL-encoded, so it can't point the frame at another site or a scheme: a slug `evil.example/x` becomes `evil.example%2Fx`, text inside the path.
 
 ```html
 <iframe title="Preview" src="/stores/{{ slug }}?preview={{ mode }}"></iframe>
 ```
 
-The path must start with a single `/`, as written in the template: `[src]`, `src="{{ url }}"` and `src="https://…/{{ x }}"` stay build errors. A slug `a/b` becomes `a%2Fb`, one segment.
+Try it: each color is a page of this site, `/demos/swatch/{{ color }}`. The last choice tries to leave the path, and stays text inside it.
+
+<frameDemo />
+
+The path is written in the template and has at least one character after its first `/`, so even an empty value can't turn it into `//another.site`. `[src]`, `src="{{ url }}"`, `src="/{{ x }}"` and `src="https://…/{{ x }}"` stay build errors.
+
+A value of `..` still moves up within your site (`/stores/..` is `/`), as in any URL: when that matters, check the value before it reaches the template (a slug pattern).
 
 ## Not supported, and why
 

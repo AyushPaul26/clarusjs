@@ -844,20 +844,28 @@ export function parse(source: string, file: string): ParsedFile {
 }
 
 /** Local names an import clause binds: `{ a, b as c, type T }` → a, c; `x` → x. */
+// A brace clause's specifiers, split on the commas between them (not those in a quoted name: { "a,b" as c }).
+const specifiers = (clause: string) => clause.slice(1, -1).match(/(?:"[^"]*"|'[^']*'|[^,])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []
+// An inline type modifier: `type A`, `type A as B`, `type as` (the type named as) and `type as as B`; not `type as B`
+// (the value named type, renamed) or a lone `type` (the value named type).
+const typeOnly = (spec: string) => /^type\s+(?!as\s+(?!as\b)[\w$"'])\S/.test(spec)
+
 /**
  * A data import's clause as JavaScript: without its inline `type` specifiers ({ type A, b } → { b }), as TypeScript
- * leaves them out (#801); null when nothing is left, so the import goes too (as @import type).
+ * leaves them out (#801); null when only those were there, so the import goes too (as @import type). A clause without
+ * them stays as written ({} too: the module runs for its side effects).
  */
 export function valueClause(clause: string): string | null {
   if (!clause.startsWith('{')) return clause // a default import
-  const kept = clause.slice(1, -1).split(',').map((p) => p.trim()).filter((p) => p && !/^type\s/.test(p))
+  const all = specifiers(clause)
+  const kept = all.filter((p) => !typeOnly(p))
+  if (kept.length === all.length) return clause
   return kept.length ? `{ ${kept.join(', ')} }` : null
 }
 
 export function importNames(clause: string): string[] {
   if (!clause.startsWith('{')) return [clause]
-  return clause.slice(1, -1).split(',').map((p) => p.trim()).filter((p) => p && !p.startsWith('type '))
-    .map((p) => p.split(/\s+as\s+/).pop()!.trim())
+  return specifiers(clause).filter((p) => !typeOnly(p)).map((p) => p.split(/\s+as\s+/).pop()!.trim())
 }
 
 /** Renames element tags in place (kebab form → import name), through every kind of block. */
