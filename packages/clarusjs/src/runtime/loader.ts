@@ -173,6 +173,7 @@ export async function attachAll(root: ParentNode = document, load: Load = lastLo
  * polite live region. Done here rather than in the router and navigation scripts, which stay within 1 KB.
  */
 function arrive(): void {
+  if ((globalThis as { __clStay?: boolean }).__clStay) return // navigate(…, { focus: false }): a search field keeps its focus (#802)
   let id = ''
   try { id = decodeURIComponent(location.hash.slice(1)) } catch {}
   // In this order: a selector list would return the first match in the document, such as a heading in the header.

@@ -1,7 +1,7 @@
 // IR → client module: `attach(root, props)`. Runs in the browser, only for stateful components.
 import { guardCode } from './events.ts'
 import type { ComponentIR, IRNode } from './ir.ts'
-import { FOR_IMPLICIT } from './parse.ts'
+import { FOR_IMPLICIT, valueClause } from './parse.ts'
 import { attrValue, attrValueExpr, componentCall, htmlExpr, tagArg, walk, whichExpr, type Rewriter, rowNames, rowParams, rowDerived } from './html-expr.ts'
 import { formName, rewriteClient, rewriteClientExpr, wrapExpr, type Signals } from './script.ts'
 import { contextLines, indentScript, inputsLine, renderName } from './shared.ts'
@@ -69,7 +69,7 @@ export function emitClient(ir: ComponentIR, hot?: string): string {
   for (const imp of ir.imports) {
     if (usedComponents.has(imp.name)) out += `import { render as ${renderName(imp.name)} } from '${imp.from}?render'\n`
   }
-  for (const d of ir.dataImports) out += `import ${d.clause} from '${d.from}'\n`
+  for (const d of ir.dataImports) { const clause = valueClause(d.clause); if (clause) out += `import ${clause} from '${d.from}'\n` }
   if (all.some((n) => n.kind === 'connect')) out += `import { connect as __cl_connect } from 'clarusjs/forms'\n`
   for (const line of ir.scriptImports) out += `${line}\n`
   out += `\nexport function attach(__cl_root, __cl_props = {}, __cl_state) {\n`

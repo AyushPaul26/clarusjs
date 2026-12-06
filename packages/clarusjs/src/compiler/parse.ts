@@ -844,6 +844,16 @@ export function parse(source: string, file: string): ParsedFile {
 }
 
 /** Local names an import clause binds: `{ a, b as c, type T }` → a, c; `x` → x. */
+/**
+ * A data import's clause as JavaScript: without its inline `type` specifiers ({ type A, b } → { b }), as TypeScript
+ * leaves them out (#801); null when nothing is left, so the import goes too (as @import type).
+ */
+export function valueClause(clause: string): string | null {
+  if (!clause.startsWith('{')) return clause // a default import
+  const kept = clause.slice(1, -1).split(',').map((p) => p.trim()).filter((p) => p && !/^type\s/.test(p))
+  return kept.length ? `{ ${kept.join(', ')} }` : null
+}
+
 export function importNames(clause: string): string[] {
   if (!clause.startsWith('{')) return [clause]
   return clause.slice(1, -1).split(',').map((p) => p.trim()).filter((p) => p && !p.startsWith('type '))

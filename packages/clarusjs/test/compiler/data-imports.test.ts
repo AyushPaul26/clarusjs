@@ -47,3 +47,19 @@ test('an island imports data in the browser too, and node: imports are an error 
   expect(compileError(`@import { readFileSync } from 'node:fs'\n<script>let n = state(0)</script>\n<b (click)="n++">x</b>`).message)
     .toMatch(/^x\.tscl:1:1 .*node:fs.*browser/)
 })
+
+test('#801: inline type specifiers in @import { … } are left out of the module, as TypeScript leaves them out', async () => {
+  const src = (clause: string) => `@import ${clause} from './nav.js'\n@input user: { name: string } | null = null\n<p>{{ site }} {{ user ? 'yes' : 'no' }}</p>`
+  const server = (clause: string) => compile(src(clause), { file: 'x.tscl', target: 'server' }).code
+  expect(server('{ type Nav, site }')).toContain(`import { site } from './nav.js'`)
+  expect(server('{ site, type Nav as N, type Other }')).toContain(`import { site } from './nav.js'`)
+  expect(server('{ type Nav, site }')).not.toMatch(/\btype\b/)
+  // It still renders (the JavaScript parses)
+  const { render } = await importCode(server('{ type Nav, site }'), 'data-801', { './nav.js': nav })
+  expect(render()).toBe('<p>clarusjs no</p>')
+  // Only types: no import at all (the module isn't loaded for nothing; @import type does the same)
+  expect(compile(`@import { type Nav } from './nav.js'\n<p>x</p>`, { file: 'x.tscl', target: 'server' }).code).not.toContain('./nav.js')
+  // In an island's browser module too
+  const island = compile(`@import { type Nav, nav } from './nav.js'\n<script>let i = state(0)</script>\n<b (click)="i++">{{ nav[i].title }}</b>`, { file: 'x.tscl', target: 'client' }).code
+  expect(island).toContain(`import { nav } from './nav.js'`)
+})

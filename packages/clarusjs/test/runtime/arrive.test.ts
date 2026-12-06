@@ -76,3 +76,30 @@ test('review: a natively focusable target keeps its tab order (no tabindex added
   expect(document.activeElement).toBe(document.getElementById('go'))
   expect(document.getElementById('go')!.hasAttribute('tabindex')).toBe(false)
 })
+
+test('#802: setSearch() (and navigate with focus: false) leaves focus where it is and announces nothing', async () => {
+  vi.stubGlobal('location', new URL('http://x/search'))
+  // A navigation swaps the results (the field is data-cl-persist: kept) and attaches, as fragment navigation does.
+  vi.stubGlobal('navigation', { addEventListener() {}, navigate: () => ({ finished: Promise.resolve().then(() => { document.querySelector('ul')!.innerHTML = '<li>a</li>'; navigated(document.body) }) }) })
+  const { navigate, setSearch } = await import('../../src/runtime/navigation.ts')
+  document.body.innerHTML = '<main><h1>Search</h1><input data-cl-persist="q"><ul></ul></main>'
+  const input = document.querySelector('input')!
+  input.focus()
+  await setSearch({ q: 'a' })
+  vi.runAllTimers()
+  expect(document.activeElement).toBe(input)
+  expect(document.querySelector('[aria-live]')?.textContent ?? '').toBe('')
+  await navigate('/search?q=b', { focus: false })
+  expect(document.activeElement).toBe(input)
+  // A page change still moves focus to the heading; so does setSearch() when asked to
+  await navigate('/other')
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+  input.focus()
+  await setSearch({ q: 'c' }, { focus: true })
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+  // A navigation the page didn't start (a link click) after one of these: the flag is gone
+  input.focus()
+  navigated(document.body)
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+  vi.unstubAllGlobals()
+})
