@@ -207,4 +207,8 @@ test('#800: still static only: [src], a value first, another origin or scheme, a
     // and the error names the form that works
     expect(message, tag).toContain('src="/path/{{ value }}"')
   }
+  // Only src: sandbox, allow and referrerpolicy stay static, even written as a path with a value after it
+  for (const attr of ['sandbox', 'allow', 'referrerpolicy']) {
+    expect(compileError(`@input u: string\n<iframe src="/a" ${attr}="/{{ u }}"></iframe>`).message, attr).toMatch(/^x\.tscl:2:18 .*static/)
+  }
 })
