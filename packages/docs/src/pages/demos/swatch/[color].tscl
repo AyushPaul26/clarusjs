@@ -15,30 +15,33 @@
     <meta name="robots" content="noindex" />
     <title>Swatch: {{ props.color }}</title>
   </head>
-  <body>
-    <main [style.background]="props.hex">
+  <body class="swatch-page">
+    <main class="swatch" aria-label="Swatch" [style.background]="props.hex">
       <h1>{{ props.color }}</h1>
       <p>{{ props.hex }}</p>
     </main>
   </body>
 </html>
 
-<style scoped>
-  main {
+{{-- Global: this page is its own document, without the scope class a component's elements carry. Every rule is under
+     .swatch-page, as the build puts every page's styles in one stylesheet. --}}
+<style global>
+  .swatch-page {
+    margin: 0;
+  }
+  .swatch-page .swatch {
     display: grid;
     place-content: center;
     min-height: 100vh;
-    margin: -8px;
     color: #fff;
     font: 600 18px/1.4 system-ui, sans-serif;
     text-align: center;
   }
-  h1 {
+  .swatch-page h1,
+  .swatch-page p {
     margin: 0;
-    font-size: 28px;
   }
-  p {
-    margin: 0;
-    opacity: 0.85;
+  .swatch-page h1 {
+    font-size: 28px;
   }
 </style>

@@ -3565,3 +3565,17 @@ test('attributes guide: an iframe shows a page of the site whose path comes from
   await expect(frame).toHaveAttribute('src', '/demos/swatch/%2F%2Fexample.com')
   await expect.poll(() => page.frames().map((f) => f.url())).toContain('http://localhost:4321/demos/swatch/%2F%2Fexample.com')
 })
+
+test('navigation guide: a search started elsewhere leaves focus on a control the swap keeps (data-cl-persist) (#802)', async ({ page }) => {
+  await page.goto('/guide/navigation')
+  await expect(page.locator('cl-island[c="query-demo"]')).toHaveAttribute('data-cl-ready', '')
+  const toggle = page.locator('[data-cl-persist="theme"] button').first()
+  await toggle.focus()
+  await page.evaluate(() => { (window as { __kept?: Element | null }).__kept = document.activeElement })
+  await page.locator('.query-demo').getByRole('searchbox', { name: 'Search' }).evaluate((el: HTMLInputElement) => { el.value = 's'; el.form!.requestSubmit() })
+  await expect(page).toHaveURL(/\?q=s$/)
+  await expect(page.locator('.query-demo').getByRole('listitem')).toHaveCount(6)
+  await page.waitForTimeout(150) // past the browser's focus reset
+  // The same element, kept through the swap, still has focus
+  expect(await page.evaluate(() => document.activeElement === (window as { __kept?: Element | null }).__kept && document.activeElement !== document.body)).toBe(true)
+})

@@ -202,7 +202,9 @@ test('#800: in an island, the frame follows its values, encoded the same way', a
 test('#800: still static only: [src], a value first, another origin or scheme, and \\ after the first /', () => {
   for (const marked of ['<iframe §[src]="\'/stores/\' + u"></iframe>', '<iframe §src="{{ u }}/x"></iframe>', '<iframe §src="//{{ u }}"></iframe>', '<iframe §src="/\\{{ u }}"></iframe>', '<iframe §src="https://x.example/{{ u }}"></iframe>', '<iframe §src="stores/{{ u }}"></iframe>',
     // a value right after the first /: an empty one would leave //… (another site) with what follows
-    '<iframe §src="/{{ u }}"></iframe>', '<iframe §src="/{{ u }}/{{ u }}"></iframe>']) {
+    '<iframe §src="/{{ u }}"></iframe>', '<iframe §src="/{{ u }}/{{ u }}"></iframe>',
+    // what the browser strips or decodes there: a tab, a line break, an entity (/&#9;/ is //)
+    '<iframe §src="/\t/{{ u }}"></iframe>', '<iframe §src="/\n/{{ u }}"></iframe>', '<iframe §src="/\r/{{ u }}"></iframe>', '<iframe §src="/&#9;/{{ u }}"></iframe>', '<iframe §src="/&#47;{{ u }}"></iframe>']) {
     const tag = marked.replace('§', '')
     const message = compileError(`@input u: string\n${tag}`).message
     expect(message, tag).toMatch(new RegExp(`^x\\.tscl:2:${marked.indexOf('§') + 1} .*static`))
@@ -225,4 +227,16 @@ test('#800: attaching an island leaves an attribute the server already wrote as 
     Element.prototype.setAttribute = original
   }
   expect(sets).toEqual([])
+})
+
+test('#800 review: a reactive spread leaves unchanged attributes alone too; a form control named getAttribute is fine', async () => {
+  const sets: string[] = []
+  const original = Element.prototype.setAttribute
+  Element.prototype.setAttribute = function (name: string, value: string) { sets.push(name); return original.call(this, name, value) }
+  try {
+    await mount('<script>let src = state("/a.png")</script>\n<img [...]="{ src, alt: \'a\' }" (load)="src = src"><form [title]="src"><input name="getAttribute"></form>')
+  } finally {
+    Element.prototype.setAttribute = original
+  }
+  expect(sets.filter((n) => n !== 'class')).toEqual([]) // class: merged with the scope class, elsewhere
 })

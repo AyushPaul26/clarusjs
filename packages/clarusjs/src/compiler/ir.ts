@@ -593,8 +593,9 @@ export function lower(parsed: ParsedFile, file: string, source: string, options:
         const loads = loadingUrl(node.tag, a.name, node.attrs)
         // #800: a page of this site, its path written here and only values after it, each URL-encoded: they can't
         // change the origin or the scheme (src="/stores/{{ slug }}?preview={{ mode }}"). The path starts with a written
-        // character after its /: a value there, if empty, could leave //host with what follows.
-        const framed = !!loads && /^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' && a.kind === 'interp' && typeof a.parts[0] === 'string' && /^\/[^/\\]/.test(a.parts[0])
+        // path character after its /: a value there, if empty, could leave //host with what follows, and so could a tab or
+        // line break (the browser strips them) or an entity (&#47;, decoded), so only plain URL path characters count.
+        const framed = !!loads && /^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' && a.kind === 'interp' && typeof a.parts[0] === 'string' && /^\/[\w.~%!$'()*+,;=:@-]/.test(a.parts[0])
         if (loads && !framed) fail(`${a.name} on <${node.tag}> ${loads}, so it can't come from data: write it as a static attribute${/^i?frame$/i.test(node.tag) && a.name.toLowerCase() === 'src' ? ', or as a path of this site with values after it: src="/path/{{ value }}" (each value is URL-encoded)' : ''}`, a.start)
         const exprs = a.kind === 'prop' ? [{ expr: a.expr, start: a.start }] : a.parts.filter((p) => typeof p !== 'string')
         for (const e of exprs) checkExpr(e.expr, file, source, e.start)

@@ -80,3 +80,10 @@ test('#801 review: only inline type modifiers go; a value named type, quoted nam
   const { render } = await importCode(compile(`@import { type as T } from './nav.js'\n<p>{{ T }}</p>`, { file: 'x.tscl', target: 'server' }).code, 'data-801b', { './nav.js': 'export const type = "kind"\n' })
   expect(render()).toBe('<p>kind</p>')
 })
+
+test('#801 review: escaped quotes and comments in a clause stay in their specifier', () => {
+  const server = (clause: string) => compile(`@import ${clause} from './nav.js'\n<p>x</p>`, { file: 'x.tscl', target: 'server' }).code
+  expect(server(String.raw`{ type Nav, "a\",b" as label }`)).toContain(String.raw`import { "a\",b" as label } from './nav.js'`)
+  expect(server(`{ site /* " */, type Nav, other /* " */ }`)).toContain(`import { site /* " */, other /* " */ } from './nav.js'`)
+  expect(server(`{ site, /* , */ type Nav }`)).toContain(`import { site } from './nav.js'`)
+})

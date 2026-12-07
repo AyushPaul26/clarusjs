@@ -171,3 +171,28 @@ test('#802 review: a field the swap replaced (the page re-rendered, not persiste
   expect([now.selectionStart, now.selectionEnd]).toEqual([1, 1])
   vi.unstubAllGlobals()
 })
+
+test('#802 review: a field that survived the swap keeps the caret where the visitor left it, typing on meanwhile', async () => {
+  vi.stubGlobal('location', new URL('http://x/search'))
+  let input!: HTMLInputElement
+  vi.stubGlobal('navigation', {
+    addEventListener() {},
+    navigate: () => ({ finished: Promise.resolve().then(() => {
+      input.value = 'ab' // typed on while the navigation ran
+      input.setSelectionRange(2, 2)
+      document.querySelector('ul')!.innerHTML = '<li>a</li>'
+      navigated(document.body)
+      input.blur() // the browser's focus reset
+    }) }),
+  })
+  vi.resetModules() // navigation.ts reads the Navigation API when it loads: this test's fake
+  const { setSearch } = await import('../../src/runtime/navigation.ts')
+  document.body.innerHTML = '<main><h1>Search</h1><input name="q" value="a"><ul></ul></main>'
+  input = document.querySelector('input')!
+  input.focus()
+  input.setSelectionRange(1, 1)
+  await setSearch({ q: 'a' })
+  expect(document.activeElement).toBe(input)
+  expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2])
+  vi.unstubAllGlobals()
+})

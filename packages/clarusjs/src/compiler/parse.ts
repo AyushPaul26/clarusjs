@@ -845,10 +845,31 @@ export function parse(source: string, file: string): ParsedFile {
 
 /** Local names an import clause binds: `{ a, b as c, type T }` → a, c; `x` → x. */
 // A brace clause's specifiers, split on the commas between them (not those in a quoted name: { "a,b" as c }).
-const specifiers = (clause: string) => clause.slice(1, -1).match(/(?:"[^"]*"|'[^']*'|[^,])+/g)?.map((p) => p.trim()).filter(Boolean) ?? []
+// A brace clause's specifiers, split on the commas between them: not those in a quoted name ({ "a,b" as c }, escapes
+// included: "a\",b") or in a comment ({ a /* , */ }). Each as written, comments kept.
+function specifiers(clause: string): string[] {
+  const out: string[] = []
+  const body = clause.slice(1, -1)
+  let from = 0
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]
+    if (c === '"' || c === "'") {
+      while (++i < body.length && body[i] !== c) if (body[i] === '\\') i++
+    } else if (c === '/' && body[i + 1] === '*') i = body.indexOf('*/', i + 2) < 0 ? body.length : body.indexOf('*/', i + 2) + 1
+    else if (c === '/' && body[i + 1] === '/') i = body.indexOf('\n', i) < 0 ? body.length : body.indexOf('\n', i)
+    else if (c === ',') {
+      out.push(body.slice(from, i))
+      from = i + 1
+    }
+  }
+  out.push(body.slice(from))
+  return out.map((p) => p.trim()).filter((p) => uncommented(p))
+}
+// A specifier without its comments, to read what it imports.
+const uncommented = (spec: string) => spec.replace(/\/\*[\s\S]*?(\*\/|$)|\/\/.*/g, ' ').trim()
 // An inline type modifier: `type A`, `type A as B`, `type as` (the type named as) and `type as as B`; not `type as B`
 // (the value named type, renamed) or a lone `type` (the value named type).
-const typeOnly = (spec: string) => /^type\s+(?!as\s+(?!as\b)[\w$"'])\S/.test(spec)
+const typeOnly = (spec: string) => /^type\s+(?!as\s+(?!as\b)[\w$"'])\S/.test(uncommented(spec))
 
 /**
  * A data import's clause as JavaScript: without its inline `type` specifiers ({ type A, b } → { b }), as TypeScript
@@ -865,7 +886,7 @@ export function valueClause(clause: string): string | null {
 
 export function importNames(clause: string): string[] {
   if (!clause.startsWith('{')) return [clause]
-  return specifiers(clause).filter((p) => !typeOnly(p)).map((p) => p.split(/\s+as\s+/).pop()!.trim())
+  return specifiers(clause).filter((p) => !typeOnly(p)).map((p) => uncommented(p).split(/\s+as\s+/).pop()!.trim())
 }
 
 /** Renames element tags in place (kebab form → import name), through every kind of block. */

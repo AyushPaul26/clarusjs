@@ -120,7 +120,9 @@ function refocus(): (() => void) | null {
   return () => {
     const now = document.activeElement
     if (now && now != document.body && now != el) return
-    const next = (el.isConnected ? el : key && document.querySelectorAll<HTMLInputElement>(key)[nth]) || null
+    // The same field keeps its own caret (typed on meanwhile); a replacement gets the one noted.
+    if (el.isConnected) return el.focus({ preventScroll: true })
+    const next = key && document.querySelectorAll<HTMLInputElement>(key)[nth]
     if (!next) return
     next.focus({ preventScroll: true })
     try {
