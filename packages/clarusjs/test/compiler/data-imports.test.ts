@@ -87,3 +87,11 @@ test('#801 review: escaped quotes and comments in a clause stay in their specifi
   expect(server(`{ site /* " */, type Nav, other /* " */ }`)).toContain(`import { site /* " */, other /* " */ } from './nav.js'`)
   expect(server(`{ site, /* , */ type Nav }`)).toContain(`import { site } from './nav.js'`)
 })
+
+test('#801 review: comment markers inside a quoted name are part of the name', async () => {
+  const { importNames } = await import('../../src/compiler/parse.ts')
+  expect(importNames('{ "x//y" as z }')).toEqual(['z'])
+  expect(importNames(`{ 'a/*b' as c, d /* e */ }`)).toEqual(['c', 'd'])
+  const server = compile(`@import { "x//y" as z, type T } from './nav.js'\n<p>{{ z }}</p>`, { file: 'x.tscl', target: 'server' }).code
+  expect(server).toContain(`import { "x//y" as z } from './nav.js'`)
+})

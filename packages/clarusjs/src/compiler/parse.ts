@@ -844,32 +844,43 @@ export function parse(source: string, file: string): ParsedFile {
 }
 
 /** Local names an import clause binds: `{ a, b as c, type T }` → a, c; `x` → x. */
-// A brace clause's specifiers, split on the commas between them (not those in a quoted name: { "a,b" as c }).
-// A brace clause's specifiers, split on the commas between them: not those in a quoted name ({ "a,b" as c }, escapes
-// included: "a\",b") or in a comment ({ a /* , */ }). Each as written, comments kept.
-function specifiers(clause: string): string[] {
-  const out: string[] = []
-  const body = clause.slice(1, -1)
+// Walks a clause's text: quoted names (escapes included: "a\\",b") are copied as they are, comments ({ a /* , */ })
+// become a space, and each comma outside both ends a part. Returns the parts as written and the same without comments.
+function scan(text: string): { parts: string[]; bare: string[] } {
+  const parts: string[] = []
+  const bare: string[] = []
   let from = 0
-  for (let i = 0; i < body.length; i++) {
-    const c = body[i]
+  let plain = ''
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!
     if (c === '"' || c === "'") {
-      while (++i < body.length && body[i] !== c) if (body[i] === '\\') i++
-    } else if (c === '/' && body[i + 1] === '*') i = body.indexOf('*/', i + 2) < 0 ? body.length : body.indexOf('*/', i + 2) + 1
-    else if (c === '/' && body[i + 1] === '/') i = body.indexOf('\n', i) < 0 ? body.length : body.indexOf('\n', i)
-    else if (c === ',') {
-      out.push(body.slice(from, i))
+      const at = i
+      while (++i < text.length && text[i] !== c) if (text[i] === '\\') i++
+      plain += text.slice(at, i + 1)
+    } else if (c === '/' && (text[i + 1] === '*' || text[i + 1] === '/')) {
+      const close = text[i + 1] === '*' ? text.indexOf('*/', i + 2) : text.indexOf('\n', i)
+      i = close < 0 ? text.length : text[i + 1] === '*' ? close + 1 : close - 1
+      plain += ' '
+    } else if (c === ',') {
+      parts.push(text.slice(from, i))
+      bare.push(plain)
       from = i + 1
-    }
+      plain = ''
+    } else plain += c
   }
-  out.push(body.slice(from))
-  return out.map((p) => p.trim()).filter((p) => uncommented(p))
+  parts.push(text.slice(from))
+  bare.push(plain)
+  return { parts, bare }
 }
-// A specifier without its comments, to read what it imports.
-const uncommented = (spec: string) => spec.replace(/\/\*[\s\S]*?(\*\/|$)|\/\/.*/g, ' ').trim()
+
+// A brace clause's specifiers, as written (comments kept), each with its text without comments to read what it imports.
+function specifiers(clause: string): { text: string; bare: string }[] {
+  const { parts, bare } = scan(clause.slice(1, -1))
+  return parts.map((p, i) => ({ text: p.trim(), bare: bare[i]!.trim() })).filter((p) => p.bare)
+}
 // An inline type modifier: `type A`, `type A as B`, `type as` (the type named as) and `type as as B`; not `type as B`
 // (the value named type, renamed) or a lone `type` (the value named type).
-const typeOnly = (spec: string) => /^type\s+(?!as\s+(?!as\b)[\w$"'])\S/.test(uncommented(spec))
+const typeOnly = (spec: { bare: string }) => /^type\s+(?!as\s+(?!as\b)[\w$"'])\S/.test(spec.bare)
 
 /**
  * A data import's clause as JavaScript: without its inline `type` specifiers ({ type A, b } → { b }), as TypeScript
@@ -881,12 +892,12 @@ export function valueClause(clause: string): string | null {
   const all = specifiers(clause)
   const kept = all.filter((p) => !typeOnly(p))
   if (kept.length === all.length) return clause
-  return kept.length ? `{ ${kept.join(', ')} }` : null
+  return kept.length ? `{ ${kept.map((p) => p.text).join(', ')} }` : null
 }
 
 export function importNames(clause: string): string[] {
   if (!clause.startsWith('{')) return [clause]
-  return specifiers(clause).filter((p) => !typeOnly(p)).map((p) => uncommented(p).split(/\s+as\s+/).pop()!.trim())
+  return specifiers(clause).filter((p) => !typeOnly(p)).map((p) => p.bare.split(/\s+as\s+/).pop()!.trim())
 }
 
 /** Renames element tags in place (kebab form → import name), through every kind of block. */
