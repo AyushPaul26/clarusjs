@@ -1,0 +1,47 @@
+{{-- A page the attributes guide shows in an <iframe src="/demos/swatch/{{ color }}"> (#800). Its own small document:
+     no docs layout, nothing to swap or animate inside the frame. --}}
+
+<script lang="ts">
+  const props = props<{
+    color: string
+    hex: string
+  }>()
+</script>
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Swatch: {{ props.color }}</title>
+  </head>
+  <body class="swatch-page">
+    <main class="swatch" aria-label="Swatch" [style.background]="props.hex">
+      <h1>{{ props.color }}</h1>
+      <p>{{ props.hex }}</p>
+    </main>
+  </body>
+</html>
+
+{{-- Global: this page is its own document, without the scope class a component's elements carry. Every rule is under
+     .swatch-page, as the build puts every page's styles in one stylesheet. --}}
+<style global>
+  .swatch-page {
+    margin: 0;
+  }
+  .swatch-page .swatch {
+    display: grid;
+    place-content: center;
+    min-height: 100vh;
+    color: #fff;
+    font: 600 18px/1.4 system-ui, sans-serif;
+    text-align: center;
+  }
+  .swatch-page h1,
+  .swatch-page p {
+    margin: 0;
+  }
+  .swatch-page h1 {
+    font-size: 28px;
+  }
+</style>

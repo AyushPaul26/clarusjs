@@ -76,3 +76,123 @@ test('review: a natively focusable target keeps its tab order (no tabindex added
   expect(document.activeElement).toBe(document.getElementById('go'))
   expect(document.getElementById('go')!.hasAttribute('tabindex')).toBe(false)
 })
+
+test('#802: setSearch() (and navigate with focus: false) leaves focus where it is and announces nothing', async () => {
+  vi.stubGlobal('location', new URL('http://x/search'))
+  // A navigation swaps the results (the field is data-cl-persist: kept) and attaches, as fragment navigation does.
+  vi.stubGlobal('navigation', { addEventListener() {}, navigate: () => ({ finished: Promise.resolve().then(() => { document.querySelector('ul')!.innerHTML = '<li>a</li>'; navigated(document.body) }) }) })
+  vi.resetModules() // navigation.ts reads the Navigation API when it loads: this test's fake
+  const { navigate, setSearch } = await import('../../src/runtime/navigation.ts')
+  document.body.innerHTML = '<main><h1>Search</h1><input data-cl-persist="q"><ul></ul></main>'
+  const input = document.querySelector('input')!
+  input.focus()
+  await setSearch({ q: 'a' })
+  vi.runAllTimers()
+  expect(document.activeElement).toBe(input)
+  expect(document.querySelector('[aria-live]')?.textContent ?? '').toBe('')
+  await navigate('/search?q=b', { focus: false })
+  expect(document.activeElement).toBe(input)
+  // A page change still moves focus to the heading; so does setSearch() when asked to
+  await navigate('/other')
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+  input.focus()
+  await setSearch({ q: 'c' }, { focus: true })
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+  // A navigation the page didn't start (a link click) after one of these: the flag is gone
+  input.focus()
+  navigated(document.body)
+  expect(document.activeElement).toBe(document.querySelector('h1'))
+  vi.unstubAllGlobals()
+})
+
+test('#802 review: overlapping setSearch() calls, and the browser\'s focus reset after one, leave focus in the field', async () => {
+  vi.stubGlobal('location', new URL('http://x/search'))
+  const swap = () => { document.querySelector('ul')!.innerHTML = '<li>a</li>'; navigated(document.body) }
+  let abortPrevious: (() => void) | undefined
+  vi.stubGlobal('navigation', {
+    addEventListener() {},
+    navigate: () => {
+      abortPrevious?.() // a newer navigation replaces the one in progress
+      let abort!: () => void
+      const finished = new Promise<void>((done, fail) => {
+        abort = () => fail(Object.assign(new Error('replaced'), { name: 'AbortError' }))
+        setTimeout(() => {
+          swap()
+          ;(document.activeElement as HTMLElement | null)?.blur() // the browser's focus reset ('after-transition')
+          done()
+        }, 10)
+      })
+      abortPrevious = abort
+      return { finished }
+    },
+  })
+  vi.resetModules() // navigation.ts reads the Navigation API when it loads: this test's fake
+  const { setSearch } = await import('../../src/runtime/navigation.ts')
+  document.body.innerHTML = '<main><h1>Search</h1><input data-cl-persist="q"><ul></ul></main>'
+  const input = document.querySelector('input')!
+  input.focus()
+  const first = setSearch({ q: 'a' })
+  const second = setSearch({ q: 'ab' }) // typed on: the first is replaced
+  await vi.advanceTimersByTimeAsync(20)
+  await Promise.all([first, second])
+  expect(document.activeElement).toBe(input)
+  vi.unstubAllGlobals()
+})
+
+test('#802 review: the title announced is the one of the navigation that scheduled it', () => {
+  document.title = 'Page · Site'
+  document.body.innerHTML = '<main><h1>Page</h1></main>'
+  navigated(document.body)
+  document.title = 'Page (2 results) · Site' // changed within the 50 ms (a later setSearch)
+  vi.runAllTimers()
+  expect(document.querySelector('[aria-live]')!.textContent).toBe('Page · Site')
+})
+
+test('#802 review: a field the swap replaced (the page re-rendered, not persisted) is focused again in the new page, caret kept', async () => {
+  vi.stubGlobal('location', new URL('http://x/search'))
+  const page = (q: string) => `<main><h1>Search</h1><form><input name="other"><input name="q" value="${q}"></form><ul></ul></main>`
+  vi.stubGlobal('navigation', {
+    addEventListener() {},
+    navigate: () => ({ finished: Promise.resolve().then(() => {
+      document.body.innerHTML = page('ab') // the whole page swapped: new elements
+      navigated(document.body)
+    }) }),
+  })
+  vi.resetModules() // navigation.ts reads the Navigation API when it loads: this test's fake
+  const { setSearch } = await import('../../src/runtime/navigation.ts')
+  document.body.innerHTML = page('ab')
+  const old = document.querySelector<HTMLInputElement>('input[name="q"]')!
+  old.focus()
+  old.setSelectionRange(1, 1)
+  await setSearch({ q: 'ab' })
+  const now = document.querySelector<HTMLInputElement>('input[name="q"]')!
+  expect(now).not.toBe(old)
+  expect(document.activeElement).toBe(now)
+  expect([now.selectionStart, now.selectionEnd]).toEqual([1, 1])
+  vi.unstubAllGlobals()
+})
+
+test('#802 review: a field that survived the swap keeps the caret where the visitor left it, typing on meanwhile', async () => {
+  vi.stubGlobal('location', new URL('http://x/search'))
+  let input!: HTMLInputElement
+  vi.stubGlobal('navigation', {
+    addEventListener() {},
+    navigate: () => ({ finished: Promise.resolve().then(() => {
+      input.value = 'ab' // typed on while the navigation ran
+      input.setSelectionRange(2, 2)
+      document.querySelector('ul')!.innerHTML = '<li>a</li>'
+      navigated(document.body)
+      input.blur() // the browser's focus reset
+    }) }),
+  })
+  vi.resetModules() // navigation.ts reads the Navigation API when it loads: this test's fake
+  const { setSearch } = await import('../../src/runtime/navigation.ts')
+  document.body.innerHTML = '<main><h1>Search</h1><input name="q" value="a"><ul></ul></main>'
+  input = document.querySelector('input')!
+  input.focus()
+  input.setSelectionRange(1, 1)
+  await setSearch({ q: 'a' })
+  expect(document.activeElement).toBe(input)
+  expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2])
+  vi.unstubAllGlobals()
+})

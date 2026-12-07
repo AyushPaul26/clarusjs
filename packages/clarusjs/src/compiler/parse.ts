@@ -844,10 +844,60 @@ export function parse(source: string, file: string): ParsedFile {
 }
 
 /** Local names an import clause binds: `{ a, b as c, type T }` → a, c; `x` → x. */
+// Walks a clause's text: quoted names (escapes included: "a\\",b") are copied as they are, comments ({ a /* , */ })
+// become a space, and each comma outside both ends a part. Returns the parts as written and the same without comments.
+function scan(text: string): { parts: string[]; bare: string[] } {
+  const parts: string[] = []
+  const bare: string[] = []
+  let from = 0
+  let plain = ''
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!
+    if (c === '"' || c === "'") {
+      const at = i
+      while (++i < text.length && text[i] !== c) if (text[i] === '\\') i++
+      plain += text.slice(at, i + 1)
+    } else if (c === '/' && (text[i + 1] === '*' || text[i + 1] === '/')) {
+      const close = text[i + 1] === '*' ? text.indexOf('*/', i + 2) : text.indexOf('\n', i)
+      i = close < 0 ? text.length : text[i + 1] === '*' ? close + 1 : close - 1
+      plain += ' '
+    } else if (c === ',') {
+      parts.push(text.slice(from, i))
+      bare.push(plain)
+      from = i + 1
+      plain = ''
+    } else plain += c
+  }
+  parts.push(text.slice(from))
+  bare.push(plain)
+  return { parts, bare }
+}
+
+// A brace clause's specifiers, as written (comments kept), each with its text without comments to read what it imports.
+function specifiers(clause: string): { text: string; bare: string }[] {
+  const { parts, bare } = scan(clause.slice(1, -1))
+  return parts.map((p, i) => ({ text: p.trim(), bare: bare[i]!.trim() })).filter((p) => p.bare)
+}
+// An inline type modifier: `type A`, `type A as B`, `type as` (the type named as) and `type as as B`; not `type as B`
+// (the value named type, renamed) or a lone `type` (the value named type).
+const typeOnly = (spec: { bare: string }) => /^type\s+(?!as\s+(?!as\b)[\w$"'])\S/.test(spec.bare)
+
+/**
+ * A data import's clause as JavaScript: without its inline `type` specifiers ({ type A, b } → { b }), as TypeScript
+ * leaves them out (#801); null when only those were there, so the import goes too (as @import type). A clause without
+ * them stays as written ({} too: the module runs for its side effects).
+ */
+export function valueClause(clause: string): string | null {
+  if (!clause.startsWith('{')) return clause // a default import
+  const all = specifiers(clause)
+  const kept = all.filter((p) => !typeOnly(p))
+  if (kept.length === all.length) return clause
+  return kept.length ? `{ ${kept.map((p) => p.text).join(', ')} }` : null
+}
+
 export function importNames(clause: string): string[] {
   if (!clause.startsWith('{')) return [clause]
-  return clause.slice(1, -1).split(',').map((p) => p.trim()).filter((p) => p && !p.startsWith('type '))
-    .map((p) => p.split(/\s+as\s+/).pop()!.trim())
+  return specifiers(clause).filter((p) => !typeOnly(p)).map((p) => p.bare.split(/\s+as\s+/).pop()!.trim())
 }
 
 /** Renames element tags in place (kebab form → import name), through every kind of block. */

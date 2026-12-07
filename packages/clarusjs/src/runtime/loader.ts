@@ -173,6 +173,7 @@ export async function attachAll(root: ParentNode = document, load: Load = lastLo
  * polite live region. Done here rather than in the router and navigation scripts, which stay within 1 KB.
  */
 function arrive(): void {
+  if ((globalThis as { __clStay?: boolean }).__clStay) return // navigate(…, { focus: false }): a search field keeps its focus (#802)
   let id = ''
   try { id = decodeURIComponent(location.hash.slice(1)) } catch {}
   // In this order: a selector list would return the first match in the document, such as a heading in the header.
@@ -192,8 +193,9 @@ function arrive(): void {
   }
   // Set after a moment: a region that was just created (the router replaces <body>) must exist before it changes.
   const region = live
+  const title = document.title // this page's: a later change within the 50 ms (a search's count) isn't announced
   region.textContent = ''
-  setTimeout(() => { region.textContent = document.title }, 50)
+  setTimeout(() => { region.textContent = title }, 50)
 }
 
 // A parent island re-rendered this nested island with new props (`next`, not in the page): they go to it in place, so

@@ -89,6 +89,17 @@ To stay put on any other change, pass `scroll: false`:
 navigate('/inbox?selected=42', { scroll: false })  // the list stays where it was
 ```
 
+## Focus {since=0.25.0}
+
+After a page change, focus moves to the new page's heading (`main h1`, or the `#hash` target) and its title is announced, so keyboard and screen reader users know where they are. A navigation that keeps the scroll position keeps focus too: `setSearch()` from a search field leaves the field focused while the results change, and the title isn't announced on each keystroke. `focus` says otherwise, either way:
+
+```ts
+setSearch({ q }, { focus: true })              // a search page that does want to move to its heading
+navigate('/inbox?selected=42', { focus: false }) // stays on the list item, though the page scrolls to the top
+```
+
+When the swap replaced the focused field (the page re-rendered it), its counterpart in the new page gets focus, with the caret where it was: the same `id`, or else the same tag and `name`.
+
 Without the Navigation API, page loads are the browser's own, and it does the same.
 
 ## History state {since=0.17.0}

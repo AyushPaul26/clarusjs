@@ -522,6 +522,14 @@ export function marked(ctx: Ctx, selector: string): Element | undefined {
   return undefined
 }
 
+// Sets or removes an attribute; an unchanged one (at attach, as the server wrote it) isn't written again, which would
+// reload an iframe or an image.
+function put(el: Element, name: string, v: string | true | null): void {
+  if (v === null) el.removeAttribute(name)
+  // The prototype's: a form's own getAttribute may be a control named so
+  else if (Element.prototype.getAttribute.call(el, name) !== (v === true ? '' : v)) el.setAttribute(name, v === true ? '' : v)
+}
+
 /**
  * A reactive spread (#405): sets the attributes the object has, removes the ones it no longer has (only those it set:
  * never one written on the element, which `skip` lists). Dropped keys are dropped silently here; the server warns.
@@ -535,8 +543,7 @@ export function spread(ctx: Ctx, index: number, fn: () => unknown, skip: readonl
     const now = new Set<string>()
     for (const [name, v] of spreadAttrs(fn(), skip, tag).set) {
       now.add(name)
-      if (v === null) el.removeAttribute(name)
-      else el.setAttribute(name, v === true ? '' : v)
+      put(el, name, v)
     }
     for (const name of had) if (!now.has(name)) el.removeAttribute(name)
     had = now
@@ -561,8 +568,7 @@ export function attr(ctx: Ctx, index: number, name: string, fn: () => unknown, t
       return
     }
     const v = attrValue(name, raw, tag)
-    if (v === null) el.removeAttribute(name)
-    else el.setAttribute(name, v === true ? '' : v)
+    put(el, name, v)
     // A form field shows its property once someone has typed or clicked in it, not the attribute: set both.
     if (name === 'value' && 'value' in el && !typed) {
       const field = el as HTMLInputElement

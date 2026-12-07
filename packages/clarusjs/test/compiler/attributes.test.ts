@@ -181,3 +181,62 @@ test('in the browser, SVG animation attributes are also checked only on animatio
   expect(island.querySelector('x-slider')!.getAttribute('values')).toBe('next;status:done')
   expect(island.querySelector('animate')!.getAttribute('values')).toBe('about:invalid#unsafe')
 })
+
+test('#800: an iframe src may take values after a static same-origin path, each one URL-encoded', async () => {
+  const src = '@input slug: string\n@input mode: string = "draft"\n<iframe title="Preview" src="/stores/{{ slug }}?preview={{ mode }}"></iframe>'
+  expect(await render(src, { slug: 'acme' })).toBe('<iframe title="Preview" src="/stores/acme?preview=draft"></iframe>')
+  // A value can't leave the path: no other origin (//host), no other segment, no scheme
+  expect(await render('@input s: string\n<iframe src="/p/{{ s }}"></iframe>', { s: '/evil.example/x' })).toBe('<iframe src="/p/%2Fevil.example%2Fx"></iframe>')
+  expect(await render(src, { slug: '../admin', mode: 'x&y=1' })).toBe('<iframe title="Preview" src="/stores/..%2Fadmin?preview=x%26y%3D1"></iframe>')
+  // <frame> alike
+  expect(await render('@input s: string\n<frame src="/f/{{ s }}"></frame>', { s: 'a b' })).toBe('<frame src="/f/a%20b"></frame>')
+})
+
+test('#800: in an island, the frame follows its values, encoded the same way', async () => {
+  const island = await mount('<script>\n  let slug = state("a")\n</script>\n<iframe title="P" src="/stores/{{ slug }}"></iframe><button (click)="slug = \'b/c\'">go</button>')
+  expect(island.querySelector('iframe')!.getAttribute('src')).toBe('/stores/a')
+  island.querySelector('button')!.click()
+  expect(island.querySelector('iframe')!.getAttribute('src')).toBe('/stores/b%2Fc')
+})
+
+test('#800: still static only: [src], a value first, another origin or scheme, and \\ after the first /', () => {
+  for (const marked of ['<iframe §[src]="\'/stores/\' + u"></iframe>', '<iframe §src="{{ u }}/x"></iframe>', '<iframe §src="//{{ u }}"></iframe>', '<iframe §src="/\\{{ u }}"></iframe>', '<iframe §src="https://x.example/{{ u }}"></iframe>', '<iframe §src="stores/{{ u }}"></iframe>',
+    // a value right after the first /: an empty one would leave //… (another site) with what follows
+    '<iframe §src="/{{ u }}"></iframe>', '<iframe §src="/{{ u }}/{{ u }}"></iframe>',
+    // what the browser strips or decodes there: a tab, a line break, an entity (/&#9;/ is //)
+    '<iframe §src="/\t/{{ u }}"></iframe>', '<iframe §src="/\n/{{ u }}"></iframe>', '<iframe §src="/\r/{{ u }}"></iframe>', '<iframe §src="/&#9;/{{ u }}"></iframe>', '<iframe §src="/&#47;{{ u }}"></iframe>']) {
+    const tag = marked.replace('§', '')
+    const message = compileError(`@input u: string\n${tag}`).message
+    expect(message, tag).toMatch(new RegExp(`^x\\.tscl:2:${marked.indexOf('§') + 1} .*static`))
+    // and the error names the form that works
+    expect(message, tag).toContain('src="/path/{{ value }}"')
+  }
+  // Only src: sandbox, allow and referrerpolicy stay static, even written as a path with a value after it
+  for (const attr of ['sandbox', 'allow', 'referrerpolicy']) {
+    expect(compileError(`@input u: string\n<iframe src="/a" ${attr}="/{{ u }}"></iframe>`).message, attr).toMatch(/^x\.tscl:2:18 .*static/)
+  }
+})
+
+test('#800: attaching an island leaves an attribute the server already wrote as it is (an iframe would reload)', async () => {
+  const sets: string[] = []
+  const original = Element.prototype.setAttribute
+  Element.prototype.setAttribute = function (name: string, value: string) { sets.push(name); return original.call(this, name, value) }
+  try {
+    await mount('<script>let page = "holes"</script>\n<iframe src="/guide/{{ page }}" (load)="page = page"></iframe><img [alt]="page">')
+  } finally {
+    Element.prototype.setAttribute = original
+  }
+  expect(sets).toEqual([])
+})
+
+test('#800 review: a reactive spread leaves unchanged attributes alone too; a form control named getAttribute is fine', async () => {
+  const sets: string[] = []
+  const original = Element.prototype.setAttribute
+  Element.prototype.setAttribute = function (name: string, value: string) { sets.push(name); return original.call(this, name, value) }
+  try {
+    await mount('<script>let src = state("/a.png")</script>\n<img [...]="{ src, alt: \'a\' }" (load)="src = src"><form [title]="src"><input name="getAttribute"></form>')
+  } finally {
+    Element.prototype.setAttribute = original
+  }
+  expect(sets.filter((n) => n !== 'class')).toEqual([]) // class: merged with the scope class, elsewhere
+})

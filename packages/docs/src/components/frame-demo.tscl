@@ -1,0 +1,50 @@
+{{-- An iframe whose path comes from data (#800): src is a path of this site written here, the value after it is
+     URL-encoded, so a choice can't point the frame at another site. --}}
+
+<script lang="ts">
+  const COLORS = ['teal', 'amber', 'rose', '//example.com']
+  let color = state('teal')
+  function pick(event: Event) {
+    color = (event.target as HTMLSelectElement).value
+  }
+</script>
+
+<div class="frame-demo">
+  <label>
+    Color
+    <select (change)="pick($event)">
+      @for (c of COLORS; track c) {
+        <option [value]="c" [selected]="color === c">{{ c }}</option>
+      }
+    </select>
+  </label>
+  <iframe title="A color swatch" src="/demos/swatch/{{ color }}" loading="lazy"></iframe>
+</div>
+
+<style scoped>
+  :scope {
+    display: grid;
+    gap: 8px;
+    margin: 16px 0;
+  }
+  label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 14px;
+  }
+  select {
+    padding: 4px 8px;
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--fg);
+    font: inherit;
+  }
+  iframe {
+    width: 100%;
+    height: 160px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+  }
+</style>

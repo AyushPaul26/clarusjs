@@ -3533,3 +3533,49 @@ test('the header links to the UI site on a wide screen (theme config links), aft
   const labels = await nav.getByRole('link').allTextContents()
   expect(labels.at(-1)).toMatch(/^UI/)
 })
+
+test('navigation guide: a search from the query demo keeps focus in the search field and announces nothing (#802)', async ({ page }) => {
+  await page.goto('/guide/navigation')
+  await expect(page.locator('cl-island[c="query-demo"]')).toHaveAttribute('data-cl-ready', '')
+  const box = page.locator('.query-demo').getByRole('searchbox', { name: 'Search' })
+  await box.fill('s')
+  await box.press('Enter')
+  await expect(page).toHaveURL(/\?q=s$/)
+  await expect(page.locator('.query-demo').getByRole('listitem')).toHaveCount(6)
+  await page.waitForTimeout(150) // past the browser's focus reset and the loader's 50 ms announcement
+  await expect(page.locator('.query-demo').getByRole('searchbox', { name: 'Search' })).toBeFocused()
+  expect(await page.evaluate(() => document.getElementById('cl-live')?.textContent ?? '')).toBe('') // the loader's announcer
+  // A page change still moves focus to its heading
+  await page.getByRole('link', { name: 'Fetching', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/guide\/fetching/)
+  await expect(page.locator('main h1')).toBeFocused()
+})
+
+test('attributes guide: an iframe shows a page of the site whose path comes from data, each value encoded (#800)', async ({ page }) => {
+  await page.goto('/guide/attributes')
+  await expect(page.locator('cl-island[c="frame-demo"]')).toHaveAttribute('data-cl-ready', '')
+  const frame = page.locator('.frame-demo iframe')
+  await expect(frame).toHaveAttribute('src', '/demos/swatch/teal')
+  await expect(page.frameLocator('.frame-demo iframe').getByRole('heading', { name: 'teal' })).toBeVisible()
+  await page.locator('.frame-demo').getByLabel('Color').selectOption('amber')
+  await expect(frame).toHaveAttribute('src', '/demos/swatch/amber')
+  await expect(page.frameLocator('.frame-demo iframe').getByRole('heading', { name: 'amber' })).toBeVisible()
+  // A value that tries to leave the path is text inside it: this site's 404, not another site
+  await page.locator('.frame-demo').getByLabel('Color').selectOption({ label: '//example.com' })
+  await expect(frame).toHaveAttribute('src', '/demos/swatch/%2F%2Fexample.com')
+  await expect.poll(() => page.frames().map((f) => f.url())).toContain('http://localhost:4321/demos/swatch/%2F%2Fexample.com')
+})
+
+test('navigation guide: a search started elsewhere leaves focus on a control the swap keeps (data-cl-persist) (#802)', async ({ page }) => {
+  await page.goto('/guide/navigation')
+  await expect(page.locator('cl-island[c="query-demo"]')).toHaveAttribute('data-cl-ready', '')
+  const toggle = page.locator('[data-cl-persist="theme"] button').first()
+  await toggle.focus()
+  await page.evaluate(() => { (window as { __kept?: Element | null }).__kept = document.activeElement })
+  await page.locator('.query-demo').getByRole('searchbox', { name: 'Search' }).evaluate((el: HTMLInputElement) => { el.value = 's'; el.form!.requestSubmit() })
+  await expect(page).toHaveURL(/\?q=s$/)
+  await expect(page.locator('.query-demo').getByRole('listitem')).toHaveCount(6)
+  await page.waitForTimeout(150) // past the browser's focus reset
+  // The same element, kept through the swap, still has focus
+  expect(await page.evaluate(() => document.activeElement === (window as { __kept?: Element | null }).__kept && document.activeElement !== document.body)).toBe(true)
+})

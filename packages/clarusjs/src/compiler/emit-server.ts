@@ -1,6 +1,7 @@
 // IR → server module: `render(props) → string`. Runs at build time or per request.
 import type { ComponentIR } from './ir.ts'
 import { asWritten, htmlExpr, walk } from './html-expr.ts'
+import { valueClause } from './parse.ts'
 import { rewriteServer } from './script.ts'
 import { contextLines, contextName, indentScript, inputsLine, renderName } from './shared.ts'
 
@@ -30,7 +31,7 @@ export function emitServer(ir: ComponentIR, clientUrl: string, renderImports = f
   ].filter(Boolean).join(', ')
   let out = `import { ${runtime} } from 'clarusjs/runtime/server'\n`
   for (const imp of ir.imports) out += `import { render as ${renderName(imp.name)} } from '${imp.from}${renderImports ? '?render' : ''}'\n`
-  for (const d of ir.dataImports) out += `import ${d.clause} from '${d.from}'\n`
+  for (const d of ir.dataImports) { const clause = valueClause(d.clause); if (clause) out += `import ${clause} from '${d.from}'\n` }
   for (const line of ir.scriptImports) out += `${line}\n`
   // effect() used without an import: the runtime's, as on the client (it runs once while the script runs)
   if (ir.effect) out += `import { effect } from 'clarusjs/runtime'\n`
