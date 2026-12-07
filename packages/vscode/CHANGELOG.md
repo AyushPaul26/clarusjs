@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `state<Row>(initial)` from a readonly input is no longer a type error.
+- A reactive `{{ }}` in `<title>`, `<textarea>` or `<style>` in an island says what to write instead.
 - `<iframe src="/stores/{{ slug }}">` (a path of your own site, values after it) is no longer flagged as a URL that can't come from data.
 - New lint rule `factory-shadow`: a script's own `props`, `model`, `events` or `context` (an import, a function) is an error when the script also calls that name as a factory, which the compiler always reads as the factory.
 - With TypeScript 7.1, hovering where a script declares a component's API shows its type and doc: `const props = props<T>()`, the names of `const { label } = props<T>()`, `const emit = events<T>()` and each event in `events<{ … }>()`. Only their uses hovered before.
